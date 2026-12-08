@@ -70,8 +70,9 @@ claude mcp list
 claude mcp remove drawio --scope user
 ```
 
-`@SKILL_DIR@` のラッパは store の実体を解決する。世代更新で store パスが変わった場合は
-必要に応じて登録し直す。
+`@SKILL_DIR@` のラッパは、symlink を解いた実体の skill のディレクトリから flake を読む。skill の置き場所は
+更新で変わることがある（Claude Code の plugin は版ごとのディレクトリに入り、古い版は更新の 14 日後に消える。
+store に写して配る形は世代ごとに変わる）。起動しなくなったら、今の置き場所で登録し直す。
 
 **共有リポジトリの `.mcp.json` にこの形（skill のパス）を書かない。** この skill を
 入れていない人の手元で壊れる。共有するなら上のプロジェクト側の形にする。

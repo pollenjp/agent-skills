@@ -5,14 +5,14 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   };
 
-  # この skill は store へコピーされる (read-only) ので、flake.lock は必ず
-  # 一緒に commit する。lock が無いと nix がその場で書こうとして失敗する。
+  # flake.lock は必ず一緒に commit する。lock が無いと nix がその場で書こうとする (store に写して配る
+  # 読み取り専用の場所では落ち、書ける場所では先端の nixpkgs を掴んで版が固定されない)。
   outputs =
     { nixpkgs, ... }:
     let
       inherit (nixpkgs) lib;
 
-      # dotfiles/nix/flake.nix と同じ範囲。
+      # x86_64-darwin (Intel Mac) は nixpkgs 26.11 でサポートが打ち切られているので含めない。
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -28,8 +28,8 @@
         # package-lock.json の integrity で 1 つずつ取るので npmDepsHash を持たない。
         # 版を上げるときは lock を作り直すだけでよい (SKILL.md の「版」)。
         #
-        # skill のディレクトリは store へコピーされて読み取り専用になるので、
-        # node_modules を skill の中に作ることはできない。scripts/lib/render.mjs が
+        # node_modules は skill の中に作らない (skill のディレクトリは、配り方によっては store の
+        # 読み取り専用の写しで、Claude Code の plugin では版ごとに作り直される)。scripts/lib/render.mjs が
         # PJP_D3JS_NODE_MODULES (下の devShell が渡す) からここを読む。
         node-modules = pkgs.importNpmLock.buildNodeModules {
           # package.json と package-lock.json だけを渡す。skill のディレクトリごと

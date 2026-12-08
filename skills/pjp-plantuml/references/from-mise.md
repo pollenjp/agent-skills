@@ -43,13 +43,13 @@ git diff --stat out/            # 出力が変わっていないか確認する
 ## 版の固定
 
 既定では **nixpkgs が持っている版**を使い、`flake.lock` がそれを固定する。
-`PLANTUML_VERSION` のような明示の指定は無くなる。
+`PLANTUML_VERSION` のような明示の指定は無くなる。skill の `flake.lock` を上げるのは、この skill を配る repo
+（[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills)）の clone の root で:
 
 ```sh
-cd ~/ghq/github.com/pollenjp/dotfiles   # 本体のチェックアウト (~/dotfiles はローカル flake の置き場所)
 # 素の nix flake update は使わない (遅延が外れ、git の repo 全体を /nix/store へ写す)
-./nix/scripts/flake-lock-age.sh update nix/files/claude/skills/pjp-plantuml
-git add nix/files/claude/skills/pjp-plantuml/flake.lock   # store は read-only なので lock は必ず commit する
+nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update ./skills/pjp-plantuml
+git add skills/pjp-plantuml/flake.lock   # lock は必ず commit する (無いと nix がその場で先端の lock を書く)
 ```
 
 nixpkgs より新しい版がどうしても要る場合だけ、`flake.nix` の中で上書きする。

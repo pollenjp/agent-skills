@@ -8,9 +8,11 @@ description: GitHub に新しい repo を作るときに読む。gh repo create 
 
 # pjp-gh-repo-create
 
-GitHub に repo を作ったら、続けて下の表の設定を on にする。ユーザーの既定なので、打つ前に確認を取らない。
+GitHub に repo を作ったら、続けて下の表の設定を on にする。この skill を入れた人の既定として扱い、打つ前に
+確認を取らない。ユーザーがその会話で別のことを言ったら、それに従う。
 
-private な repo を作って CI を用意する場合、skill の一覧に `pjp-actions-runner` があれば続けて読む。
+private な repo を作って CI を用意する場合、self-hosted runner の skill（`pjp-actions-runner` など）が skill の
+一覧にあれば続けて読む。
 
 ## 設定
 

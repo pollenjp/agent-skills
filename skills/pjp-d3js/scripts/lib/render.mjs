@@ -11,8 +11,8 @@
 // (d3.create("svg")・Plot.plot({...})) のまま動かす。
 //
 // chart module はプロジェクトの d3js/ に置くので、そこから "d3" を import しても
-// node_modules が見つからない。skill の node_modules は store にあり、skill の中に
-// 置くこともできない (skill 自体が store へコピーされ読み取り専用になる)。そこで
+// node_modules が見つからない。skill の node_modules は flake が store に作り、skill の中には
+// 置かない (skill は、配り方によっては store の読み取り専用の写しになる)。そこで
 // resolve hook を足し、ふつうの解決で見つからないパッケージ名だけを skill の
 // node_modules から探し直す。プロジェクトが自前の d3 を持っていればそちらが先に使われる。
 

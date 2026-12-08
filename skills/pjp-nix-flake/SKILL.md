@@ -32,8 +32,7 @@ script や repo が、手元に無い外部ツールを要求するときの用�
 3 を選ぶ場合は、1 と 2 が不可能な理由を述べて**確認を取ってから**にする。
 
 ここで決めているのは **その script / repo に閉じた依存**。自分のグローバル環境に
-何を入れるか（グローバル CLI は Nix、言語ランタイムは mise）は別の話で、dotfiles の
-ADR 001 決定 6 に従う。
+何を入れるか（グローバル CLI・言語ランタイム）は別の話で、この skill は決めない（その環境の決まりに従う）。
 
 ## 使い方
 
@@ -83,7 +82,8 @@ Nix 2.34 までのホスト（NixOS 26.05 など）や nix-direnv で読むと�
   `nix develop`・`.envrc` の `use flake`・CI）を `path:` で `nix/` を読む形に変える。`flake.nix` が repo のファイル
   （`./scripts/…` など）を読んでいたら、`path:` では `nix/` の外が見えないので、道具だけの部分を分けてから動かす
 - skill の flake（skill のディレクトリに `flake.nix` を置く形）は、skill のディレクトリを `path:` で読む
-  （dotfiles の `nix/files/claude/skills/README.md`）
+  （この skill を配る [pollenjp/agent-skills](https://github.com/pollenjp/agent-skills) の `skills/README.md` の
+  「skill に flake を持たせる」）
 - nix の版・lazy-trees ごとに写るもの・写らないものの表、ホストでの確かめ方、素のパスで読んでたまった
   写しの片付け方は `references/gotchas.md`
 
@@ -138,7 +138,8 @@ Nix 2.34 までのホスト（NixOS 26.05 など）や nix-direnv で読むと�
 **上げ先は追跡先の先端ではなく、公開から 7 日以上経った revision に限る。**
 出たばかりのものを掴まないための遅延で、npm / pnpm の `minimumReleaseAge` に相当する
 （パッケージマネージャ側で同じ 7 日を適用する話は pjp-dep-release-age skill）。
-`flake.nix` を持つリポジトリは全部これに従う（dotfiles 本体だけの決まりではない）。
+`flake.nix` を持つリポジトリは全部これに従う。道具 `flake-lock-age` は公開の
+[pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) が flake の app として配っているので、`nix run` で呼ぶ。
 
 ```sh
 FLA="github:pollenjp/dotfiles?dir=nix#flake-lock-age"
@@ -163,7 +164,7 @@ nix run "${FLA}" -- check     # 今の flake.lock を検査 (CI 用)
 Nix 2.34 までの nix などで repo が写る）。
 
 スキャナ（sbomnix）は、その flake の pin から組む。pin で組めなければ（nixpkgs で
-sbomnix の依存が壊れた時期）、dotfiles の pin、その flake の `flake.lock` の git の
+sbomnix の依存が壊れた時期）、`flake-lock-age` を配る dotfiles の pin、その flake の `flake.lock` の git の
 履歴にある前の pin の順に退いて照らし、警告を出す（どれも遅延を守った pin。findings
 の判定は変わらない）。前の pin の sbomnix を PATH に置く回り道は要らない。
 
@@ -207,7 +208,7 @@ git add release-age.nix flake.lock
 ```
 
 - 書けるのは `minimumReleaseAgeDays` (普段の日数) と `exceptions.all` だけ。`fromNixpkgs`・
-  `fromUpstream` は dotfiles の home 専用の欄で、書くと止まる
+  `fromUpstream` は道具を配る dotfiles の home 専用の欄で、書くと止まる
 - `date` は `"YYYY-MM-DD"` (その日 Asia/Tokyo の終わりまで) か、時差を書いた timestamp
   (`"2026-10-23T18:20:00+09:00"`・`"…Z"`。その時刻まで)。`resolve`・`update` の
   `公開 … JST (… UTC)` の行から、JST の日付か、時刻に `+09:00` を付けて写す
@@ -221,8 +222,9 @@ git add release-age.nix flake.lock
 
 版を固定しているのは `flake.lock`。`PLANTUML_VERSION` のような明示の版指定は要らない。
 
-特に **store へコピーされる場所（skill など）では lock が無いと動かない。** store は
-read-only なので、nix がその場で lock を書こうとして失敗する。
+lock が無いと、nix がその場で lock を書こうとする。書ける場所では先端の revision を掴んで遅延が外れ、
+**store へコピーされる場所（store に写して配る skill など）では動かない**（store は read-only なので、lock を
+書こうとして失敗する）。
 
 ```sh
 nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update
@@ -267,17 +269,17 @@ fi
 - `cd … && pwd -P` を `&&` でつなぐ（`;` でつなぐと、`cd` が落ちたときに今のディレクトリを
   flake として読む）
 
-⚠️ **`~/.claude/skills/<名前>` のような store への symlink 越しに呼ぶ script では、
-`$0` のままだと flake の位置を見失う。** symlink を `path:` へ渡すと、解決先を外部パス
-扱いされてこう落ちる。
+⚠️ **store に写したものへの symlink 越しに呼ぶ script（home-manager の `home.file` で
+`~/.claude/skills/<名前>` を張る配り方など）では、`$0` のままだと flake の位置を見失う。**
+symlink を `path:` へ渡すと、解決先を外部パス扱いされてこう落ちる。
 
 ```
 error: access to absolute path '/nix/store/...' is forbidden in pure evaluation mode
 ```
 
-`readlink -f "$0"` で実体まで解決してから親を取り、`path:` に渡す。skill に flake を持たせる
-場合の置き場と形は `nix/files/claude/skills/README.md`（store へコピーされる側）と
-claude-skills の `skills/README.md`（作業クローン側）を参照。
+`readlink -f "$0"` で実体まで解決してから親を取り、`path:` に渡す（symlink でなければ何も変わらないので、
+いつも付けてよい）。skill に flake を持たせる場合の置き場と形は、この skill を配る
+[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills) の `skills/README.md` を参照。
 
 ## その他
 

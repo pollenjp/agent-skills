@@ -16,8 +16,7 @@ shellHook = ''
 ```
 
 - **自動発火しない。** mise は `cd` した時点で env を張り替えるが、`nix develop` は
-  明示的に入る必要がある。同じ体験が欲しければ direnv（dotfiles の home-manager が
-  nix-direnv と一緒に入れる。`nix/home/modules/direnv.nix`）で、道具の flake を `nix/` に置いて
+  明示的に入る必要がある。同じ体験が欲しければ direnv と nix-direnv で、道具の flake を `nix/` に置いて
   `echo 'use flake path:./nix' > .envrc && direnv allow`。1 つの flake に devShell を並べ、ディレクトリ
   ごとに `use flake path:../../nix#ch01` のように選ぶこともできる。nix-direnv が devShell を `.direnv/`
   に cache して GC root も張るので、入るたびに評価し直さず、GC でも消えない。
@@ -26,11 +25,11 @@ shellHook = ''
 - **`use flake` にも `path:` を付ける。** nix-direnv は devShell を作り直すたびに `nix flake archive` を
   打つので、素のパス（`use flake`・`use flake .`）では lazy-trees（Determinate Nix）でも repo 全体が写り、
   最新の写しが GC root で残る（下の「何が /nix/store へ写るか」）
-- **秘密の値は `.envrc` に書かない。** dotfiles の global gitignore は `.envrc` を無視しない
-  （repo に置いて共有するため。`!.envrc` は要らない）。秘密は global gitignore が無視する
-  `.env` に置き、`.envrc` から `dotenv_if_exists` で読む（`.env` が無ければ何もしない。
-  `nix develop` で入るときは上の shellHook で読む）。commit しない手元だけの `.envrc` は、
-  その repo の `.git/info/exclude` に書く。`.direnv/` は global gitignore が無視する
+- **秘密の値は `.envrc` に書かない。** `.envrc` は repo に置いて共有するもので、git に無視させない
+  （global gitignore で無視しているなら、その repo の `.gitignore` に `!.envrc` を書いて戻す）。秘密は git が無視する
+  `.env` に置き（global gitignore か repo の `.gitignore` に書く）、`.envrc` から `dotenv_if_exists` で読む（`.env` が
+  無ければ何もしない。`nix develop` で入るときは上の shellHook で読む）。commit しない手元だけの `.envrc` は、
+  その repo の `.git/info/exclude` に書く。`.direnv/` も git に無視させる
 - **`redact = true` 相当は無い。** あれは mise 自身の出力から値を伏せる機能で、
   シェルに入った後の環境変数はどちらにせよ素で見える
 - 相対パスで読むので、**プロジェクトルートで `nix develop` すること**
@@ -136,8 +135,7 @@ nix-direnv で読んでいた repo の写しは、`.direnv/flake-inputs/` の GC
 （`nix-store --query --roots <path>` に出る）。`.envrc` を `use flake path:./nix` に直して `direnv allow`
 すると、作り直すときに外れる（`.direnv/` を消しても外れる）。
 
-使われていないパスを repo の写しに限らずまとめて消すなら `nix store gc`（ディスクの空きを
-作る全体の手順は pjp-disk-cleanup skill）。
+使われていないパスを repo の写しに限らずまとめて消すなら `nix store gc`。
 
 ## 差分ビルドは無い
 

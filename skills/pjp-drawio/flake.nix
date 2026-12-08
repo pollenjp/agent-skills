@@ -5,14 +5,14 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
   };
 
-  # この skill は store へコピーされる (read-only) ので、flake.lock は必ず
-  # 一緒に commit する。lock が無いと nix がその場で書こうとして失敗する。
+  # flake.lock は必ず一緒に commit する。lock が無いと nix がその場で書こうとする (store に写して配る
+  # 読み取り専用の場所では落ち、書ける場所では先端の nixpkgs を掴んで版が固定されない)。
   outputs =
     { nixpkgs, ... }:
     let
       inherit (nixpkgs) lib;
 
-      # dotfiles/nix/flake.nix と同じ範囲。
+      # x86_64-darwin (Intel Mac) は nixpkgs 26.11 でサポートが打ち切られているので含めない。
       systems = [
         "x86_64-linux"
         "aarch64-linux"

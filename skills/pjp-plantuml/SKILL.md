@@ -93,9 +93,10 @@ O --> C : 受付完了
 
 ## 版
 
-PlantUML の版は nixpkgs が決め、`flake.lock` が固定する。上げるときは
-`nix flake update` してから **`flake.lock` を commit する**（store は read-only なので
-lock が無いと動かない）。
+PlantUML の版は nixpkgs が決め、`flake.lock` が固定する。上げるのは、この skill を配る repo
+（[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills)）で、素の `nix flake update` を使わず
+`pjp-nix-flake` skill の手順（`flake-lock-age` の `update`。公開から 7 日以上経った nixpkgs に限る）で上げ、
+**`flake.lock` を commit する**（lock が無いと、nix がその場で先端の nixpkgs の lock を書き、版が固定されない）。
 
 nixpkgs より新しい版を使いたい場合や、プロジェクト側で版を固定したい場合は
 `references/from-mise.md` の「版の固定」を見る。

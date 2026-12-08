@@ -108,17 +108,19 @@ style の語彙は多い。凝った図を作るときは公式 MCP サーバの
 
 ## 版
 
-drawio の版は nixpkgs が決め、`flake.lock` が固定する。上げるときは **素の
+drawio の版は nixpkgs が決め、`flake.lock` が固定する。上げるのは、この skill を配る repo
+（[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills)）の clone の root で、**素の
 `nix flake update` を使わず**、遅延を通してから **`flake.lock` を commit する**
-（store は read-only なので lock が無いと動かない）。
+（lock が無いと、nix がその場で先端の nixpkgs の lock を書き、版が固定されない）。
 
 ```sh
-nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update
-git add flake.lock
+nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update ./skills/pjp-drawio
+git add skills/pjp-drawio/flake.lock
 ```
 
 プロジェクト側で版を固定したい・CI で図を生成したい場合は、この skill の `@SKILL_DIR@/flake.nix`
-をプロジェクトの `drawio/` へコピーして、同じコマンドで lock を作ればよい（`nix run path:./drawio#drawio`
+をプロジェクトの `drawio/` へコピーして、`nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update ./drawio`
+で lock を作ればよい（`nix run path:./drawio#drawio`
 が使える。素のパス（`./drawio#drawio`）は git の repo 全体を `/nix/store` へ写す）。手順は
 `references/from-mise.md` の「CI で生成していた場合」、遅延の理由は `pjp-nix-flake` skill の
 `references/lock-age.md`。

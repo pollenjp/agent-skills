@@ -19,8 +19,8 @@
 
 set -eu -o pipefail
 
-# ~/.claude/skills/pjp-drawio は store への symlink なので、$0 のままでは flake の
-# 位置を見失う。実体まで解決してから親を取る。
+# skill を /nix/store に写して symlink で配る形 (home-manager の home.file など) では、symlink 越しに
+# 呼ばれた $0 のままだと flake の位置を見失う。実体まで解決してから親を取る。
 skill_dir=$(
   cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." &>/dev/null
   pwd -P
@@ -64,7 +64,7 @@ EOS
 if ! have drawio; then
   if [[ -z ${DRAWIO_SKILL_REEXEC:-} ]] && have nix; then
     export DRAWIO_SKILL_REEXEC=1
-    # store 上の実体を指す。symlink のままでは flake が見つからない。
+    # symlink を解いた実体を指す。symlink のままでは flake が見つからない。
     exec nix develop "path:${skill_dir}" --command "$0" "$@"
   fi
   die "drawio が見つかりません。nix があれば devShell へ自動で入り直します。

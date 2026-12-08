@@ -4,7 +4,7 @@
 # d3js-export.sh と d3js-vendor.sh を一通り流して、出力を確かめる。
 # scripts/ を直したとき・版を上げたとき (package-lock.json・flake.lock) に流す。
 #
-#   nix/files/claude/skills/pjp-d3js/tests/run.sh
+#   skills/pjp-d3js/tests/run.sh      (repo の root で。CI の test.yml も流す)
 #
 # fixtures/ を一時ディレクトリへ写してから流すので、repo は汚さない。
 # devShell の外で呼ばれたら 1 回だけ入り直す (中で呼ぶ script が毎回入り直さないように)。
@@ -93,7 +93,7 @@ png_size() {
 }
 
 cp -R "${tests_dir}/fixtures" "${work}/fx"
-# 配置後の skill (store のコピー) から流すと、写したものも読み取り専用になる。
+# 読み取り専用の写し (store に写して配った skill など) から流すと、写したものも読み取り専用になる。
 # 書き出しも、終わったあとの rm -rf も通るよう、書き込めるようにしておく。
 chmod -R u+w "${work}/fx"
 ok_dir=${work}/fx/ok

@@ -3,12 +3,9 @@
 `flake.lock` に入れる revision を「公開から 7 日以上経ったもの」に限る遅延。
 npm / pnpm の `minimumReleaseAge` に相当する。
 
-決定の記録は dotfiles の
-[ADR 005](https://github.com/pollenjp/dotfiles-private/tree/main/docs/adr/005_nix_flake_lock_min_release_age_20260813T184522JST)
-(猶予)・[ADR 032](https://github.com/pollenjp/dotfiles-private/tree/main/docs/adr/032_nixpkgs_release_age_exceptions_20261024T140555JST)
-(日数の設定と例外)・[ADR 037](https://github.com/pollenjp/dotfiles-private/tree/main/docs/adr/037_release_age_beside_flake_20261027T001056JST)
-(ほかの repo の flake の隣の設定)・[ADR 038](https://github.com/pollenjp/dotfiles-private/tree/main/docs/adr/038_release_age_timestamp_20261027T084524JST)
-(date の時差つきの時刻)。ここは**他のリポジトリへ入れるときに要る分だけ**を書く。
+道具 `flake-lock-age` は、公開の [pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) が flake の app として
+配っている（`nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- …`）。ここは**他のリポジトリへ入れるときに
+要る分だけ**を書く。
 
 ## なぜ設定ではなく script なのか
 
@@ -71,21 +68,21 @@ master の履歴そのもの（ブランチは Hydra を通った commit へ早�
    （`<flake>/vulnxscan-whitelist.csv`）が無いうちは表示だけで落ちないが、
    **表に目を通してからツールを実行する**こと（そのための差し込み）。ゲート化
    したければ `closure-scan baseline` で基準線を作る。`--no-scan` で飛ばせる。
-   なぜスキャンするのかは dotfiles の ADR 006（遅延は「発覚済みの侵害バージョンを
-   固定し続ける」リスクを新しく作るので、advisory との照合で塞ぐ）。スキャンは flake を
+   スキャンするのは、遅延が「発覚済みの侵害バージョンを固定し続ける」リスクを新しく作るので、
+   advisory との照合で塞ぐため（下の「効かない範囲・限界」）。スキャンは flake を
    評価するので一時ディレクトリの写しでは足りず、flake のディレクトリを読む。flake だけの
    ディレクトリ（下にディレクトリを持たない）は `path:` で読むので repo は写らない。下に
    ディレクトリを持つ flake は素のパスで読む（git の repo の中なら、Nix 2.34 までの nix などでは
    ここで repo が写る）
 
    スキャナの sbomnix も、その lock の pin から組む（スキャナにも同じ遅延を効かせる）。
-   pin で組めなければ、dotfiles の pin（`nix run` の app を組んだときの dotfiles の
+   pin で組めなければ、道具を配る dotfiles の pin（`nix run` の app を組んだときの dotfiles の
    `flake.lock`）、その repo の `flake.lock` の git の履歴にある前の pin（first-parent
    を新しい順に 3 つまで）の順に退き、警告を出して照らす。どれも遅延を守った pin なので
    スキャナの遅延は守られ、findings の判定も変わらない。どの pin から取ったかは成果物の
    `scanner.txt` に残る。CI で流すなら checkout を `fetch-depth: 0` にする（浅い clone
    では前の pin をたどれない）。どれでも組めなければ、試した pin とわけを並べて止まる
-   （組める版の sbomnix を PATH に置けば、それで照らす）。dotfiles の ADR 040
+   （組める版の sbomnix を PATH に置けば、それで照らす）
 
 3. **CI に番人を置く。** これが無いと、素の `nix flake update` を 1 回叩いた時点で
    遅延が黙って外れる
@@ -202,10 +199,9 @@ CI の `check` が落ちるが、**それは意図どおり**。記録として�
   選ばれる（下限 7 日で 9 日前の公開に当たる、など）
 - **発覚済みの侵害バージョンを、下限日数のあいだ固定し続ける。** 遅延が稼ぐのは
   「未発覚のものを誰かが先に踏む時間」であって、発覚済みのものには逆に働く
-  （先端なら修正版へ飛べるが、pin は侵害版に留まる）。dotfiles ではこの窓を、
-  閉包の SBOM 化 + OSV / GHSA 照合（`closure-scan.sh`）と pin↔チャンネル先端の
-  版差分レポート（`closure-head-diff.sh`）で塞いでいる。役割分担は dotfiles の
-  ADR 006
+  （先端なら修正版へ飛べるが、pin は侵害版に留まる）。この窓は、閉包の SBOM 化 +
+  OSV / GHSA 照合（`update` が差し込む `closure-scan`）で塞ぐ。道具を配る dotfiles は、
+  それに加えて pin とチャンネル先端の版の差分のレポート（`closure-head-diff.sh`）を CI で出している
 
 ## ハマりどころ
 

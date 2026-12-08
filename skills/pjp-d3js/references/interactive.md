@@ -1,19 +1,21 @@
-# 対話ページ（cc-pages の standalone）
+# 対話ページ（1 つの HTML のページ）
 
-ズーム・ドラッグ・ブラシ・遷移のように、触って操作する図の作り方。cc-pages の fragment の
-ページは script を書けないので、standalone（完全な HTML）で書く。静的な図で足りるなら
-`d3js-export.sh` で SVG に焼き、fragment から `<img>` で貼る方が安い。
+ズーム・ドラッグ・ブラシ・遷移のように、触って操作する図の作り方。完全な HTML のページ 1 つに書く
+（cc-pages を使うなら standalone のページ。fragment のページは script を書けない）。静的な図で足りるなら
+`d3js-export.sh` で SVG に焼き、`<img>` で貼る方が安い。
 
 ## 手順
 
-1. ページを作る（`pjp-cc-page` skill の手順に `--mode standalone` を付ける）
+1. ページのディレクトリ（`index.html` と `assets/` を置く所）を作り、そのパスを `dir` にする。
+   [cc-pages](https://github.com/pollenjp/cc-pages) を使うなら、standalone のページを作って返った `dir` を使う
+   （`pjp-cc-page` skill があれば、その手順に `--mode standalone` を付ける）
 
    ```sh
    cc-pages new --session "$CLAUDE_CODE_SESSION_ID" --mode standalone \
      --title "…" --summary "…" --tag 調査 --prompt "…"
    ```
 
-2. 返った `dir` の `assets/` に D3 を写す（Plot も使うなら `--plot`）
+2. `dir` の `assets/` に D3 を写す（Plot も使うなら `--plot`）
 
    ```sh
    @SKILL_DIR@/scripts/d3js-vendor.sh "$dir/assets"
@@ -24,7 +26,8 @@
 
 ## CSP で止まるもの
 
-ページの CSP は `script-src 'self' 'unsafe-inline'`（`'unsafe-eval'` は無い）。
+cc-pages のページの CSP は `script-src 'self' 'unsafe-inline'`（`'unsafe-eval'` は無い）。ほかの置き場所でも、この
+CSP で動く形（CDN を読まない・eval を使わない）で書いておけば、CSP の厳しい場所でもそのまま動く。
 
 | やりたいこと | 結果 | 代わり |
 | --- | --- | --- |
@@ -90,10 +93,10 @@ document.body.dataset.ready = "1"; // 描き終えた印。「確かめ方」で
 </html>
 ```
 
-- 戻る導線 `<a href="../">` を先頭に置く（standalone にはナビが無い）
+- cc-pages のページなら、戻る導線 `<a href="../">` を先頭に置く（standalone にはナビが無い）。cc-pages でなければ外す
 - 色は CSS 変数で持ち、`style("fill", "var(--s0)")` で当てる。`attr("fill", "var(--s0)")` では効かない
   （属性には `var()` が使えない）
-- 色の選び方は `dataviz` skill（系列の色の順・ダークの色）
+- 色の選び方は、`dataviz` skill があればそちら（系列の色の順・ダークの色）
 
 ## 部品
 
@@ -204,7 +207,7 @@ document.body.dataset.ready = "1";
 無ければ `nix shell nixpkgs#chromium --command …` で借りる（system に入れない）。
 
 ```sh
-url=…   # cc-pages new が返した url
+url=…   # cc-pages new が返した url (cc-pages でなければ "file://$dir/index.html")
 chromium --headless --disable-gpu --virtual-time-budget=5000 --dump-dom "$url" | grep -c 'data-ready="1"'
 chromium --headless --disable-gpu --enable-logging=stderr --v=0 --virtual-time-budget=5000 \
   --dump-dom "$url" 2>&1 >/dev/null | grep -i 'CONSOLE'

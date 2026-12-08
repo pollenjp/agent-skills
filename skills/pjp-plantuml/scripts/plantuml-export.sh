@@ -20,8 +20,8 @@
 
 set -eu -o pipefail
 
-# ~/.claude/skills/pjp-plantuml は store への symlink なので、$0 のままでは flake の
-# 位置を見失う。symlink を path: へ渡すと解決先を外部パス扱いされてこう落ちる。
+# skill を /nix/store に写して symlink で配る形 (home-manager の home.file など) では、symlink 越しに
+# 呼ばれた $0 のままだと flake の位置を見失う。symlink を path: へ渡すと解決先を外部パス扱いされてこう落ちる。
 #
 #   error: access to absolute path '/nix/store/...' is forbidden in pure evaluation mode
 #
@@ -68,7 +68,7 @@ EOS
 if ! have plantuml; then
   if [[ -z ${PLANTUML_SKILL_REEXEC:-} ]] && have nix; then
     export PLANTUML_SKILL_REEXEC=1
-    # store 上の実体を指す。symlink のままでは flake が見つからない。
+    # symlink を解いた実体を指す。symlink のままでは flake が見つからない。
     exec nix develop "path:${skill_dir}" --command "$0" "$@"
   fi
   die "plantuml が見つかりません。nix があれば devShell へ自動で入り直します。

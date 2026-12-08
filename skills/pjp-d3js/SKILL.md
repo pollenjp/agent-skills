@@ -2,8 +2,8 @@
 name: pjp-d3js
 description: D3.js / Observable Plot でデータのグラフや独自の可視化を描く・直す・書き出すときに使う。
   計測値・推移・分布・内訳を SVG / PNG の図にするとき、力学グラフ・treemap・地図・等高線のように
-  定番の形に収まらない図を作るとき、`d3js/` ディレクトリを用意するとき、cc-pages の standalone
-  ページでズーム・ドラッグ・ブラシできる図を作るときに読む。Nix flake での実行環境（Node・d3・Plot・
+  定番の形に収まらない図を作るとき、`d3js/` ディレクトリを用意するとき、1 つの HTML のページ
+  （cc-pages の standalone ページなど）でズーム・ドラッグ・ブラシできる図を作るときに読む。Nix flake での実行環境（Node・d3・Plot・
   linkedom・resvg・日本語フォント）、chart module の書き方、ファイル構成と出力先、白背景などの規約、
   DOM の無い Node で踏む罠を含む
 metadata:
@@ -16,7 +16,7 @@ metadata:
 system へ入れない（`npm install -g` もしない）。`@SKILL_DIR@/scripts/d3js-export.sh` は devShell の外で呼ばれると
 自動で入り直すので、呼ぶ側は `nix develop` を意識しなくてよい。
 
-**グラフの形と配色の決め方は `dataviz` skill を先に読む。** この skill が持つのは D3 / Plot での
+**グラフの形と配色の決め方は、`dataviz` skill があれば先に読む。** この skill が持つのは D3 / Plot での
 書き方と書き出しだけ。
 dataviz の手順のうち、ホバー（手順 5）とダークモード・表（手順 6）は SVG・PNG の書き出しには当てはまらない
 （対話ページでは当てはまる）。配色の validator は、script が敷く白に合わせて `--surface "#ffffff"` で流す。
@@ -171,38 +171,41 @@ D3 の軸は `.call(d3.axisBottom(x)).attr("font-size", 12)` で上げる。
 PNG は flake の Noto Sans CJK で描く（**system 側にフォントを入れる必要はない**）。
 `sans-serif` と、`font-family` が無いときの既定を Noto Sans CJK JP にしてある。
 
-## 対話ページ（cc-pages の standalone）
+## 対話ページ（1 つの HTML のページ）
 
-ズーム・ドラッグ・ブラシ・遷移のように触って操作する図は、cc-pages の **standalone** ページ
-（`cc-pages new --mode standalone`）に書く。fragment のページは script を書けない。
+ズーム・ドラッグ・ブラシ・遷移のように触って操作する図は、1 つの HTML のページに書く。cc-pages を使うなら
+**standalone** のページ（`cc-pages new --mode standalone`）にする（fragment のページは script を書けない）。
+D3 は CDN から読まず、ページの `assets/` に写す（`$dir` はページのディレクトリ）。
 
 ```sh
 @SKILL_DIR@/scripts/d3js-vendor.sh "$dir/assets"          # d3.min.js
 @SKILL_DIR@/scripts/d3js-vendor.sh --plot "$dir/assets"   # plot.umd.min.js も
 ```
 
-ページの CSP では **CDN が止まり、`d3.csvParse` も EvalError で止まる**。骨組み・制約・
+cc-pages のページの CSP では **CDN が止まり、`d3.csvParse` も EvalError で止まる**。ほかの置き場所でも同じ形
+（CDN を読まない・eval を使わない）で書いておけば、CSP の厳しい場所でもそのまま動く。骨組み・制約・
 確かめ方は `references/interactive.md`（書く前に読む）。
 
 ## 版
 
 d3・Plot・linkedom の版は `package.json` と `package-lock.json` が、node・resvg・フォントの版は
 `flake.lock` が固定する。どちらも **公開から 7 日以上経ったものだけ**を使う
-（`pjp-dep-release-age` / `pjp-nix-flake` skill）。上げるときは dotfiles の repo の root で:
+（`pjp-dep-release-age` / `pjp-nix-flake` skill）。上げるのは、この skill を配る repo
+（[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills)）の clone の root で:
 
 ```sh
 # package.json の版を、公開から 7 日以上経った版に書き換えてから
-( cd nix/files/claude/skills/pjp-d3js && nix develop path:. --command npm install --package-lock-only )
-./nix/scripts/flake-lock-age.sh update ./nix/files/claude/skills/pjp-d3js  # flake.lock (パスは ./ から書く)
-nix/files/claude/skills/pjp-d3js/tests/run.sh                              # 書き出しを一通り確かめる
+( cd skills/pjp-d3js && nix develop path:. --command npm install --package-lock-only )
+nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update ./skills/pjp-d3js  # flake.lock (パスは ./ から書く)
+skills/pjp-d3js/tests/run.sh                                                          # 書き出しを一通り確かめる
 ```
 
 `.npmrc` の `min-release-age=7` が lock を作り直すときに効く。上げたら `package.json`・
-`package-lock.json`・`flake.lock` を commit する（store は read-only なので lock が無いと動かない）。
+`package-lock.json`・`flake.lock` を commit する（lock が無いと、nix や npm がその場で lock を作り直し、版が固定されない）。
 
 ## その他
 
 - DOM の無い Node で踏む罠・エラーの読み方 → `references/troubleshooting.md`
 - 対話ページの骨組み・CSP・確かめ方 → `references/interactive.md`
-- テスト (run.sh) は scripts/ を直したとき・版を上げたときに流す（dotfiles の repo の
-  `nix/files/claude/skills/pjp-d3js/tests/run.sh`。配置後の `@SKILL_DIR@/tests/run.sh` でも動く）
+- テストは、この skill を配る repo の `skills/pjp-d3js/tests/run.sh`。scripts/ を直したとき・版を上げたときに流す
+  （配り先には写していない）

@@ -104,7 +104,7 @@ for (let i = 0; i < 300; ++i) {
 
 ### 地図の SVG が大きい
 
-`d3.geoPath(projection).digits(1)` で座標の桁を落とす（TKT-144 では 348 KB → 257 KB）。
+`d3.geoPath(projection).digits(1)` で座標の桁を落とす（ある地図では 348 KB → 257 KB になった）。
 国の境界の GeoJSON は細かいほど重いので、縮尺に合った粗さのデータを使う。
 
 ### 日付の書式を日本語にする

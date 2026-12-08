@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# nix/files/claude/skills/pjp-drawio/scripts/drawio-export.sh (skill pjp-drawio の書き出し) を、偽の drawio・xvfb-run・id と、
+# skills/pjp-drawio/scripts/drawio-export.sh (skill pjp-drawio の書き出し) を、偽の drawio・xvfb-run・id と、
 # 差し替えた /proc/sys で確かめる。
 #
-#   bash nix/tests/pjp-drawio-export.test.sh [<drawio-export.sh のパス>]
+#   bash skills/pjp-drawio/tests/drawio-export.test.sh [<drawio-export.sh のパス>]
 #
-# flake の checks (pjp-drawio-export-test) が Nix のサンドボックスで流す。使うのは bash と coreutils・grep・awk だけ
+# scripts/test.sh と CI (test.yml) が流す。使うのは bash と coreutils・grep・awk だけ
 # (本物の drawio と Xvfb は使わない。重いうえに、sandbox が立つかは流すマシンの kernel の設定で変わるので)。
 #
 # ## 確かめること
@@ -40,7 +40,7 @@ here=$(
   cd -- "$(dirname "$0")" &>/dev/null || exit
   pwd -P
 )
-script=${1:-${here}/../files/claude/skills/pjp-drawio/scripts/drawio-export.sh}
+script=${1:-${here}/../scripts/drawio-export.sh}
 work=$(mktemp -d "${TMPDIR:-/tmp}/pjp-drawio-export-test.XXXXXX")
 work=$(cd "${work}" && pwd -P)
 trap 'rm -rf "${work}"' EXIT

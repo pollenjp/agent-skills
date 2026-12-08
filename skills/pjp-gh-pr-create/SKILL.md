@@ -2,16 +2,16 @@
 name: pjp-gh-pr-create
 description: >-
   GitHub に PR (pull request) を作るときに読む。作った PR の Assignees に gh で認証しているユーザーを付けて
-  確かめる手順 (ユーザーの既定)。gh pr create (gh pr new) を打つ前、gh api で PR を作るとき
+  確かめる手順 (この skill の既定)。gh pr create (gh pr new) を打つ前、gh api で PR を作るとき
   (POST /repos/OWNER/REPO/pulls)、「PR を出して」「PR にして」「push して PR まで」と頼まれたときに使う。
   ほかの skill や command (superpowers の finishing-a-development-branch・commit-push-pr など) の手順の途中で
-  PR を作るとき、hc の子や subagent として PR を出すとき、draft の PR を作るときも、作る前に読む
+  PR を作るとき、ほかの agent に任された子の会話や subagent として PR を出すとき、draft の PR を作るときも、作る前に読む
 ---
 
 # pjp-gh-pr-create
 
-GitHub に PR を作ったら、gh で認証しているユーザー (`@me`) を Assignees に付ける。ユーザーの既定なので、
-付ける前に確認を取らない。ユーザーがその会話で別の assignee を言ったら、それに従う。
+GitHub に PR を作ったら、gh で認証しているユーザー (`@me`) を Assignees に付ける。この skill を入れた人の既定
+として扱い、付ける前に確認を取らない。ユーザーがその会話で別の assignee を言ったら、それに従う。
 
 `@me` は gh が今の認証のユーザーの login に置き換える。どのアカウントになるかは gh の認証 (`gh auth status`・
 `GH_TOKEN`・`gh auth switch`) で決まるので、仕事の PC で別のアカウントにログインしていれば、そのアカウントが付く。
@@ -42,7 +42,8 @@ GitHub に PR を作ったら、gh で認証しているユーザー (`@me`) を
 
 4. PR を報告するときに、自分 (login) を Assignees に付けたことを添える
 
-gh pr create が assignee を指定せずに PR を作ると、hook (`pr-assignee-nudge.sh`) が 3 をするよう知らせてくる。
+[pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) の hook (`pr-assignee-nudge.sh`) を入れている環境では、
+gh pr create が assignee を指定せずに PR を作ると、hook が 3 をするよう知らせてくる。
 
 ## 失敗したとき
 

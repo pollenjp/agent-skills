@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# d3.min.js (と plot.umd.min.js) を指定のディレクトリへ写す。cc-pages の standalone
-# ページのように、CDN を読めないページで D3 / Observable Plot を動かすときに使う。
+# d3.min.js (と plot.umd.min.js) を指定のディレクトリへ写す。1 つの HTML のページ (cc-pages の
+# standalone ページなど) のように、CDN を読めないページで D3 / Observable Plot を動かすときに使う。
 #
 # ## なぜ写すのか
 #
 # cc-pages のページの CSP は script-src 'self' 'unsafe-inline' で、外部のオリジン
-# (CDN) は止まる。ページの assets/ に置けば 'self' として読める。
+# (CDN) は止まる。ページの assets/ に置けば 'self' として読める。ほかのページでも、写しておけば
+# CDN に頼らずに動く。
 #
 # store を指す symlink にはしない。GC で store から消えてもページが動き続けるように、
 # 中身を複製する。store のファイルは読み取り専用なので、書き込めるモードで置く
@@ -38,14 +39,14 @@ usage() {
   cat <<'EOS'
 usage: d3js-vendor.sh [--plot] DIR
 
-DIR (例: cc-pages のページの assets/) に d3.min.js を写す。DIR が無ければ作る。
+DIR (例: ページのディレクトリの assets/) に d3.min.js を写す。DIR が無ければ作る。
 
 options:
   --plot       plot.umd.min.js も写す (ページでは d3.min.js の後に読む)
   -h, --help   これ
 
 例:
-  d3js-vendor.sh "$dir/assets"          # dir は cc-pages new が返したもの
+  d3js-vendor.sh "$dir/assets"          # dir はページのディレクトリ (cc-pages new が返したものなど)
   d3js-vendor.sh --plot "$dir/assets"
 EOS
 }
