@@ -16,7 +16,9 @@
 #   4. .claude-plugin/marketplace.json と plugin/plugin.json の中身
 #   5. plugin を一時ディレクトリへ render して scripts/check-plugin.sh で確かめる
 #   6. README.md と README.ja.md が、plugin に入る skill を全部 (/pjp:<名前>) 載せている
-#   7. claude (Claude Code) が PATH にあれば、claude plugin validate --strict で marketplace.json も確かめる
+#   7. docs/ を置いていない (この repo の文書は入れる人・使う人向けだけ。spec・ADR・実装計画などの作り手の文書は
+#      private な repo の docs/ に置く。AGENTS.md の「この repo に置く文書」)
+#   8. claude (Claude Code) が PATH にあれば、claude plugin validate --strict で marketplace.json も確かめる
 #
 # 1 つ落ちても残りを流し、最後にまとめて exit 1。道具 (shfmt・shellcheck・nixfmt・yq・jq・git) が PATH に無ければ、nix/ の
 # devShell に入り直す。
@@ -143,8 +145,20 @@ if [[ -d ${work}/dist/skills ]]; then
   done
 fi
 
+#####################
+# 7. docs/ を置かない #
+#####################
+
+# push した時点で公開されるので、止める役は AGENTS.md で、ここは抜けたものを main に入れないための網
+step "docs/ を置かない (作り手の文書は private な repo の docs/)"
+mapfile -d '' -t doc_files < <(tracked 'docs/*')
+if ((${#doc_files[@]} > 0)); then
+  printf '   %s\n' "${doc_files[@]}" >&2
+  fail "docs/ は置かない。spec・ADR・実装計画などの作り手の文書は private な repo の docs/ に、repo を直す人の手順は AGENTS.md に書く (AGENTS.md の「この repo に置く文書」)"
+fi
+
 ######################################
-# 7. Claude Code の marketplace の検査 #
+# 8. Claude Code の marketplace の検査 #
 ######################################
 
 if have claude; then

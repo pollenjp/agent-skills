@@ -82,7 +82,7 @@ Nix 2.34 までのホスト（NixOS 26.05 など）や nix-direnv で読むと�
   `nix develop`・`.envrc` の `use flake`・CI）を `path:` で `nix/` を読む形に変える。`flake.nix` が repo のファイル
   （`./scripts/…` など）を読んでいたら、`path:` では `nix/` の外が見えないので、道具だけの部分を分けてから動かす
 - skill の flake（skill のディレクトリに `flake.nix` を置く形）は、skill のディレクトリを `path:` で読む
-  （この skill を配る [pollenjp/agent-skills](https://github.com/pollenjp/agent-skills) の `skills/README.md` の
+  （この skill を配る [pollenjp/agent-skills](https://github.com/pollenjp/agent-skills) の `AGENTS.md` の
   「skill に flake を持たせる」）
 - nix の版・lazy-trees ごとに写るもの・写らないものの表、ホストでの確かめ方、素のパスで読んでたまった
   写しの片付け方は `references/gotchas.md`
@@ -279,7 +279,7 @@ error: access to absolute path '/nix/store/...' is forbidden in pure evaluation 
 
 `readlink -f "$0"` で実体まで解決してから親を取り、`path:` に渡す（symlink でなければ何も変わらないので、
 いつも付けてよい）。skill に flake を持たせる場合の置き場と形は、この skill を配る
-[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills) の `skills/README.md` を参照。
+[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills) の `AGENTS.md` の「skill に flake を持たせる」を参照。
 
 ## その他
 

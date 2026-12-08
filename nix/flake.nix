@@ -5,7 +5,7 @@
 # このディレクトリだけで、中身が同じなら写しは増えない (skill pjp-nix-flake の「flake を置く場所」)。
 # path: は git を見ずにディレクトリの中身を全部写すので、ここには flake.nix と flake.lock のほかを置かない。
 #
-# flake.lock は素の nix flake update で上げない (公開から 7 日以上たった nixpkgs に限る。README の「依存の版を上げる」)。
+# flake.lock は素の nix flake update で上げない (公開から 7 日以上たった nixpkgs に限る。AGENTS.md の「依存の版を上げる」)。
 {
   description = "pollenjp/agent-skills の lint・render・試験の道具";
 

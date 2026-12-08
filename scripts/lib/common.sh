@@ -9,7 +9,7 @@
 # skill の書き方の契約 (条件ブロック・@SKILL_DIR@・metadata の pjp-targets・frontmatter の決まり) の正は dotfiles にある
 # (nix/scripts/agent-render.sh・check-claude-frontmatter.sh・check-skill-dir-refs.sh)。この repo は写しを持たず、
 # scripts/dotfiles-rev に書いた commit の dotfiles の script を使う。dotfiles の main が変わっても、ここの render と lint の
-# 結果は勝手に変わらない。上げ方は README の「dotfiles の commit を上げる」。
+# 結果は勝手に変わらない。上げ方は AGENTS.md の「dotfiles の commit を上げる」。
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." &>/dev/null && pwd -P)
 
