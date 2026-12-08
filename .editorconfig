@@ -1,0 +1,22 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+
+# for shfmt (scripts/lint.sh は flag を渡さずに shfmt -d を流すので、ここが効く)
+[*.{sh,bash}]
+indent_style = space
+indent_size = 2
+# -bn, --binary-next-line  binary ops like && and | may start a line
+binary_next_line = true
+case_indent = true
+switch_case_indent = true
+
+[*.{md,yml,yaml,json,nix}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

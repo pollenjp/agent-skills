@@ -1,5 +1,67 @@
 # agent-skills
 
-pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI.
+日本語版は [README.ja.md](README.ja.md) にあります。
 
-The skills, the Claude Code plugin marketplace and the build scripts are being added through pull requests.
+pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. Install them in Claude Code as the plugin
+`pjp`, or with [pollenjp/dotfiles](https://github.com/pollenjp/dotfiles). The skills are written in Japanese.
+
+## Skills
+
+| Skill (in the plugin) | When it is used |
+| --- | --- |
+| `/pjp:d3js` | Draw charts and custom visualizations with D3.js / Observable Plot, and export them to SVG / PNG (needs Nix) |
+| `/pjp:drawio` | Draw diagrams with draw.io, and export them to SVG / PNG without a display (needs Nix) |
+| `/pjp:plantuml` | Draw diagrams with PlantUML, and export them to SVG / PNG (needs Nix) |
+| `/pjp:nix-flake` | Provide the tools a repository or a script needs with a Nix flake, and update `flake.lock` with a minimum release age |
+| `/pjp:dep-release-age` | Use only package versions published at least 7 days ago when adding or updating dependencies |
+| `/pjp:gh-repo-create` | Turn on two pull request settings right after creating a GitHub repository |
+| `/pjp:gh-pr-create` | Assign yourself to the pull requests you create with `gh` |
+| `/pjp:repo-multi-agent` | Prepare a repository for Claude Code, Antigravity and Codex CLI (AGENTS.md, skills, rules, hooks) |
+
+Claude also loads a skill by itself when the task matches its description, so you rarely type these names.
+
+## Install as a Claude Code plugin
+
+In Claude Code:
+
+```text
+/plugin marketplace add pollenjp/agent-skills
+/plugin install pjp@pollenjp-agent-skills
+```
+
+Or from a shell:
+
+```sh
+claude plugin marketplace add pollenjp/agent-skills
+claude plugin install pjp@pollenjp-agent-skills
+```
+
+Then run `/reload-plugins` in a running session, or start a new one. On Claude Code 2.1.275 or later,
+`/plugin install pjp --marketplace pollenjp/agent-skills` does both steps at once.
+
+- **Update**: every change to the skills reaches you as a new version of the plugin. Marketplaces you add yourself do not
+  update automatically by default. Run `claude plugin update pjp@pollenjp-agent-skills`, or turn on auto-update for
+  `pollenjp-agent-skills` in `/plugin` → Marketplaces
+- **Uninstall**: `claude plugin uninstall pjp@pollenjp-agent-skills`, then
+  `claude plugin marketplace remove pollenjp-agent-skills`
+- **With dotfiles**: on a machine where pollenjp/dotfiles installs these skills, do not install the plugin as well
+  (each skill would appear twice, as `pjp-drawio` and `/pjp:drawio`)
+
+## Requirements
+
+- **Nix** for `d3js`, `drawio` and `plantuml`: their export scripts need [Nix](https://nixos.org/) with flakes (for example the
+  [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer)). Each script enters the skill's own
+  devShell by itself, so nothing is installed system-wide. The first run downloads the tools (PlantUML, draw.io, Node.js
+  and fonts)
+- **GitHub CLI** (`gh`) for `gh-repo-create` and `gh-pr-create`
+- The other skills need no extra tools
+
+## Install with dotfiles
+
+[pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) clones this repository and installs the same skills for Claude
+Code, Antigravity and Codex CLI, with the `pjp-` names (`pjp-drawio`) and its own per-machine settings. See the
+[dotfiles README](https://github.com/pollenjp/dotfiles#readme).
+
+## License
+
+[MIT](LICENSE)

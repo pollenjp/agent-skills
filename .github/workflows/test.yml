@@ -1,0 +1,46 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # render・検査・dist への積み方の試験と、軽い skill の試験 (pjp-drawio の drawio-export.sh)。scripts/test.sh を流す
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+
+      - name: test
+        run: nix develop path:./nix --command ./scripts/test.sh
+
+  # pjp-d3js の書き出しの試験。skill の flake (node_modules・resvg・フォント) を組むので重く、job を分ける。
+  # run.sh は skill の devShell に path: で自分で入り直す
+  d3js:
+    name: pjp-d3js
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+
+      - name: d3js-export.sh・d3js-vendor.sh
+        run: ./skills/pjp-d3js/tests/run.sh

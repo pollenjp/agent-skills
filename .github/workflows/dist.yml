@@ -1,0 +1,50 @@
+name: dist
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 新しい main の push が来たら、前の実行は止めてよい (新しい方が新しい main から作る)
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # main の skill から Claude Code の plugin pjp を render し、確かめてから dist branch に積む。
+  # .claude-plugin/marketplace.json の plugin pjp は {"source": "github", "repo": "pollenjp/agent-skills", "ref": "dist"}
+  # を指すので、ここで積んだ commit が入れた人に届く (plugin.json に version を書かないので、版は dist の commit の SHA)。
+  # dist は生成物だけの branch で、人は直さない
+  dist:
+    name: render と dist への積み
+    # workflow_dispatch を main でない branch で流しても、その branch の中身を dist に出さない
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      # GITHUB_TOKEN は .git/config に残さず、push の step にだけ渡す (publish-dist.sh がその push だけに header を付ける)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+
+      - name: render
+        run: nix develop path:./nix --command ./scripts/render-plugin.sh --out "${RUNNER_TEMP}/dist"
+
+      - name: render した plugin を確かめる
+        run: nix develop path:./nix --command ./scripts/check-plugin.sh "${RUNNER_TEMP}/dist" --src skills
+
+      - name: dist に積む
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: nix develop path:./nix --command ./scripts/publish-dist.sh "${RUNNER_TEMP}/dist"

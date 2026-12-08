@@ -1,0 +1,65 @@
+# agent-skills
+
+English: [README.md](README.md)
+
+pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向けで、Claude Code には plugin `pjp` として入れられる。
+[pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) でも入れられる。skill は日本語で書いてある。
+
+## skill
+
+| skill (plugin での名前) | 使うとき |
+| --- | --- |
+| `/pjp:d3js` | D3.js / Observable Plot でグラフや独自の可視化を描き、SVG / PNG に書き出す (Nix が要る) |
+| `/pjp:drawio` | draw.io で図を描き、画面の無い所でも SVG / PNG に書き出す (Nix が要る) |
+| `/pjp:plantuml` | PlantUML で図を描き、SVG / PNG に書き出す (Nix が要る) |
+| `/pjp:nix-flake` | repo や script が要る道具を Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる |
+| `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
+| `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
+| `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に自分を付ける |
+| `/pjp:repo-multi-agent` | repo を Claude Code・Antigravity・Codex CLI の 3 つで使える形に整える (AGENTS.md・skill・rule・hook) |
+
+Claude は、作業が description に合えば自分で skill を読むので、名前を打つことはあまり無い。
+
+## Claude Code の plugin として入れる
+
+Claude Code の中で:
+
+```text
+/plugin marketplace add pollenjp/agent-skills
+/plugin install pjp@pollenjp-agent-skills
+```
+
+shell からなら:
+
+```sh
+claude plugin marketplace add pollenjp/agent-skills
+claude plugin install pjp@pollenjp-agent-skills
+```
+
+入れたら、動いている会話で `/reload-plugins` を打つか、会話を始め直す。Claude Code 2.1.275 以降なら
+`/plugin install pjp --marketplace pollenjp/agent-skills` の 1 つで済む。
+
+- **更新**: skill を直すたびに、plugin の新しい版として届く。自分で足した marketplace は、既定では自動で更新されない。
+  `claude plugin update pjp@pollenjp-agent-skills` を打つか、`/plugin` の Marketplaces で `pollenjp-agent-skills` の
+  auto-update を on にする
+- **外す**: `claude plugin uninstall pjp@pollenjp-agent-skills` のあと `claude plugin marketplace remove pollenjp-agent-skills`
+- **dotfiles と一緒に**: pollenjp/dotfiles でこの skill を入れているマシンには、plugin を入れない (`pjp-drawio` と
+  `/pjp:drawio` のように、同じ skill が 2 つ並ぶ)
+
+## 要る道具
+
+- **Nix** (`d3js`・`drawio`・`plantuml`): 書き出しの script は、flake の使える [Nix](https://nixos.org/) が要る (たとえば
+  [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer))。script は skill ごとの devShell に自分で
+  入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Node.js・フォント) を取ってくる
+- **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`)
+- ほかの skill は、道具を足さなくてよい
+
+## dotfiles で入れる
+
+[pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) は、この repo を clone し、同じ skill を Claude Code・Antigravity・
+Codex CLI に入れる。名前は `pjp-` のまま (`pjp-drawio`) で、マシンごとの設定もそのまま効く。入れ方は
+[dotfiles の README](https://github.com/pollenjp/dotfiles#readme)。
+
+## License
+
+[MIT](LICENSE)
