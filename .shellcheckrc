@@ -1,0 +1,2 @@
+# source=<パス> の注釈を、その script のディレクトリから読む (scripts/*.sh の source=lib/common.sh)
+source-path=SCRIPTDIR

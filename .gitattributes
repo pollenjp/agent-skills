@@ -1,0 +1,2 @@
+# 改行は LF にそろえる (Windows の clone と CI の checkout でも)
+* text=auto eol=lf
