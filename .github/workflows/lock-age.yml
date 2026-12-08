@@ -1,0 +1,51 @@
+name: lock-age
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      # 下限日数を一時的に下げる逃げ道。緊急で先端の CVE 修正を入れた commit を通したいときに 0 で流し直す
+      # (先に flake の隣の release-age.nix に期限つきの例外を書くことを考える。skill pjp-nix-flake の references/lock-age.md)。
+      # 空なら flake-lock-age の既定 (7 日。flake の隣に release-age.nix があればその値)
+      min_release_age_days:
+        description: "flake.lock の pin の下限日数 (空なら既定)"
+        required: false
+        type: string
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # repo の中の flake (nix/ と skills/*/) の flake.lock が、公開から 7 日以上たった revision を pin しているか。
+  # flake.nix は追跡先 (nixpkgs-unstable) を指したままで、遅延は flake.lock の pin にしか現れないので、素の
+  # nix flake update を 1 回打っただけで黙って外れる。その番人。道具 flake-lock-age は公開の pollenjp/dotfiles が
+  # 配るもので、render と同じ commit (scripts/dotfiles-rev) のものを使う。flake は git ls-files で探すので、
+  # skill に flake を足してもここは直さなくてよい
+  lock-age:
+    name: flake.lock の遅延
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+
+      - name: pin が下限日数を満たすか
+        env:
+          # workflow_dispatch のほかでは空になり、flake-lock-age が既定 (7 日) を使う
+          FLAKE_MIN_RELEASE_AGE_DAYS: ${{ inputs.min_release_age_days }}
+          # 未認証の GitHub API は 1 時間に 60 回まで。flake-lock-age は GITHUB_TOKEN があれば使う
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          rev=$(tr -d '[:space:]' <scripts/dotfiles-rev)
+          mapfile -t flakes < <(git ls-files -- 'nix/flake.nix' 'skills/*/flake.nix' | xargs -n1 dirname | sed 's|^|./|')
+          printf 'checking %s\n' "${flakes[@]}"
+          nix run "github:pollenjp/dotfiles/${rev}?dir=nix#flake-lock-age" -- check "${flakes[@]}"

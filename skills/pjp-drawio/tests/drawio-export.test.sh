@@ -41,6 +41,12 @@ here=$(
   pwd -P
 )
 script=${1:-${here}/../scripts/drawio-export.sh}
+# 相対パスで渡されても、作業ディレクトリを移った先から呼べるように絶対パスにする
+script_dir=$(cd -- "$(dirname -- "${script}")" &>/dev/null && pwd -P) || {
+  echo "drawio-export.sh のディレクトリがありません: ${script}" >&2
+  exit 1
+}
+script=${script_dir}/$(basename -- "${script}")
 work=$(mktemp -d "${TMPDIR:-/tmp}/pjp-drawio-export-test.XXXXXX")
 work=$(cd "${work}" && pwd -P)
 trap 'rm -rf "${work}"' EXIT
