@@ -1,0 +1,12 @@
+{
+  "name": "pjp",
+  "description": "pollenjp's agent skills: diagrams (PlantUML, draw.io, D3.js), Nix flake tooling, a minimum release age for dependencies, GitHub repository and pull request defaults, and multi-agent repository setup. The skills are written in Japanese.",
+  "author": {
+    "name": "pollenjp",
+    "url": "https://github.com/pollenjp"
+  },
+  "homepage": "https://github.com/pollenjp/agent-skills",
+  "repository": "https://github.com/pollenjp/agent-skills",
+  "license": "MIT",
+  "keywords": ["skills", "diagram", "plantuml", "drawio", "d3js", "nix", "github"]
+}

@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+#
+# この repo の lint。CI (.github/workflows/lint.yml) と同じものを手元で流す。
+#
+#   scripts/lint.sh
+#
+# 見るもの:
+#
+#   1. skill の frontmatter・名前 (pjp- で始まる)・metadata (pjp-pack・pjp-targets)・条件ブロックの構文
+#      dotfiles の nix/scripts/check-claude-frontmatter.sh を、scripts/dotfiles-rev の commit で流す (決まりの正は dotfiles。
+#      写しを持たない)。あの script は <nix>/files/claude/skills/ を見るので、一時ディレクトリにその形を作り、skills/ を指す
+#   2. skill の文書が、配り先に写さないディレクトリ (scripts/・assets/ など) を相対パスで指していないか
+#      dotfiles の nix/scripts/check-skill-dir-refs.sh を skills/ に流す
+#   3. *.sh の shfmt (.editorconfig の節に従う。flag は渡さない) と shellcheck、*.nix の nixfmt
+#   4. .claude-plugin/marketplace.json と plugin/plugin.json の中身
+#   5. plugin を一時ディレクトリへ render して scripts/check-plugin.sh で確かめる
+#   6. README.md と README.ja.md が、plugin に入る skill を全部 (/pjp:<名前>) 載せている
+#   7. claude (Claude Code) が PATH にあれば、claude plugin validate --strict で marketplace.json も確かめる
+#
+# 1 つ落ちても残りを流し、最後にまとめて exit 1。道具 (shfmt・shellcheck・nixfmt・yq・jq・git) が PATH に無ければ、nix/ の
+# devShell に入り直す。
+
+set -eu -o pipefail
+
+# shellcheck source=lib/common.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
+
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then
+  sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
+  exit 0
+fi
+
+reexec_in_devshell shfmt shellcheck nixfmt yq jq git -- "$@"
+
+cd -- "${repo_root}"
+
+rc=0
+fail() {
+  rc=1
+  printf '!! %s\n' "$*" >&2
+}
+step() {
+  printf '==> %s\n' "$*"
+}
+
+dotfiles=$(dotfiles_dir)
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/agent-skills-lint.XXXXXX")
+trap 'rm -rf -- "${work}"' EXIT
+
+# git が追う (追っていない新しいファイルも。.gitignore で外したものは除く) ファイルを、パターンで並べる
+tracked() {
+  git ls-files -z --cached --others --exclude-standard -- "$@" | sort -z
+}
+
+######################
+# 1. frontmatter など #
+######################
+
+step "skill の frontmatter・名前・metadata・条件ブロック (dotfiles の check-claude-frontmatter.sh)"
+mkdir -p "${work}/layout/nix/files/claude"
+ln -s "${repo_root}/skills" "${work}/layout/nix/files/claude/skills"
+if ! fm_log=$(bash "${dotfiles}/nix/scripts/check-claude-frontmatter.sh" "${work}/layout/nix" 2>&1); then
+  fail "skill の frontmatter に直すところがあります"
+fi
+# dotfiles の置き場所の名前を、この repo の名前に読み替えて出す
+printf '%s\n' "${fm_log//nix\/files\/claude\/skills\//skills/}"
+
+###############################
+# 2. 写さないディレクトリへの参照 #
+###############################
+
+step "skill の文書の、写さないディレクトリへの参照 (dotfiles の check-skill-dir-refs.sh)"
+if ! refs_log=$(bash "${dotfiles}/nix/scripts/check-skill-dir-refs.sh" "${repo_root}/skills" 2>&1); then
+  fail "skill の文書に、写さないディレクトリを相対パスで指す所があります"
+fi
+printf '%s\n' "${refs_log//"${repo_root}/"/}"
+
+#######################
+# 3. shfmt・shellcheck・nixfmt #
+#######################
+
+mapfile -d '' -t sh_files < <(tracked '*.sh')
+step "shfmt・shellcheck (${#sh_files[@]} 本)"
+if ((${#sh_files[@]} > 0)); then
+  shfmt -d "${sh_files[@]}" || fail "shfmt の差分があります (shfmt -w で直す)"
+  shellcheck -x "${sh_files[@]}" || fail "shellcheck の指摘があります"
+fi
+
+mapfile -d '' -t nix_files < <(tracked '*.nix')
+step "nixfmt (${#nix_files[@]} 本)"
+if ((${#nix_files[@]} > 0)); then
+  nixfmt --check "${nix_files[@]}" || fail "nixfmt の差分があります (nixfmt で直す)"
+fi
+
+##########################
+# 4. marketplace と plugin.json #
+##########################
+
+step "marketplace.json と plugin/plugin.json"
+marketplace=.claude-plugin/marketplace.json
+# shellcheck disable=SC2016 # jq の式
+if ! jq -e '
+  .name == "pollenjp-agent-skills"
+  and (.owner.name | type) == "string"
+  and (.plugins | length) == 1
+  and .plugins[0].name == "pjp"
+  and .plugins[0].source == {"source": "github", "repo": "pollenjp/agent-skills", "ref": "dist"}
+  and (.plugins[0] | has("version") | not)
+' "${marketplace}" >/dev/null; then
+  fail "${marketplace}: name が pollenjp-agent-skills で、plugin pjp の source が {source: github, repo: pollenjp/agent-skills, ref: dist} の 1 つだけで、version を書かない形にします"
+fi
+if ! jq -e '.name == "pjp" and (has("version") | not)' plugin/plugin.json >/dev/null; then
+  fail "plugin/plugin.json: name を pjp にし、version を書かない (dist の commit の SHA で版が決まる)"
+fi
+
+##########################
+# 5. render して確かめる #
+##########################
+
+step "plugin を render して確かめる (scripts/render-plugin.sh・check-plugin.sh)"
+if ! render_log=$(bash scripts/render-plugin.sh --out "${work}/dist" 2>&1); then
+  printf '%s\n' "${render_log}" >&2
+  fail "plugin を render できません"
+elif ! bash scripts/check-plugin.sh "${work}/dist" --src skills; then
+  fail "render した plugin に直すところがあります"
+fi
+
+##############################
+# 6. README の skill の一覧 #
+##############################
+
+step "README.md・README.ja.md の skill の一覧"
+if [[ -d ${work}/dist/skills ]]; then
+  for d in "${work}"/dist/skills/*/; do
+    d=${d%/}
+    for readme in README.md README.ja.md; do
+      if ! grep -qF -- "/pjp:${d##*/}" "${readme}"; then
+        fail "${readme} に /pjp:${d##*/} がありません (plugin に入る skill を全部載せる)"
+      fi
+    done
+  done
+fi
+
+######################################
+# 7. Claude Code の marketplace の検査 #
+######################################
+
+if have claude; then
+  step "claude plugin validate --strict ${marketplace}"
+  claude plugin validate --strict "${marketplace}" </dev/null || fail "claude plugin validate が ${marketplace} を通しません"
+else
+  step "claude (Claude Code) が無いので claude plugin validate は飛ばす"
+fi
+
+if ((rc != 0)); then
+  echo "!! lint に直すところがあります (上の !! の行)" >&2
+  exit 1
+fi
+echo "lint: どれも通る"
