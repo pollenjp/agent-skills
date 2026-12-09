@@ -9,19 +9,27 @@
 #
 #   1. skill の frontmatter・名前 (pjp- で始まる)・metadata (pjp-pack・pjp-targets)・条件ブロックの構文
 #      dotfiles の nix/scripts/check-claude-frontmatter.sh を、scripts/dotfiles-rev の commit で流す (決まりの正は dotfiles。
-#      写しを持たない)。あの script は <nix>/files/claude/skills/ を見るので、一時ディレクトリにその形を作り、skills/ を指す
+#      写しを持たない)。あの script は <nix>/files/claude/skills/ と <nix> の親の .claude/skills/ を見るので、一時ディレクトリに
+#      その形を作り、skills/ と repo の .claude/skills/ (この repo の会話だけが読む skill) を指す
 #   2. skill の文書が、配り先に写さないディレクトリ (scripts/・assets/ など) を相対パスで指していないか
 #      dotfiles の nix/scripts/check-skill-dir-refs.sh を skills/ に流す
 #   3. *.sh の shfmt (.editorconfig の節に従う。flag は渡さない) と shellcheck、*.nix の nixfmt
-#   4. .claude-plugin/marketplace.json と plugin/plugin.json の中身
+#   4. .claude-plugin/marketplace.json と plugin/plugin.json の中身と、plugin/plugin.json の欄が marketplace.json の
+#      plugins[0] にも同じ値で書いてあること (plugin の説明を 2 か所に持つ)
 #   5. plugin を一時ディレクトリへ render して scripts/check-plugin.sh で確かめる
-#   6. README.md と README.ja.md が、plugin に入る skill を全部 (/pjp:<名前>) 載せている
+#   6. README.md と README.ja.md が、plugin に入る skill を全部 (/pjp:<名前>) 載せ、plugin に無い /pjp:<名前> を載せていない
 #   7. docs/ を置いていない (この repo の文書は入れる人・使う人向けだけ。spec・ADR・実装計画などの作り手の文書は
 #      private な repo の docs/ に置く。AGENTS.md の「この repo に置く文書」)
 #   8. claude (Claude Code) が PATH にあれば、claude plugin validate --strict で marketplace.json も確かめる
+#   9. repo の review の skill (.claude/skills/pjp-agent-skills-ref-review/)
+#      - scripts/ の pr_gate.py・check_ifchange.py が、雛形 (skills/pjp-ref-review-builder/assets/review-skill/scripts/) と
+#        同じ字 (雛形を直したら写し直す)
+#      - .claude/settings.json の hook が、gh pr create を止め、REF_REVIEW_SKIP='…' を付けたものを通す (pr_gate.py check-hook)
+#      - 印 (<name>.LINT.IfChange / ThenChange) の書き方 (check_ifchange.py)。環境変数 AGENT_SKILLS_IFCHANGE_BASE に ref が
+#        あれば (CI の PR では base の SHA)、そこからの片方だけの変更も見る (check_ifchange.py --base)
 #
-# 1 つ落ちても残りを流し、最後にまとめて exit 1。道具 (shfmt・shellcheck・nixfmt・yq・jq・git) が PATH に無ければ、nix/ の
-# devShell に入り直す。
+# 1 つ落ちても残りを流し、最後にまとめて exit 1。道具 (shfmt・shellcheck・nixfmt・yq・jq・git・python3) が PATH に無ければ、
+# nix/ の devShell に入り直す。
 
 set -eu -o pipefail
 
@@ -33,7 +41,7 @@ if [[ ${1:-} == -h || ${1:-} == --help ]]; then
   exit 0
 fi
 
-reexec_in_devshell shfmt shellcheck nixfmt yq jq git -- "$@"
+reexec_in_devshell shfmt shellcheck nixfmt yq jq git python3 -- "$@"
 
 cd -- "${repo_root}"
 
@@ -63,6 +71,10 @@ tracked() {
 step "skill の frontmatter・名前・metadata・条件ブロック (dotfiles の check-claude-frontmatter.sh)"
 mkdir -p "${work}/layout/nix/files/claude"
 ln -s "${repo_root}/skills" "${work}/layout/nix/files/claude/skills"
+if [[ -d ${repo_root}/.claude/skills ]]; then
+  mkdir -p "${work}/layout/.claude"
+  ln -s "${repo_root}/.claude/skills" "${work}/layout/.claude/skills"
+fi
 if ! fm_log=$(bash "${dotfiles}/nix/scripts/check-claude-frontmatter.sh" "${work}/layout/nix" 2>&1); then
   fail "skill の frontmatter に直すところがあります"
 fi
@@ -116,6 +128,15 @@ fi
 if ! jq -e '.name == "pjp" and (has("version") | not)' plugin/plugin.json >/dev/null; then
   fail "plugin/plugin.json: name を pjp にし、version を書かない (dist の commit の SHA で版が決まる)"
 fi
+# plugin の説明は、marketplace の一覧に出るもの (marketplace.json) と、入れた plugin が持つもの (plugin.json) の 2 か所に書く。
+# plugin.json の欄は全部、marketplace.json の plugins[0] にも同じ値で書く (marketplace にだけある欄 (source など) はよい)
+# shellcheck disable=SC2016 # jq の式
+if ! plugin_diff=$(jq -r --slurpfile p plugin/plugin.json \
+  '.plugins[0] as $m | $p[0] | to_entries[] | select(.value != $m[.key]) | .key' "${marketplace}"); then
+  fail "${marketplace} と plugin/plugin.json を読めません"
+elif [[ -n ${plugin_diff} ]]; then
+  fail "plugin/plugin.json と ${marketplace} の plugins[0] で値が違う欄があります: ${plugin_diff//$'\n'/ } (同じ値にそろえる)"
+fi
 
 ##########################
 # 5. render して確かめる #
@@ -143,6 +164,15 @@ if [[ -d ${work}/dist/skills ]]; then
       fi
     done
   done
+  # 逆向き: README の /pjp:<名前> は、plugin に入る skill を指す (消した・名前を変えた skill の行を残さない)
+  for readme in README.md README.ja.md; do
+    mapfile -t listed < <(grep -oE -- '/pjp:[a-z0-9-]+' "${readme}" | sort -u)
+    for ref in ${listed[@]+"${listed[@]}"}; do
+      if [[ ! -d ${work}/dist/skills/${ref#/pjp:} ]]; then
+        fail "${readme} の ${ref} は、plugin に入る skill にありません (消した・名前を変えた skill の行を直す)"
+      fi
+    done
+  done
 fi
 
 #####################
@@ -166,6 +196,29 @@ if have claude; then
   claude plugin validate --strict "${marketplace}" </dev/null || fail "claude plugin validate が ${marketplace} を通しません"
 else
   step "claude (Claude Code) が無いので claude plugin validate は飛ばす"
+fi
+
+##############################
+# 9. repo の review の skill #
+##############################
+
+review_skill=.claude/skills/pjp-agent-skills-ref-review
+review_template=skills/pjp-ref-review-builder/assets/review-skill
+step "review の skill (${review_skill}): 雛形と同じ script・hook の登録・印"
+for f in pr_gate.py check_ifchange.py; do
+  if ! cmp -s -- "${review_template}/scripts/${f}" "${review_skill}/scripts/${f}"; then
+    fail "${review_skill}/scripts/${f} が、雛形 ${review_template}/scripts/${f} と同じ字ではありません (雛形を直したら写し直す)"
+  fi
+done
+if ! python3 "${review_skill}/scripts/pr_gate.py" check-hook --agent claude --settings .claude/settings.json; then
+  fail ".claude/settings.json の hook が狙いどおりに動きません (python3 ${review_skill}/scripts/pr_gate.py hook-config --agent claude --write .claude/settings.json で書き直す)"
+fi
+ifchange_args=()
+if [[ -n ${AGENT_SKILLS_IFCHANGE_BASE:-} ]]; then
+  ifchange_args=(--base "${AGENT_SKILLS_IFCHANGE_BASE}")
+fi
+if ! python3 "${review_skill}/scripts/check_ifchange.py" ${ifchange_args[@]+"${ifchange_args[@]}"}; then
+  fail "印 (<name>.LINT.IfChange / ThenChange) に直すところがあります (AGENTS.md の「コメント」)"
 fi
 
 if ((rc != 0)); then

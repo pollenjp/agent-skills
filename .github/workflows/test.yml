@@ -14,8 +14,7 @@ permissions:
   contents: read
 
 jobs:
-  # render・検査・dist への積み方の試験と、軽い skill の試験 (pjp-drawio の drawio-export.sh・pjp-ref-review-builder の雛形の
-  # script)。scripts/test.sh を流す
+  # scripts/test.sh を流す。流すものは scripts/test.sh の頭に並べてある (ここには写さない)
   test:
     name: test
     runs-on: ubuntu-latest

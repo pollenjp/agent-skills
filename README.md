@@ -2,8 +2,13 @@
 
 日本語版は [README.ja.md](README.ja.md) にあります。
 
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(intro) -->
+
 pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. Install them in Claude Code as the plugin
 `pjp`, or with [pollenjp/dotfiles](https://github.com/pollenjp/dotfiles). The skills are written in Japanese.
+
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:intro) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(skills) -->
 
 ## Skills
 
@@ -20,6 +25,9 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:ref-review-builder` | Add a review skill to a repository that checks callers and string-coupled code before a pull request (AGENTS.md rules, a hook before `gh pr create`, an optional `LINT.IfChange`-style check) |
 
 Claude also loads a skill by itself when the task matches its description, so you rarely type these names.
+
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:skills) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(install) -->
 
 ## Install as a Claude Code plugin
 
@@ -48,6 +56,9 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
 - **With dotfiles**: on a machine where pollenjp/dotfiles installs these skills, do not install the plugin as well
   (each skill would appear twice, as `pjp-drawio` and `/pjp:drawio`)
 
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:install) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(requirements) -->
+
 ## Requirements
 
 - **Nix** for `d3js`, `drawio` and `plantuml`: their export scripts need [Nix](https://nixos.org/) with flakes (for example the
@@ -59,11 +70,16 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
   a repository run with them
 - The other skills need no extra tools
 
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:requirements) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(dotfiles) -->
+
 ## Install with dotfiles
 
 [pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) clones this repository and installs the same skills for Claude
 Code, Antigravity and Codex CLI, with the `pjp-` names (`pjp-drawio`) and its own per-machine settings. See the
 [dotfiles README](https://github.com/pollenjp/dotfiles#readme).
+
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:dotfiles) -->
 
 ## License
 
