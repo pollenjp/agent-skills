@@ -1,4 +1,5 @@
-# 文書の中の、plugin に入る skill の名前 pjp-<名前> を見つける (render-plugin.sh と check-plugin.sh が使う)。
+# 文書の中の、plugin に入る skill の名前 pjp-<名前> を見つける。替える側 (replace) と確かめる側 (report) が同じ決まりで
+# 名前を数えるように、決まりをこのファイル 1 つに持つ。
 #
 #   LC_ALL=C awk -v names="<名前> <名前>…" -v mode=replace -f skill-refs.awk <file>   pjp-<名前> を pjp:<名前> に替えて出す
 #   LC_ALL=C awk -v names="<名前> <名前>…" -v mode=report  -f skill-refs.awk <file>   見つけた所を「<行>: pjp-<名前>」で出す

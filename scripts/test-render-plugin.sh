@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016 # 作り物・期待の字・壊し方の文は ${…} を字のまま書く
 #
-# scripts/render-plugin.sh と scripts/check-plugin.sh を、作り物の skill で確かめる。scripts/test.sh と CI (test.yml) が流す。
+# scripts/render-plugin.sh と scripts/check-plugin.sh を、作り物の skill で確かめる。
 #
 #   scripts/test-render-plugin.sh
 #

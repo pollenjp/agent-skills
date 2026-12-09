@@ -6,8 +6,8 @@
 #
 #   bash skills/pjp-drawio/tests/drawio-export.test.sh [<drawio-export.sh のパス>]
 #
-# scripts/test.sh と CI (test.yml) が流す。使うのは bash と coreutils・grep・awk だけ
-# (本物の drawio と Xvfb は使わない。重いうえに、sandbox が立つかは流すマシンの kernel の設定で変わるので)。
+# 使うのは bash と coreutils・grep・awk だけ (本物の drawio と Xvfb は使わない。重いうえに、sandbox が立つかは流すマシンの
+# kernel の設定で変わるので)。
 #
 # ## 確かめること
 #

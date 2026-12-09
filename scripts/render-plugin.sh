@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# skills/ の正本から、Claude Code の plugin pjp を render する。CI (.github/workflows/dist.yml) が main への push のたびに
-# 流して dist branch に積み、手元では plugin を試すときに流す (AGENTS.md の「編集したら」)。
+# skills/ の正本から、Claude Code の plugin pjp を render する。出力が dist branch に積む plugin の中身になり、入れた人に
+# 届く。手元では plugin を試すときに流す (AGENTS.md の「編集したら」)。
 #
 #   scripts/render-plugin.sh [--skills <dir>] [--out <dir>]
 #

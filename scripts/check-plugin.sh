@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# render した plugin (scripts/render-plugin.sh の出力) を確かめる。CI の lint (lint.sh) と dist (dist.yml) が流す。
+# render した plugin (scripts/render-plugin.sh の出力) を確かめる。dist branch に積む前の最後の確かめで、通らない出力は積まない。
 #
 #   scripts/check-plugin.sh <dir> [--src <skills のディレクトリ>]
 #
