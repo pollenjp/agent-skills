@@ -3,7 +3,7 @@
 #
 # この repo の試験をまとめて流す。CI (.github/workflows/test.yml) と同じものを手元で流す。
 #
-#   scripts/test.sh            render・検査の試験と、軽い skill の試験 (drawio-export.sh)
+#   scripts/test.sh            render・検査の試験と、軽い skill の試験 (drawio-export.sh・pjp-ref-review-builder の雛形の script)
 #   scripts/test.sh --d3js     それに加えて skills/pjp-d3js/tests/run.sh (初回は node_modules・resvg・フォントを
 #                              取るので数分かかる。CI は別の job で流す)
 #
@@ -41,6 +41,7 @@ run() {
 run "render-plugin.sh・check-plugin.sh" bash scripts/test-render-plugin.sh
 run "publish-dist.sh" bash scripts/test-publish-dist.sh
 run "pjp-drawio の drawio-export.sh" bash skills/pjp-drawio/tests/drawio-export.test.sh
+run "pjp-ref-review-builder の pr_gate.py・check_ifchange.py" bash skills/pjp-ref-review-builder/tests/run.sh
 if ((with_d3js)); then
   run "pjp-d3js の d3js-export.sh・d3js-vendor.sh" skills/pjp-d3js/tests/run.sh
 fi
