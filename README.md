@@ -17,6 +17,7 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:gh-repo-create` | Turn on two pull request settings right after creating a GitHub repository |
 | `/pjp:gh-pr-create` | Assign yourself to the pull requests you create with `gh` |
 | `/pjp:repo-multi-agent` | Prepare a repository for Claude Code, Antigravity and Codex CLI (AGENTS.md, skills, rules, hooks) |
+| `/pjp:ref-review-builder` | Add a review skill to a repository that checks callers and string-coupled code before a pull request (AGENTS.md rules, a hook before `gh pr create`, an optional `LINT.IfChange`-style check) |
 
 Claude also loads a skill by itself when the task matches its description, so you rarely type these names.
 
@@ -54,6 +55,8 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
   devShell by itself, so nothing is installed system-wide. The first run downloads the tools (PlantUML, draw.io, Node.js
   and fonts)
 - **GitHub CLI** (`gh`) for `gh-repo-create` and `gh-pr-create`
+- **python3** (3.8 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to
+  a repository run with them
 - The other skills need no extra tools
 
 ## Install with dotfiles

@@ -17,6 +17,7 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
 | `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に自分を付ける |
 | `/pjp:repo-multi-agent` | repo を Claude Code・Antigravity・Codex CLI の 3 つで使える形に整える (AGENTS.md・skill・rule・hook) |
+| `/pjp:ref-review-builder` | repo に、PR の前に参照元と文字で結ばれた所を確かめる review の skill を作る (AGENTS.md の決まり・`gh pr create` の前の hook・LINT.IfChange 型の印の検査) |
 
 Claude は、作業が description に合えば自分で skill を読むので、名前を打つことはあまり無い。
 
@@ -52,6 +53,7 @@ claude plugin install pjp@pollenjp-agent-skills
   [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer))。script は skill ごとの devShell に自分で
   入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Node.js・フォント) を取ってくる
 - **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`)
+- **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う
 - ほかの skill は、道具を足さなくてよい
 
 ## dotfiles で入れる
