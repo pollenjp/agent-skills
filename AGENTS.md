@@ -52,14 +52,15 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
 
   | 結合 | この repo の例 | 守り・探し方 |
   | --- | --- | --- |
-  | 英語と日本語の文書 | `README.md` ↔ `README.ja.md`、`plugin/README.md` の英語と日本語 | 印 (片方だけの変更を lint が止める) |
+  | 英語と日本語の文書 | `README.md` ↔ `README.ja.md`、`plugin/README.md` の英語と日本語 | 印。片方だけの変更は PR の CI の lint が止める (手元は `AGENT_SKILLS_IFCHANGE_BASE=origin/main ./scripts/lint.sh`)。`plugin/README.md` の印は render が dist に写さない |
   | skill の名前 | `skills/pjp-<名前>/` ↔ README の `/pjp:<名前>` ↔ 文書の `pjp-<名前>` (render が `pjp:<名前>` にする) | 3 つの形で rg。README の表は lint が両向きに見る |
   | skill の説明と要る道具 | skill の `description`・flake・script ↔ README の skill の表と「要る道具」・`plugin/plugin.json` の説明 | 目で揃える (lint は表の名前だけを見る) |
   | plugin の説明 | `plugin/plugin.json` ↔ `.claude-plugin/marketplace.json` の `plugins[0]` | lint が同じかを見る |
   | plugin の形 | `scripts/render-plugin.sh` ↔ `scripts/check-plugin.sh` ↔ この文書の「plugin での形」 | 作り物で両方を流す試験 (`scripts/test-render-plugin.sh`)。この文書は目で |
   | 道具・lint・test の中身 | `nix/flake.nix`・`scripts/lint.sh`・`scripts/test.sh` ↔ この文書・workflow のコメント | この文書と workflow は flake と script を指すだけにし、並びを写さない |
-  | review の skill | `.claude/settings.json` の hook ↔ `.claude/skills/pjp-agent-skills-ref-review/scripts/` ↔ 雛形 `skills/pjp-ref-review-builder/assets/review-skill/scripts/` | lint が hook を流して確かめ、script が雛形と同じ字かを見る (雛形を直したら写し直す) |
-  | builder の文書と雛形 | `skills/pjp-ref-review-builder/` の `SKILL.md`・`references/` ↔ 雛形の script と `SKILL.md.tmpl` | builder の試験 (`tests/test_docs.py`) |
+  | review の skill | `.claude/settings.json` の hook ↔ `.claude/skills/pjp-agent-skills-ref-review/scripts/` ↔ 雛形 `skills/pjp-ref-review-builder/assets/review-skill/scripts/` | lint が hook (matcher と command) を流して確かめ、script が雛形と同じ字かを見る (雛形を直したら写し直す) |
+  | review の skill の手順 | `.claude/skills/pjp-agent-skills-ref-review/SKILL.md` ↔ 雛形の `SKILL.md.tmpl` | 目で (置き字を埋め、この repo の言葉に直した写し。雛形の手順を変えたら写しも見る) |
+  | builder の文書と雛形 | `skills/pjp-ref-review-builder/` の `SKILL.md`・`references/` ↔ 雛形の script と `SKILL.md.tmpl` | builder の試験 (`skills/pjp-ref-review-builder/tests/test_docs.py`) が並び・command・置き字を比べる。終了コードなどの説明の文は目で |
   | 配り方の決まり | skill の置き方・`metadata` のキー・`@SKILL_DIR@`・条件ブロック ↔ dotfiles の render と lint の script | 別の repo。`scripts/dotfiles-rev` の commit の script を読む |
   | pack の目録 | skill の名前・`metadata.pjp-pack` ↔ pack の入口の skill (private な repo の目録) | 別の repo。名前を変えたら目録も直す (PR の本文に書く) |
 
@@ -76,7 +77,8 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
 - 印は行の頭のコメントに書き (md は `<!-- … -->`)、塊の名前を必ず付け、組の塊は互いを指す。印を説明する文と例では、頭の名前を
   `<name>` の置き字のまま書く (本当の名前で書くと、検査が印として読む)
 - `skills/` の配る文書 (`SKILL.md`・`references/`) と雛形 (`assets/`) には印を置かない。plugin と dotfiles で配られてほかの人の
-  agent が読む文に混ざり、雛形はほかの repo へ写る。skill の中の結合は、その skill の `tests/` (どちらにも写らない) の試験で守る
+  agent が読む文に混ざり、雛形はほかの repo へ写る。skill の中の結合は、その skill の `tests/` (どちらにも写らない) の試験で守る。
+  plugin に印の行が残っていれば `scripts/check-plugin.sh` が落とす
 
 ## review
 
@@ -155,7 +157,7 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
   それがこの skill のディレクトリを指すことを書いた 1 行を足す (Claude Code は `SKILL.md` の本文の `${CLAUDE_SKILL_DIR}` をどこでも
   置き換え、escape も無いので、変数を指す前半は字の並びを崩して書いてある)
 - `metadata` (`pjp-pack`・`pjp-targets`) は残る (Claude Code は読まない)。dist の root には `.claude-plugin/plugin.json`・
-  `skills/`・`LICENSE`・`README.md` (`plugin/README.md`) を置く
+  `skills/`・`LICENSE`・`README.md` (`plugin/README.md` から印の行を除いたもの) を置く
 
 ### pack (`metadata.pjp-pack`)
 

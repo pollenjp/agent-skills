@@ -18,6 +18,8 @@
 #     そこを指すと落ちる)
 #   - references/ の md に ${CLAUDE_SKILL_DIR} が残る skill の SKILL.md に、読み替えの 1 行がある
 #   - tests/ を写していない。--src を渡せば、正本で実行できるファイルが plugin でも実行できる
+#   - どのファイルにも印の行 (行の頭のコメントの <name>.LINT.IfChange / ThenChange。scripts/lib/common.sh の marker_line_re)
+#     が残っていない (印は repo の中の決まりで、配る文書と雛形には置かない。README.md の印は render が除く)
 #   - claude (Claude Code) が PATH にあれば claude plugin validate --strict も通る (AGENT_SKILLS_NO_CLAUDE_VALIDATE=1 で飛ばす)
 #
 # 直すところがあれば「<ファイル>: <わけ>」を全部出して exit 1。<dir> が無い・知らない引数は exit 2。
@@ -124,6 +126,17 @@ fi
 for f in LICENSE README.md; do
   [[ -f ${dist_dir}/${f} ]] || problem "${dist_dir}/${f}" "ありません"
 done
+
+################
+# 印の行を残さない #
+################
+
+marker_hits=$(grep -rnE --binary-files=without-match -- "${marker_line_re}" "${dist_dir}" || true)
+if [[ -n ${marker_hits} ]]; then
+  while IFS= read -r hit; do
+    problem "${hit%%:*}" "印の行が残っています (${hit#*:})。配る文書と雛形には印を置かない (AGENTS.md の「コメント」)"
+  done <<<"${marker_hits}"
+fi
 
 ##########
 # skills #

@@ -24,9 +24,12 @@
 #   9. repo の review の skill (.claude/skills/pjp-agent-skills-ref-review/)
 #      - scripts/ の pr_gate.py・check_ifchange.py が、雛形 (skills/pjp-ref-review-builder/assets/review-skill/scripts/) と
 #        同じ字 (雛形を直したら写し直す)
-#      - .claude/settings.json の hook が、gh pr create を止め、REF_REVIEW_SKIP='…' を付けたものを通す (pr_gate.py check-hook)
+#      - .claude/settings.json の hook の matcher が Bash に当たり、gh pr create を止め、REF_REVIEW_SKIP='…' を付けたものを
+#        通す (pr_gate.py check-hook)
+#      - AGENTS.md が 24,000 bytes 以下 (Antigravity はそこまでしか読まず、超えた分を黙って切る。どこを探すかの表を置いている)
 #      - 印 (<name>.LINT.IfChange / ThenChange) の書き方 (check_ifchange.py)。環境変数 AGENT_SKILLS_IFCHANGE_BASE に ref が
-#        あれば (CI の PR では base の SHA)、そこからの片方だけの変更も見る (check_ifchange.py --base)
+#        あれば (CI の PR では HEAD^1 = merge の commit の 1 つ目の親。手元では AGENT_SKILLS_IFCHANGE_BASE=origin/main で流す)、
+#        そこからの片方だけの変更も見る (check_ifchange.py --base)。PR の CI (GITHUB_EVENT_NAME が pull_request) でそれが空なら落とす
 #
 # 1 つ落ちても残りを流し、最後にまとめて exit 1。道具 (shfmt・shellcheck・nixfmt・yq・jq・git・python3) が PATH に無ければ、
 # nix/ の devShell に入り直す。
@@ -213,9 +216,16 @@ done
 if ! python3 "${review_skill}/scripts/pr_gate.py" check-hook --agent claude --settings .claude/settings.json; then
   fail ".claude/settings.json の hook が狙いどおりに動きません (python3 ${review_skill}/scripts/pr_gate.py hook-config --agent claude --write .claude/settings.json で書き直す)"
 fi
+agents_md_bytes=$(wc -c <AGENTS.md)
+if ((agents_md_bytes > 24000)); then
+  fail "AGENTS.md が ${agents_md_bytes} bytes です。Antigravity は 24,000 bytes までしか読まない (どこを探すかの表を ${review_skill}/references/ へ移し、AGENTS.md からはパスで指すなど)"
+fi
 ifchange_args=()
 if [[ -n ${AGENT_SKILLS_IFCHANGE_BASE:-} ]]; then
   ifchange_args=(--base "${AGENT_SKILLS_IFCHANGE_BASE}")
+elif [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
+  # 渡し損ねる (lint.yml の env の名前を変えた・消した) と、片方だけの変更を見ずに黙って通るので、PR の CI では落とす
+  fail "PR の CI なのに AGENT_SKILLS_IFCHANGE_BASE が空です (.github/workflows/lint.yml の env で、比べる起点 HEAD^1 を渡す)"
 fi
 if ! python3 "${review_skill}/scripts/check_ifchange.py" ${ifchange_args[@]+"${ifchange_args[@]}"}; then
   fail "印 (<name>.LINT.IfChange / ThenChange) に直すところがあります (AGENTS.md の「コメント」)"

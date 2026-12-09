@@ -22,8 +22,8 @@ jobs:
     # 固まった job が Actions の分をふさがないようにする (既定は 360 分)
     timeout-minutes: 20
     steps:
-      # action は commit の SHA で固定する。GITHUB_TOKEN を .git/config に残さない。印の片方だけの変更の検査は、PR の
-      # base との分かれ目 (merge-base) と、その後ろの commit の message (NO_IFTTT) を読むので、履歴を全部取る
+      # action は commit の SHA で固定する。GITHUB_TOKEN を .git/config に残さない。印の片方だけの変更の検査は、比べる
+      # 起点との分かれ目 (merge-base) と、その後ろの commit の message (NO_IFTTT) を読むので、履歴を全部取る
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -35,7 +35,9 @@ jobs:
       # 道具の flake は flake.nix と flake.lock だけの nix/ を path: で読む (素のパスは repo 全体を /nix/store へ写す)
       - name: lint
         env:
-          # PR では base の SHA と比べ、印の塊の片方だけを変えたものも落とす。push・workflow_dispatch では空になり、
-          # 印の書き方だけを見る (lint.sh の 9.)
-          AGENT_SKILLS_IFCHANGE_BASE: ${{ github.event.pull_request.base.sha }}
+          # PR では、checkout が取り出した merge の commit (HEAD) の 1 つ目の親 (その merge を作ったときの base の先端) と比べ、
+          # 印の塊の片方だけを変えたものも落とす。github.event.pull_request.base.sha は PR を開いたときの base のまま
+          # 動かないことがあり、その後に base に入った変更までこの PR の変更に数えるので使わない。push・workflow_dispatch
+          # では空になり、印の書き方だけを見る (lint.sh の 9.)
+          AGENT_SKILLS_IFCHANGE_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: nix develop path:./nix --command ./scripts/lint.sh

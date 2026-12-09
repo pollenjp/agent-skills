@@ -10,7 +10,8 @@
 #
 #   render-plugin.sh
 #     - metadata の pjp-targets に claude を含まない skill は出さず、ほかは skills/<pjp- を外した名前>/ に出す
-#     - plugin.json・README.md・LICENSE を出し、plugin.json に version を書かない
+#     - plugin.json・README.md・LICENSE を出し、plugin.json に version を書かない。README.md には plugin/README.md の印の行
+#       (<name>.LINT.IfChange / ThenChange) を写さない
 #     - frontmatter の name から pjp- を外す
 #     - SKILL.md と references/**/*.md の条件ブロックを claude の側だけ残し、@SKILL_DIR@ を ${CLAUDE_SKILL_DIR} の字にする
 #     - plugin に入る skill の名前 pjp-<名前> を pjp:<名前> にし、パスの一部 (skills/pjp-beta/)・続きのある名前
@@ -22,7 +23,8 @@
 #   check-plugin.sh
 #     - render した出力を通す
 #     - @SKILL_DIR@・条件ブロックの行・pjp-<plugin に入る skill>・plugin に無い ${CLAUDE_SKILL_DIR}/<パス>・plugin.json の
-#       version・frontmatter の name の食い違い・実行できなくなった script を落とす
+#       version・frontmatter の name の食い違い・実行できなくなった script・印の行 (文書・雛形・README.md) を落とす
+#     - 置き字の <name> で書いた印の例は落とさない
 #
 # 作り物は一時ディレクトリに作り、repo は汚さない。dotfiles の agent-render.sh は scripts/dotfiles-rev の commit のものを使う。
 
@@ -169,6 +171,9 @@ a=${dist}/skills/alpha
 expect "plugin.json を出し、name は pjp" test "$(jq -r .name "${dist}/.claude-plugin/plugin.json")" = pjp
 expect "plugin.json に version を書かない" test "$(jq -r 'has("version")' "${dist}/.claude-plugin/plugin.json")" = false
 expect "README.md と LICENSE を出す" test -f "${dist}/README.md" -a -f "${dist}/LICENSE"
+expect "(前提) plugin/README.md に印の行がある" grep -qE -- "${marker_line_re}" "${repo_root}/plugin/README.md"
+expect "README.md に plugin/README.md の印の行を写さない" lacks "${dist}/README.md" ".LINT."
+expect "README.md に plugin/README.md の印の外の行は写す" has "${dist}/README.md" "/plugin install pjp@pollenjp-agent-skills"
 expect "alpha と beta を pjp- を外した名前で出す" test -f "${a}/SKILL.md" -a -f "${dist}/skills/beta/SKILL.md"
 expect "pjp-targets に claude の無い gamma は出さない" test ! -e "${dist}/skills/gamma" -a ! -e "${dist}/skills/pjp-gamma"
 expect "pjp- で始まるディレクトリを出さない" test -z "$(find "${dist}/skills" -maxdepth 1 -name 'pjp-*')"
@@ -261,6 +266,19 @@ broken "frontmatter の name がディレクトリの名前と違えば落とす
 broken "正本で実行できる script が実行できなければ落とす" 'chmod -x "${d}/skills/alpha/scripts/run.sh"'
 broken "tests/ を写していれば落とす" 'mkdir -p "${d}/skills/alpha/tests"'
 broken "読み替えの 1 行が無ければ落とす" 'grep -vF "references/ の文書の中の変数" "${dist}/skills/alpha/SKILL.md" >"${d}/skills/alpha/SKILL.md"'
+broken "skill の文書に印の行があれば落とす" 'printf "<!-- foo.LINT.IfChange(a) -->\nx\n<!-- foo.LINT.ThenChange(b.md:a) -->\n" >>"${d}/skills/beta/SKILL.md"'
+broken "雛形 (assets/) に印の行があれば落とす" 'printf "  # foo.LINT.ThenChange(a.md:a)\n" >>"${d}/skills/alpha/assets/a.txt"'
+broken "README.md に印の行があれば落とす" 'printf "<!--foo.LINT.IfChange(a)-->\n" >>"${d}/README.md"'
+
+# 置き字の <name> で書いた印の例 (決まりを説明する文書のもの) は落とさない
+fine=$(mktemp -d "${work}/fine.XXXXXX")
+cp -a "${dist}/." "${fine}/"
+printf '```text\n// <name>.LINT.IfChange(<塊の名前>)\n<!-- <name>.LINT.ThenChange(<パス>:<塊の名前>) -->\n```\n' >>"${fine}/skills/alpha/references/guide.md"
+if bash "${check}" "${fine}" --src "${src}" >/dev/null 2>&1; then
+  ok "置き字の <name> で書いた印の例は落とさない"
+else
+  ng "置き字の <name> で書いた印の例は落とさない"
+fi
 
 echo "${passed} passed, ${failed} failed"
 ((failed == 0))

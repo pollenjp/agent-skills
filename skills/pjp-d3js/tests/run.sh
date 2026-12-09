@@ -4,7 +4,7 @@
 # d3js-export.sh と d3js-vendor.sh を一通り流して、出力を確かめる。
 # scripts/ を直したとき・版を上げたとき (package-lock.json・flake.lock) に流す。
 #
-#   skills/pjp-d3js/tests/run.sh      (repo の root で。CI の test.yml も流す)
+#   skills/pjp-d3js/tests/run.sh      (repo の root で)
 #
 # fixtures/ を一時ディレクトリへ写してから流すので、repo は汚さない。
 # devShell の外で呼ばれたら 1 回だけ入り直す (中で呼ぶ script が毎回入り直さないように)。
