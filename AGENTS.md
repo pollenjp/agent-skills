@@ -31,17 +31,62 @@
 ## 編集したら
 
 1. `./scripts/lint.sh` を流す。frontmatter が YAML として読めなくても Claude Code はエラーを出さず、description が効かなくなる。
-   lint は frontmatter・名前・metadata・条件ブロック・写さないディレクトリへの参照・shfmt・shellcheck・nixfmt・
-   marketplace.json と plugin.json・render した plugin・README の skill の一覧を見る
+   lint が見るものは `scripts/lint.sh` の頭に並べてある (ここには写さない)
 2. `./scripts/test.sh` を流す (`scripts/` か skill の script・試験を直したとき)。`pjp-d3js` を直したら `--d3js` も付ける
    (初回は node_modules・resvg・フォントを取るので時間がかかる)
 3. plugin の出力を見るなら `./scripts/render-plugin.sh` (出力は git が追わない `dist/`)。`claude --plugin-dir ./dist` で
    1 つの会話だけ試せる。確かめは `./scripts/check-plugin.sh dist --src skills`
 4. commit する
+5. PR を出す前に、下の「review」の手順を流す
 
-道具 (shfmt・shellcheck・nixfmt・yq・jq・git) は `nix/flake.nix` の devShell にあり、script は PATH に無ければ自分で
-`nix develop path:./nix` に入り直す。手で入るなら repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体を
-`/nix/store` へ写す。`nix/` には `flake.nix` と `flake.lock` のほかを置かない)。
+道具は `nix/flake.nix` の devShell に並べてあり、script は PATH に無ければ自分で `nix develop path:./nix` に入り直す。手で入るなら
+repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体を `/nix/store` へ写す。`nix/` には `flake.nix` と
+`flake.lock` のほかを置かない)。
+
+## 変える前に参照元を洗う
+
+- 名前 (script の関数・変数・環境変数・引数・ファイルのパス・skill の名前・frontmatter と `metadata` のキー・JSON の欄・文書の
+  見出し) を変える・消す・意味を変える前に、参照元 (呼ぶ側・指す側) をその都度 rg で引く (`rg -n --hidden -g '!.git' -F '<名前>'`)。
+  コメントの一覧は当てにしない (この repo は一覧を書かない)
+- 文字で結ばれた所は、名前で探しても出ないので、次の表で引く:
+
+  | 結合 | この repo の例 | 守り・探し方 |
+  | --- | --- | --- |
+  | 英語と日本語の文書 | `README.md` ↔ `README.ja.md`、`plugin/README.md` の英語と日本語 | 印 (片方だけの変更を lint が止める) |
+  | skill の名前 | `skills/pjp-<名前>/` ↔ README の `/pjp:<名前>` ↔ 文書の `pjp-<名前>` (render が `pjp:<名前>` にする) | 3 つの形で rg。README の表は lint が両向きに見る |
+  | skill の説明と要る道具 | skill の `description`・flake・script ↔ README の skill の表と「要る道具」・`plugin/plugin.json` の説明 | 目で揃える (lint は表の名前だけを見る) |
+  | plugin の説明 | `plugin/plugin.json` ↔ `.claude-plugin/marketplace.json` の `plugins[0]` | lint が同じかを見る |
+  | plugin の形 | `scripts/render-plugin.sh` ↔ `scripts/check-plugin.sh` ↔ この文書の「plugin での形」 | 作り物で両方を流す試験 (`scripts/test-render-plugin.sh`)。この文書は目で |
+  | 道具・lint・test の中身 | `nix/flake.nix`・`scripts/lint.sh`・`scripts/test.sh` ↔ この文書・workflow のコメント | この文書と workflow は flake と script を指すだけにし、並びを写さない |
+  | review の skill | `.claude/settings.json` の hook ↔ `.claude/skills/pjp-agent-skills-ref-review/scripts/` ↔ 雛形 `skills/pjp-ref-review-builder/assets/review-skill/scripts/` | lint が hook を流して確かめ、script が雛形と同じ字かを見る (雛形を直したら写し直す) |
+  | builder の文書と雛形 | `skills/pjp-ref-review-builder/` の `SKILL.md`・`references/` ↔ 雛形の script と `SKILL.md.tmpl` | builder の試験 (`tests/test_docs.py`) |
+  | 配り方の決まり | skill の置き方・`metadata` のキー・`@SKILL_DIR@`・条件ブロック ↔ dotfiles の render と lint の script | 別の repo。`scripts/dotfiles-rev` の commit の script を読む |
+  | pack の目録 | skill の名前・`metadata.pjp-pack` ↔ pack の入口の skill (private な repo の目録) | 別の repo。名前を変えたら目録も直す (PR の本文に書く) |
+
+- 見つけた参照元は同じ PR で直す。直さない (別の repo にある) なら、わけを PR の本文に書く
+
+## コメント
+
+- 参照元 (呼ぶ側) の一覧をコメントに書かない。参照元は増えるたびに古くなり、機械で確かめられず、古い一覧は一覧の外を見落とさせる
+  (無いより悪い)
+- コメントには、呼ばれる側の事実を書く: 契約 (入力・出力・不変条件)・なぜこの形か・変えたら何が変わるか
+- grep で見えない結合は、コメントでなく機械で守る。選ぶ順: 1 つの源から生成 > 両方を読む test (見本の fixture) > 印
+  (`<name>.LINT.IfChange(<塊の名前>)` と `<name>.LINT.ThenChange(<パス>:<塊の名前>, …)`。`<name>` は
+  `.claude/skills/pjp-agent-skills-ref-review/scripts/check_ifchange.py` の `NAME`、空なら `pjp-agent-skills-ref-review`)
+- 印は行の頭のコメントに書き (md は `<!-- … -->`)、塊の名前を必ず付け、組の塊は互いを指す。印を説明する文と例では、頭の名前を
+  `<name>` の置き字のまま書く (本当の名前で書くと、検査が印として読む)
+- `skills/` の配る文書 (`SKILL.md`・`references/`) と雛形 (`assets/`) には印を置かない。plugin と dotfiles で配られてほかの人の
+  agent が読む文に混ざり、雛形はほかの repo へ写る。skill の中の結合は、その skill の `tests/` (どちらにも写らない) の試験で守る
+
+## review
+
+- PR を出す前 (`gh pr create`・`gh pr ready` の前) に、repo の skill `pjp-agent-skills-ref-review` の手順
+  (`.claude/skills/pjp-agent-skills-ref-review/SKILL.md`) を流す。skill を読み込めない agent も、そのファイルを読んで同じ手順を流す
+- 手順の最後に、確かめた HEAD に印を付ける (`python3 .claude/skills/pjp-agent-skills-ref-review/scripts/pr_gate.py mark`)。
+  印の無い HEAD で `gh pr create`・`gh pr ready` を打つと、hook (Claude Code。`.claude/settings.json`) が止める
+- 確かめの要らない PR (文書だけなど) は、コマンドの頭に `REF_REVIEW_SKIP='<わけ>'` を付けて打ち、わけを PR の本文に書く
+- 印の塊の片方だけを変えた PR は、lint (CI) が止める。片方だけでよいわけがあれば、commit の message の行の頭に
+  `NO_IFTTT=<わけ>` を書く
 
 ## 書くときの原則
 
