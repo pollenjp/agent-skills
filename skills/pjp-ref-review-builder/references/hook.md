@@ -5,11 +5,14 @@ PR を出すコマンドの前に、確かめる commit に review の skill の
 
 ## 止めるもの・通すもの
 
-- 止める: gh が `pr create`・`pr new`・`pr ready` として起こされるコマンド。`&&`・`;`・`|` の後ろ、`bash -c '…'`・`$(…)`・
-  `` `…` ``・展開される heredoc (終わりの印を引用符で囲まないもの) の中、包むコマンドの後ろ、`gh -R <repo>` も。draft の PR も止める
+- 止める: gh が `pr create`・`pr new`・`pr ready` として起こされるコマンド。`&&`・`;`・`|` の後ろ、`bash -c '…'` (ほかの shell・
+  `pwsh -Command`・`cmd /c`・`eval` も)・`$(…)`・`` `…` ``・展開される heredoc (終わりの印を引用符で囲まないもの) の中、包むコマンドの
+  後ろ、`gh -R <repo>` も。draft の PR も止める
   - 包むコマンド: `env`・`sudo`・`doas`・`timeout`・`nice`・`ionice`・`stdbuf`・`xargs`・`time`・`exec`・`nohup`・`command`・
-    `caffeinate` はオプション (と値) を読み飛ばした次の語、`op run`・`mise exec` は `--` の後ろ、`nix develop` は `-c`・`--command`
-    の後ろ、`nix-shell` は `--run` の中、`direnv exec <dir>` はその後ろを、起こされるコマンドとして見る
+    `builtin`・`caffeinate` はオプション (と値) を読み飛ばした次の語、`op run`・`mise exec` は `--` の後ろ、`nix develop` は `-c`・
+    `--command` の後ろ、`nix-shell` は `--run`・`--command` の中、`direnv exec <dir>` はその後ろを、起こされるコマンドとして見る
+    (この並びは `pr_gate.py` の `WRAPPER_OPTIONS` と同じにする。この skill を配る repo の試験
+    `skills/pjp-ref-review-builder/tests/test_docs.py` が比べる)
 - 見る commit: `gh pr create --head <branch>` と `gh pr ready <branch>` はその branch、ほかは HEAD。repo は、コマンドの中の
   `cd`・`pushd` の先で決める (`$(…)` は書いた所で効いている cwd で見て、`( … )` の中の `cd` は外に漏らさない)
 - 通す:

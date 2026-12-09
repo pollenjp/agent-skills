@@ -20,7 +20,8 @@ review への流し方は 2 つで入れる: AGENTS.md の決まり (どの agen
   (無いより悪い)。参照元は、変える前に rg と LSP の参照 (find references) でその都度引く
 - コメントには呼ばれる側の事実を書く: 契約 (入力・出力・不変条件)・なぜこの形か・変えたら何が変わるか
 - 文字で結ばれた所は名前で探しても出ないので、文字でも探す: serde などで書き出す名前・ログや記録の JSON の type と欄・CSV の列・
-  設定のキーとプリセットの名前・環境変数と port・別の program が正規表現で読む人向けの文・別の言語で持つ同じ表
+  設定のキーとプリセットの名前・環境変数と port・別の program が正規表現で読む人向けの文・別の言語で持つ同じ表・同じことを書いた
+  文書 (翻訳の対・md と HTML 版・README や AGENTS.md に書き写した script の使い方・2 つの manifest の同じ欄)
 - grep で見えない結合は、コメントでなく機械で守る。選ぶ順: 1 つの源から生成 > 両方を読む test (見本の fixture) > 印
   (`<name>.LINT.IfChange` / `<name>.LINT.ThenChange`。片方だけを変えた PR を CI が止める)
 - 外とのつながり (通信・ファイル・環境変数) は、宣言のファイルに部品の粒度で書いて CI がコードと照合し、通信してよいモジュールは
@@ -95,6 +96,8 @@ mv <repo>/<skills>/<skill>/SKILL.md.tmpl <repo>/<skills>/<skill>/SKILL.md
 - 印の検査を入れないなら `scripts/check_ifchange.py` を消し、6. の印の文を外す
 - skill・AGENTS.md・コメントの中で印の形を書くときは、頭の名前を `<name>` の置き字のまま書く (本当の名前で書くと、検査が印として
   読んで落とす)
+- 写した `scripts/` は、雛形が直っても古いまま残る。新しくするときは雛形の `scripts/` から写し直す (`NAME`・`COMMENT_STYLES` を
+  直していれば、その行を戻す)。雛形を持つ repo (この skill を配る repo) に入れるなら、写しと雛形が同じ字かを lint で比べる
 
 ### 4. AGENTS.md に段を書く
 

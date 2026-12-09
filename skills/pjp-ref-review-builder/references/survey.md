@@ -46,6 +46,14 @@
   - 読む側: `rg -n 're\.(compile|search|match|findall)|Regex::new|new RegExp|regexp\.MustCompile'`。拾っている文を、書く側で引く
 - **別の言語で持つ同じ表**: enum・定数の値の並びを、別の言語でも持つ所
   - 値を 1 つ選び、`rg -n -F '<値>'` で言語をまたいで引く
+- **同じことを書いた文書**: 翻訳の対 (`README.md` と `README.ja.md`)・md と HTML 版・README や AGENTS.md に書き写した script の
+  使い方と lint・CI の段の並び・2 つの manifest に同じ値で持つ欄 (説明・keywords など)。名前を共有しないので、片方を直しても
+  rg では相手が出ない
+  - `git ls-files '*.md' '*.html'` を並べ、同じ名前で言語や形式の違うもの (`*.ja.md`・`*.en.md`・md と同じ名前の `*.html`) を拾う
+  - script の頭のコメント・`--help` の文と、README・AGENTS.md・workflow のコメントで、同じ並び (段・道具・引数) を探す
+  - 2 つの JSON・YAML で、同じキーと値を持つ欄を探す (`jq` で欄を並べて比べる)
+  - 守り方: 写しをやめて片方を指す・生成する > 両方を読む test (lint で字を比べる) > 印。翻訳は生成も test もできないので印
+  - 印を置けない所 (配る文書・ほかの repo へ写す雛形。references/ifchange.md の「印を置かない所」) は、写らない所の test で守る
 
 外とつながる所 (通信・ファイル・環境変数) が宣言のファイルに書いてあるか、それをコードと照合する test・CI があるかも見る。
 
