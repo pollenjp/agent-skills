@@ -18,7 +18,8 @@ PR を出すコマンドの前に、確かめる commit に review の skill の
 - 通す:
   - 見る commit に印がある (`pr_gate.py mark` が付けたもの)
   - コマンドに `REF_REVIEW_SKIP='<わけ>'` がある (わけが空なら止める)
-  - `gh pr ready --undo`、`--help`・`--dry-run` を付けたもの、`gh pr ready <番号か URL>` (手元の commit と結べない)、手元に無い branch
+  - `gh pr ready --undo`、`--help`・`-h`・`--dry-run` を付けたもの、`gh pr ready <番号か URL>` (手元の commit と結べない)、
+    手元に無い branch
   - 引用符の中の字 (`git commit -m 'gh pr create …'`)・コメント・終わりの印を引用符で囲んだ heredoc の本文
   - その repo の外 (ほかの repo・git の repo の外・`cd "$X"` のように行き先が読めない) で打つもの
 - 落ちても止めない: 入力や引数が読めない・git が無い・SKILL.md が無いときは通す。Claude Code には終了コード 1 (止めない失敗。画面に
@@ -77,9 +78,11 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent claude          
 
 ## 確かめる
 
-`check-hook` は、設定のファイルに登録した command をそのまま (`sh -c` で、agent と同じ cwd と `$CLAUDE_PROJECT_DIR` で) 流し、
-`gh pr create` を止め、`REF_REVIEW_SKIP='…' gh pr create` と `ls` を通すかを見る。印のある HEAD でも、止める側を確かめる
-(印を見ないで流す)。登録のパスが違うと、script が見つからずに黙って通るので、ここで見つける。
+`check-hook` は、登録の matcher が、その agent のコマンドを流すツール (上の「出す command の形」の matcher に並ぶもの。空と `*`
+は全部に当たる) のどれにも当たるかを見て、登録した command をそのまま (`sh -c` で、agent と同じ cwd と `$CLAUDE_PROJECT_DIR` で)
+流し、`gh pr create` を止め、`REF_REVIEW_SKIP='…' gh pr create` と `ls` を通すかを見る。印のある HEAD でも、止める側を確かめる
+(印を見ないで流す)。matcher が当たらないと hook が起きず、登録のパスが違うと script が見つからず、どちらも黙って通るので、
+ここで見つける。
 
 ```sh
 gate=<skills>/<skill>/scripts/pr_gate.py

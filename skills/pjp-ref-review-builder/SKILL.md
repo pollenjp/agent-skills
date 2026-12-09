@@ -120,7 +120,8 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent codex --write .c
 
 ### 6. 要れば印の検査を入れる
 
-references/ifchange.md に沿って、残った結合に印を付け、CI に `check_ifchange.py --base <PR の base>` を足す。頭の名前の無い
+references/ifchange.md に沿って、残った結合に印を付け、CI に `check_ifchange.py --base <PR の base>` を足す (CI での base の
+取り方は references/ifchange.md の「CI」。`github.event.pull_request.base.sha` は古いまま残ることがあるので使わない)。頭の名前の無い
 `LINT.IfChange` が既にあれば、`<name>.LINT.IfChange(<塊の名前>)` の形へ移し、前の検査と 2 つ並べない。
 
 ### 7. 確かめる
@@ -130,8 +131,9 @@ python3 <skills>/<skill>/scripts/pr_gate.py check-hook --agent claude --settings
 python3 <skills>/<skill>/scripts/check_ifchange.py --list
 ```
 
-- `check-hook` は、登録した command をそのまま流し、`gh pr create` を止めて `REF_REVIEW_SKIP='…' gh pr create` を通すかを見る
-  (登録のパスが違うと黙って通るので、script を直に呼ぶだけでは見つからない)
+- `check-hook` は、登録の matcher がコマンドを流すツールに当たるかを見て、登録した command をそのまま流し、`gh pr create` を
+  止めて `REF_REVIEW_SKIP='…' gh pr create` を通すかを見る (matcher が当たらない・登録のパスが違うと黙って通るので、script を
+  直に呼ぶだけでは見つからない)
 - AGENTS.md の大きさ (Antigravity は 24,000 bytes・Codex は 32,768 bytes まで)
 - repo の lint と test
 - 最後に、作った skill の手順を今の branch の diff に流して印を付ける (この変更自身が最初の review になる)。印が付けば、

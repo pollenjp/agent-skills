@@ -11,7 +11,8 @@ skill の名前は置き場所から決まる (この script の 2 つ上のデ�
         hook の登録の JSON を出す。--write を付けると、そのファイルにまとめて書く (ほかの設定は残す。パスはそのファイルの
         置き場所から数える)
     python3 pr_gate.py check-hook --agent claude|codex|agy --settings <設定のファイル>
-        登録した command をそのまま流し、止めるべきコマンドを止め、通すべきコマンドを通すかを確かめる
+        登録の matcher がコマンドを流すツールに当たるかを見て、登録した command をそのまま流し、止めるべきコマンドを
+        止め、通すべきコマンドを通すかを確かめる
     python3 pr_gate.py mark [--note <文>]
         今の HEAD に「確かめ終えた」印を付ける。review の skill の最後に流す。commit していない変更があれば付けない
     python3 pr_gate.py status
@@ -49,6 +50,13 @@ import time
 from pathlib import Path
 
 AGENTS = ("claude", "codex", "agy")
+# agent がコマンドを流すツールの名前。hook-config は、これを | でつないで matcher にし、check-hook は、登録の matcher が
+# どれにも当たるかを見る (当たらないと hook が起きず、門が黙って開いたままになる)
+SHELL_TOOLS = {
+    "claude": ("Bash",),
+    "codex": ("Bash", "shell", "exec_command", "shell_command"),
+    "agy": ("run_command",),
+}
 SKIP_VAR = "REF_REVIEW_SKIP"
 # check-hook が、印のある HEAD でも止める側を確かめるための印 (印を見ないだけで、通る道は増えない)
 IGNORE_MARKS_VAR = "REF_REVIEW_IGNORE_MARKS"
@@ -957,21 +965,18 @@ def hook_config(agent: str, settings: Path | None = None) -> dict:
             f'f="$CLAUDE_PROJECT_DIR"/{shlex.quote(_relative(script, base))}; [ -f "$f" ] || exit 0;'
             ' python3 "$f" hook --agent claude || exit 1'
         )
-        matcher = "Bash"
     elif agent == "codex":
         command = (
             f'f="$(git rev-parse --show-toplevel 2>/dev/null)"/{shlex.quote(_relative(script, _toplevel()))};'
             ' [ -f "$f" ] || exit 0; python3 "$f" hook --agent codex || exit 0'
         )
-        matcher = "Bash|shell|exec_command|shell_command"
     else:
         base = settings.resolve().parent if settings else _toplevel() / ".agents"
         command = (
             f"f={shlex.quote(_relative(script, base))}; [ -f \"$f\" ] || {{ echo {allow}; exit 0; }};"
             f' python3 "$f" hook --agent agy || echo {allow}'
         )
-        matcher = "run_command"
-    entry = {"matcher": matcher, "hooks": [{"type": "command", "command": command, "timeout": 30}]}
+    entry = {"matcher": "|".join(SHELL_TOOLS[agent]), "hooks": [{"type": "command", "command": command, "timeout": 30}]}
     if agent == "agy":
         return {skill: {"PreToolUse": [entry]}}
     return {"hooks": {"PreToolUse": [entry]}}
@@ -998,8 +1003,8 @@ def _load_settings(path: Path) -> dict:
     return data
 
 
-def _registered(data: dict, skill: str, agent: str) -> list[str]:
-    """設定の中の、この skill の hook の command"""
+def _registered(data: dict, skill: str, agent: str) -> list[tuple[str, str]]:
+    """設定の中の、この skill の hook の (matcher, command)。matcher を書いていなければ空 (全部のツールに当たる)"""
     if agent == "agy":
         events = data.get(skill, {})
         entries = events.get("PreToolUse", []) if isinstance(events, dict) else []
@@ -1008,9 +1013,10 @@ def _registered(data: dict, skill: str, agent: str) -> list[str]:
         entries = hooks.get("PreToolUse", []) if isinstance(hooks, dict) else []
     found = []
     for entry in entries if isinstance(entries, list) else []:
+        matcher = entry.get("matcher") if isinstance(entry, dict) else None
         for hook in entry.get("hooks", []) if isinstance(entry, dict) else []:
             if isinstance(hook, dict) and (agent == "agy" or _is_ours(hook, skill, agent)):
-                found.append(str(hook.get("command", "")))
+                found.append(("" if matcher is None else str(matcher), str(hook.get("command", ""))))
     return found
 
 
@@ -1046,8 +1052,19 @@ def write_hook_config(agent: str, path: Path) -> None:
         raise GateError(f"{path} に書けません: {e}") from e
 
 
+def _matches(matcher: str, tool: str) -> bool:
+    """hook の matcher がツールの名前に当たるか。空と * は全部に当たり、ほかは正規表現として名前の全体に当てる"""
+    if matcher in ("", "*"):
+        return True
+    try:
+        return re.fullmatch(matcher, tool) is not None
+    except re.error:
+        return False
+
+
 def check_hook(agent: str, settings: Path) -> int:
-    """登録した command を流し、止めるべきものを止め、通すべきものを通すかを確かめる"""
+    """登録の matcher がコマンドを流すツールに当たるかを見て、登録した command を流し、止めるべきものを止め、通すべき
+    ものを通すかを確かめる"""
     skill = _skill_name()
     commands = _registered(_load_settings(settings), skill, agent)
     if not commands:
@@ -1057,7 +1074,16 @@ def check_hook(agent: str, settings: Path) -> int:
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project), **{IGNORE_MARKS_VAR: "1"})
     cases = (("gh pr create", "deny"), (f"{SKIP_VAR}='確かめ' gh pr create", "allow"), ("ls", "allow"))
     failed = 0
-    for command in commands:
+    for matcher, command in commands:
+        missed = [tool for tool in SHELL_TOOLS[agent] if not _matches(matcher, tool)]
+        if missed:
+            failed += 1
+            print(
+                f"NG  matcher {matcher!r} が {', '.join(missed)} に当たりません (hook が起きない。"
+                f"hook-config の出す matcher は {'|'.join(SHELL_TOOLS[agent])!r})"
+            )
+        else:
+            print(f"ok  matcher {matcher!r} が {', '.join(SHELL_TOOLS[agent])} に当たる")
         for line, want in cases:
             if agent == "agy":
                 payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": line}}, "cwd": str(project)}

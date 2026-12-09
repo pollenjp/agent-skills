@@ -16,7 +16,8 @@
 - hook-config が出す登録の command は、script が無い (古い commit)・repo の外・python が落ちたときも止めない。--write は
   ほかの設定 (同じ entry の利用者の hook・ほかの skill の pr_gate.py も) を残してまとめ、2 回書いても重ねない。パスは書く
   ファイルの置き場所から数える (repo の中の別の project)
-- check-hook は登録した command をそのまま流して確かめ、パスが違えば落ちる。印のある HEAD でも止める側を確かめる
+- check-hook は登録した command をそのまま流して確かめ、パスが違えば落ちる。印のある HEAD でも止める側を確かめる。matcher が
+  コマンドを流すツール (Claude Code は Bash など) に当たらなければ、command が正しくても落ちる (空と * は全部に当たる)
 """
 
 from __future__ import annotations
@@ -412,6 +413,32 @@ class TestHookConfig(GateCase):
         proc = self.check_hook("claude", settings)
         self.assertEqual(proc.returncode, 1, text(proc))
         self.assertIn("NG  gh pr create -> allow", text(proc))
+
+    def test_check_hook_sees_the_matcher(self) -> None:
+        """matcher がコマンドを流すツールに当たらないと hook は起きないので、command が正しくても落とす"""
+        cases = (
+            # (agent, 設定のファイル, hook を置くキー, 落とす matcher, 通す matcher)。空と * は全部のツールに当たる
+            ("claude", self.repo / ".claude" / "settings.json", "hooks", ("Write", "NotBash", "Bash|Edit("), ("*", "", "Bash|Edit")),
+            ("codex", self.repo / ".codex" / "hooks.json", "hooks", ("Bash", "shell"), ("Bash|shell|exec_command|shell_command", "*")),
+            ("agy", self.repo / ".agents" / "hooks.json", SKILL, ("write_file",), ("run_command", "")),
+        )
+        for agent, path, top, bad, good in cases:
+            self.assertEqual(self.run_py(self.gate, "hook-config", "--agent", agent, "--write", str(path)).returncode, 0)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            for matcher in bad + good:
+                with self.subTest(agent=agent, matcher=matcher):
+                    data[top]["PreToolUse"][0]["matcher"] = matcher
+                    path.write_text(json.dumps(data), encoding="utf-8")
+                    proc = self.check_hook(agent, path)
+                    if matcher in good:
+                        self.assertEqual(proc.returncode, 0, text(proc))
+                    else:
+                        self.assertEqual(proc.returncode, 1, text(proc))
+                        self.assertIn(f"NG  matcher {matcher!r}", text(proc))
+            with self.subTest(agent=agent, matcher="(書いていない)"):
+                del data[top]["PreToolUse"][0]["matcher"]
+                path.write_text(json.dumps(data), encoding="utf-8")
+                self.assertEqual(self.check_hook(agent, path).returncode, 0)
 
     def test_paths_follow_the_settings_file(self) -> None:
         """repo の中の別の project (Claude Code を packages/app で起こす) の設定なら、そこからのパスで登録する"""

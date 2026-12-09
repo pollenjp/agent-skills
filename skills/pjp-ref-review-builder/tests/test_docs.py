@@ -8,11 +8,13 @@ dotfiles で配るので印を置かず、ここ (どちらにも写らない te
 
 - SKILL.md.tmpl の置き字 {{…}} と、SKILL.md の置き字の表に並ぶ置き字が同じ
 - SKILL.md の「手順の N つの段 (… → …)」の N と段の数が、SKILL.md.tmpl の手順 (1. から) の数と同じ
+- SKILL.md.tmpl に書いた印の置き場所 (ref-review/{{SKILL}}/) が、pr_gate.py の MARK_DIR と同じ
 - references/hook.md に書いた登録の command・matcher・timeout が、pr_gate.py hook-config の出すものと同じ
-- references/hook.md の包むコマンドの並びが、pr_gate.py の WRAPPER_OPTIONS と同じ
+- references/hook.md の包むコマンドと、止めない引数の並びが、pr_gate.py の WRAPPER_OPTIONS・NOT_GATED_FLAGS と同じ
 - references/ifchange.md と SKILL.md の読むコメントの形の並びが、check_ifchange.py の COMMENT_STYLES と同じ
 
-雛形でないディレクトリ (SKILL.md.tmpl の無い、repo に写した skill) を tests/run.sh に渡したときは、雛形と比べる試験を飛ばす。
+ここで比べていない文 (終了コード・落ちたときの扱い・止めるもの通すものの説明の残り) は、目で揃える。雛形でないディレクトリ
+(SKILL.md.tmpl の無い、repo に写した skill。NAME・COMMENT_STYLES を直してよい) を tests/run.sh に渡したときは、どの試験も飛ばす。
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from helpers import SKELETON, SKILL, RepoCase, text
 SKILL_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE = SKELETON / "SKILL.md.tmpl"
 IS_TEMPLATE = TEMPLATE.is_file()
+only_template = unittest.skipUnless(IS_TEMPLATE, "雛形でないディレクトリ (SKILL.md.tmpl が無い)")
 
 
 def read(path: Path) -> str:
@@ -53,7 +56,7 @@ def backquoted_list(doc: str, must_have: str) -> list:
     raise AssertionError(f"`{must_have}` を含む `…`・`…` の並びがありません")
 
 
-@unittest.skipUnless(IS_TEMPLATE, "雛形でないディレクトリ (SKILL.md.tmpl が無い)")
+@only_template
 class TestSkillMdAndTemplate(unittest.TestCase):
     def test_placeholders_match_the_table(self) -> None:
         in_template = set(re.findall(r"\{\{([A-Z_]+)\}\}", read(TEMPLATE)))
@@ -70,11 +73,20 @@ class TestSkillMdAndTemplate(unittest.TestCase):
         self.assertEqual(steps, list(range(1, len(steps) + 1)), "SKILL.md.tmpl の手順は 1. から続けて数える")
         self.assertEqual((int(m.group(1)), len(named)), (len(steps), len(steps)), f"SKILL.md の段: {named}")
 
+    def test_mark_dir_matches_the_gate(self) -> None:
+        mark_dir = literal(SKELETON / "scripts" / "pr_gate.py", "MARK_DIR")
+        self.assertIn(f"`{mark_dir}/{{{{SKILL}}}}/`", read(TEMPLATE))
 
+
+@only_template
 class TestScriptsAndReferences(unittest.TestCase):
     def test_wrappers_match_the_gate(self) -> None:
         documented = backquoted_list(read(SKILL_DIR / "references" / "hook.md"), "sudo")
         self.assertEqual(sorted(documented), sorted(literal(SKELETON / "scripts" / "pr_gate.py", "WRAPPER_OPTIONS")))
+
+    def test_not_gated_flags_match_the_gate(self) -> None:
+        documented = backquoted_list(read(SKILL_DIR / "references" / "hook.md"), "--dry-run")
+        self.assertEqual(sorted(documented), sorted(literal(SKELETON / "scripts" / "pr_gate.py", "NOT_GATED_FLAGS")))
 
     def test_comment_styles_match_the_checker(self) -> None:
         styles = literal(SKELETON / "scripts" / "check_ifchange.py", "COMMENT_STYLES")
@@ -84,6 +96,7 @@ class TestScriptsAndReferences(unittest.TestCase):
                 self.assertEqual(sorted(backquoted_list(read(doc), "//")), want)
 
 
+@only_template
 class TestHookDoc(RepoCase):
     """references/hook.md の「出す command の形」は、hook-config が出す command の、pr_gate.py のパスを <path> にしたもの"""
 
