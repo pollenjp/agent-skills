@@ -28,7 +28,7 @@
 #        通す (pr_gate.py check-hook)
 #      - AGENTS.md が 24,000 bytes 以下 (Antigravity はそこまでしか読まず、超えた分を黙って切る。どこを探すかの表を置いている)
 #      - 印 (<name>.LINT.IfChange / ThenChange) の書き方 (check_ifchange.py)。環境変数 AGENT_SKILLS_IFCHANGE_BASE に ref が
-#        あれば (CI の PR では HEAD^1 = merge の commit の 1 つ目の親。手元では AGENT_SKILLS_IFCHANGE_BASE=origin/main で流す)、
+#        あれば (CI の PR では origin/<base の branch>。手元では AGENT_SKILLS_IFCHANGE_BASE=origin/main で流す)、
 #        そこからの片方だけの変更も見る (check_ifchange.py --base)。PR の CI (GITHUB_EVENT_NAME が pull_request) でそれが空なら落とす
 #
 # 1 つ落ちても残りを流し、最後にまとめて exit 1。道具 (shfmt・shellcheck・nixfmt・yq・jq・git・python3) が PATH に無ければ、
@@ -225,7 +225,7 @@ if [[ -n ${AGENT_SKILLS_IFCHANGE_BASE:-} ]]; then
   ifchange_args=(--base "${AGENT_SKILLS_IFCHANGE_BASE}")
 elif [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
   # 渡し損ねる (lint.yml の env の名前を変えた・消した) と、片方だけの変更を見ずに黙って通るので、PR の CI では落とす
-  fail "PR の CI なのに AGENT_SKILLS_IFCHANGE_BASE が空です (.github/workflows/lint.yml の env で、比べる起点 HEAD^1 を渡す)"
+  fail "PR の CI なのに AGENT_SKILLS_IFCHANGE_BASE が空です (.github/workflows/lint.yml の env で、比べる起点 origin/<base の branch> を渡す)"
 fi
 if ! python3 "${review_skill}/scripts/check_ifchange.py" ${ifchange_args[@]+"${ifchange_args[@]}"}; then
   fail "印 (<name>.LINT.IfChange / ThenChange) に直すところがあります (AGENTS.md の「コメント」)"

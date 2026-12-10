@@ -131,8 +131,12 @@ done
 # 印の行を残さない #
 ################
 
-marker_hits=$(grep -rnE --binary-files=without-match -- "${marker_line_re}" "${dist_dir}" || true)
-if [[ -n ${marker_hits} ]]; then
+# grep は、当たらなければ 1、読めない・知らない引数などの誤りなら 2 で終わる。誤りを「印の行が無い」と読まない
+marker_rc=0
+marker_hits=$(grep -rnE --binary-files=without-match -- "${marker_line_re}" "${dist_dir}") || marker_rc=$?
+if ((marker_rc > 1)); then
+  problem "${dist_dir}" "印の行を grep で探せませんでした (終了コード ${marker_rc})"
+elif [[ -n ${marker_hits} ]]; then
   while IFS= read -r hit; do
     problem "${hit%%:*}" "印の行が残っています (${hit#*:})。配る文書と雛形には印を置かない (AGENTS.md の「コメント」)"
   done <<<"${marker_hits}"
