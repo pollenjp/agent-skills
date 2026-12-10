@@ -20,7 +20,8 @@ review への流し方は 2 つで入れる: AGENTS.md の決まり (どの agen
   (無いより悪い)。参照元は、変える前に rg と LSP の参照 (find references) でその都度引く
 - コメントには呼ばれる側の事実を書く: 契約 (入力・出力・不変条件)・なぜこの形か・変えたら何が変わるか
 - 文字で結ばれた所は名前で探しても出ないので、文字でも探す: serde などで書き出す名前・ログや記録の JSON の type と欄・CSV の列・
-  設定のキーとプリセットの名前・環境変数と port・別の program が正規表現で読む人向けの文・別の言語で持つ同じ表
+  設定のキーとプリセットの名前・環境変数と port・別の program が正規表現で読む人向けの文・別の言語で持つ同じ表・同じことを書いた
+  文書 (翻訳の対・md と HTML 版・README や AGENTS.md に書き写した script の使い方・2 つの manifest の同じ欄)
 - grep で見えない結合は、コメントでなく機械で守る。選ぶ順: 1 つの源から生成 > 両方を読む test (見本の fixture) > 印
   (`<name>.LINT.IfChange` / `<name>.LINT.ThenChange`。片方だけを変えた PR を CI が止める)
 - 外とのつながり (通信・ファイル・環境変数) は、宣言のファイルに部品の粒度で書いて CI がコードと照合し、通信してよいモジュールは
@@ -95,6 +96,8 @@ mv <repo>/<skills>/<skill>/SKILL.md.tmpl <repo>/<skills>/<skill>/SKILL.md
 - 印の検査を入れないなら `scripts/check_ifchange.py` を消し、6. の印の文を外す
 - skill・AGENTS.md・コメントの中で印の形を書くときは、頭の名前を `<name>` の置き字のまま書く (本当の名前で書くと、検査が印として
   読んで落とす)
+- 写した `scripts/` は、雛形が直っても古いまま残る。新しくするときは雛形の `scripts/` から写し直す (`NAME`・`COMMENT_STYLES` を
+  直していれば、その行を戻す)。雛形を持つ repo (この skill を配る repo) に入れるなら、写しと雛形が同じ字かを lint で比べる
 
 ### 4. AGENTS.md に段を書く
 
@@ -117,7 +120,8 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent codex --write .c
 
 ### 6. 要れば印の検査を入れる
 
-references/ifchange.md に沿って、残った結合に印を付け、CI に `check_ifchange.py --base <PR の base>` を足す。頭の名前の無い
+references/ifchange.md に沿って、残った結合に印を付け、CI に `check_ifchange.py --base <PR の base>` を足す (CI での base の
+取り方は references/ifchange.md の「CI」。`github.event.pull_request.base.sha` は古いまま残ることがあるので使わない)。頭の名前の無い
 `LINT.IfChange` が既にあれば、`<name>.LINT.IfChange(<塊の名前>)` の形へ移し、前の検査と 2 つ並べない。
 
 ### 7. 確かめる
@@ -127,8 +131,9 @@ python3 <skills>/<skill>/scripts/pr_gate.py check-hook --agent claude --settings
 python3 <skills>/<skill>/scripts/check_ifchange.py --list
 ```
 
-- `check-hook` は、登録した command をそのまま流し、`gh pr create` を止めて `REF_REVIEW_SKIP='…' gh pr create` を通すかを見る
-  (登録のパスが違うと黙って通るので、script を直に呼ぶだけでは見つからない)
+- `check-hook` は、登録の matcher がコマンドを流すツールに当たるかを見て、登録した command をそのまま流し、`gh pr create` を
+  止めて `REF_REVIEW_SKIP='…' gh pr create` を通すかを見る (matcher が当たらない・登録のパスが違うと黙って通るので、script を
+  直に呼ぶだけでは見つからない)
 - AGENTS.md の大きさ (Antigravity は 24,000 bytes・Codex は 32,768 bytes まで)
 - repo の lint と test
 - 最後に、作った skill の手順を今の branch の diff に流して印を付ける (この変更自身が最初の review になる)。印が付けば、

@@ -15,6 +15,13 @@ repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." &>/dev/null && pwd -
 
 dotfiles_url=https://github.com/pollenjp/dotfiles.git
 
+# 印の行 (行の頭のコメントに <name>.LINT.IfChange( / ThenChange( を書いた行) の POSIX の ERE。英語と日本語の対などを repo の
+# lint が見るための印で、配る plugin に残してはいけない行を、除く側と確かめる側が同じ決まりで数えるように、ここ 1 か所に持つ。
+# 置き字の <name> で書いた例は当たらない。コメントの開きは check_ifchange.py の COMMENT_STYLES と同じ並び。awk の -v で渡しても
+# 字が変わらないように、\ を使わず [] で書く
+# shellcheck disable=SC2034 # source した script が使う
+marker_line_re='^[[:space:]]*(<!--|/[*]|//|--|#|;)[[:space:]]*[A-Za-z0-9_][A-Za-z0-9_.-]*[.]LINT[.](IfChange|ThenChange)[(]'
+
 die() {
   printf '%s\n' "$*" >&2
   exit 1

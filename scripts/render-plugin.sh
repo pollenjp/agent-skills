@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# skills/ の正本から、Claude Code の plugin pjp を render する。CI (.github/workflows/dist.yml) が main への push のたびに
-# 流して dist branch に積み、手元では plugin を試すときに流す (AGENTS.md の「編集したら」)。
+# skills/ の正本から、Claude Code の plugin pjp を render する。出力が dist branch に積む plugin の中身になり、入れた人に
+# 届く。手元では plugin を試すときに流す (AGENTS.md の「編集したら」)。
 #
 #   scripts/render-plugin.sh [--skills <dir>] [--out <dir>]
 #
 # 出力 (<dir>。既定は repo の dist/。git は追わない):
 #
 #   .claude-plugin/plugin.json   plugin/plugin.json の写し (version は書かない。dist の commit の SHA で版が決まる)
-#   README.md                    plugin/README.md の写し (dist branch を開いた人への案内)
+#   README.md                    plugin/README.md の写し (dist branch を開いた人への案内)。英語と日本語の対を repo の lint が
+#                                見るための印の行 (<name>.LINT.IfChange / ThenChange) は除く
 #   LICENSE                      repo の LICENSE の写し
 #   skills/<名前>/               skills/pjp-<名前>/ を claude 向けにしたもの
 #
@@ -230,7 +231,8 @@ done
 
 mkdir -p -- "${dist_dir}/.claude-plugin" "${dist_dir}/skills"
 cp -- "${repo_root}/plugin/plugin.json" "${dist_dir}/.claude-plugin/plugin.json"
-cp -- "${repo_root}/plugin/README.md" "${dist_dir}/README.md"
+# 印の行は repo の中の決まりなので、配る README には残さない (check-plugin.sh が、plugin に印の行が無いことを見る)
+awk -v re="${marker_line_re}" '$0 !~ re' "${repo_root}/plugin/README.md" >"${dist_dir}/README.md"
 cp -- "${repo_root}/LICENSE" "${dist_dir}/LICENSE"
 
 for i in "${!skill_srcs[@]}"; do

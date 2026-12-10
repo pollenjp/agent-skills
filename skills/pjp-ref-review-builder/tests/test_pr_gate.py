@@ -6,7 +6,8 @@
 - 引用符の中の字・コメント・heredoc の本文 (終わりの印を囲んだもの)・gh pr view などは止めない。bash -c・$(…)・&& の後ろ・
   包むコマンド (env -u・sudo -u・op run --・nix develop -c など。オプションの値は読み飛ばし、起こされるコマンドが gh でなければ
   見ない)・gh -R・展開される heredoc の中の $(…) は止める
-- gh pr ready --undo・--help・--dry-run と、REF_REVIEW_SKIP='<わけ>' のあるコマンドは止めない (わけが空なら止める)
+- gh pr ready --undo・--help・-h・--dry-run と、REF_REVIEW_SKIP='<わけ>' (PowerShell では $env:REF_REVIEW_SKIP='<わけ>') の
+  あるコマンドは止めない (わけが空なら止める)。Claude Code の PowerShell tool の入力も見る
 - cd の先の repo で見る ($(…) はそこで効いている cwd、サブシェルの中の cd は外に漏らさない)。--head・gh pr ready <branch> は
   その branch の commit で見る。gh pr ready <番号> は見ない
 - mark で印を付けると通り、commit を足すと HEAD が変わるので、また止める。commit していない変更があれば印を付けない
@@ -16,7 +17,8 @@
 - hook-config が出す登録の command は、script が無い (古い commit)・repo の外・python が落ちたときも止めない。--write は
   ほかの設定 (同じ entry の利用者の hook・ほかの skill の pr_gate.py も) を残してまとめ、2 回書いても重ねない。パスは書く
   ファイルの置き場所から数える (repo の中の別の project)
-- check-hook は登録した command をそのまま流して確かめ、パスが違えば落ちる。印のある HEAD でも止める側を確かめる
+- check-hook は登録した command をそのまま流して確かめ、パスが違えば落ちる。印のある HEAD でも止める側を確かめる。matcher が
+  コマンドを流すツール (Claude Code は Bash など) に当たらなければ、command が正しくても落ちる (空と * は全部に当たる)
 """
 
 from __future__ import annotations
@@ -151,6 +153,25 @@ class TestAllow(GateCase):
         self.assert_allowed(self.hook("export REF_REVIEW_SKIP=docs; gh pr create"))
         self.assert_denied(self.hook("REF_REVIEW_SKIP= gh pr create"))
         self.assert_denied(self.hook("REF_REVIEW_SKIP='' gh pr create"))
+
+    def test_powershell_tool(self) -> None:
+        """Claude Code の PowerShell tool の入力 (tool_input.command) も見て、PowerShell の形の逃げ道を通す"""
+
+        def ps(command: str):
+            payload = {"tool_name": "PowerShell", "tool_input": {"command": command}, "cwd": str(self.repo)}
+            return self.hook(None, payload=payload)
+
+        self.assert_denied(ps("gh pr create --fill"))
+        self.assert_denied(ps("& gh pr create --title x"))
+        self.assert_allowed(ps("gh pr view"))
+        self.assert_allowed(ps("$env:REF_REVIEW_SKIP='文書だけ'; gh pr create --fill"))
+        self.assert_allowed(ps("$Env:ref_review_skip='x'; gh pr create"))  # PowerShell は $env: も名前も大文字小文字を問わない
+        self.assert_denied(ps("$env:REF_REVIEW_SKIP=''; gh pr create"))
+        # = の前後に空白を置く形は数えない (PowerShell では `$env:X = gh …` が gh を流して代入するので、次の語をわけと読まない)
+        self.assert_denied(ps("$env:REF_REVIEW_SKIP = 'x'; gh pr create"))
+        self.assert_denied(self.hook("$env:REF_REVIEW_SKIPX='x'; gh pr create"))
+        reason = self.assert_denied(self.hook("gh pr create"))
+        self.assertIn("$env:REF_REVIEW_SKIP", reason)
 
     def make_other_repo(self):
         other = self.tmp / "other"
@@ -412,6 +433,40 @@ class TestHookConfig(GateCase):
         proc = self.check_hook("claude", settings)
         self.assertEqual(proc.returncode, 1, text(proc))
         self.assertIn("NG  gh pr create -> allow", text(proc))
+
+    def test_check_hook_sees_the_matcher(self) -> None:
+        """matcher がコマンドを流すツールに当たらないと hook は起きないので、command が正しくても落とす"""
+        cases = (
+            # (agent, 設定のファイル, hook を置くキー, 落とす matcher, 通す matcher)。Claude Code の決まり: 空と * は全部、
+            # 英数字・_・-・空白・,・| だけなら名前の並びと完全一致、ほかは JavaScript の正規表現で名前のどこかに当てる
+            (
+                "claude",
+                self.repo / ".claude" / "settings.json",
+                "hooks",
+                ("Write", "NotBash", "Bash", "^Bash$", "Bash|Edit(", "(?i)bash|powershell", "\\ABash\\Z|PowerShell"),
+                ("*", "", "Bash|PowerShell", "Bash, PowerShell", " PowerShell | Bash ", "Edit,Bash,PowerShell", "^(Bash|PowerShell)$", "B.|Power"),
+            ),
+            # Codex は shell のコマンドも exec_command も Bash として当てる
+            ("codex", self.repo / ".codex" / "hooks.json", "hooks", ("shell", "exec_command"), ("Bash", "^Bash$", "Bash|shell|exec_command|shell_command", "*")),
+            ("agy", self.repo / ".agents" / "hooks.json", SKILL, ("write_file",), ("run_command", "")),
+        )
+        for agent, path, top, bad, good in cases:
+            self.assertEqual(self.run_py(self.gate, "hook-config", "--agent", agent, "--write", str(path)).returncode, 0)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            for matcher in bad + good:
+                with self.subTest(agent=agent, matcher=matcher):
+                    data[top]["PreToolUse"][0]["matcher"] = matcher
+                    path.write_text(json.dumps(data), encoding="utf-8")
+                    proc = self.check_hook(agent, path)
+                    if matcher in good:
+                        self.assertEqual(proc.returncode, 0, text(proc))
+                    else:
+                        self.assertEqual(proc.returncode, 1, text(proc))
+                        self.assertIn(f"NG  matcher {matcher!r}", text(proc))
+            with self.subTest(agent=agent, matcher="(書いていない)"):
+                del data[top]["PreToolUse"][0]["matcher"]
+                path.write_text(json.dumps(data), encoding="utf-8")
+                self.assertEqual(self.check_hook(agent, path).returncode, 0)
 
     def test_paths_follow_the_settings_file(self) -> None:
         """repo の中の別の project (Claude Code を packages/app で起こす) の設定なら、そこからのパスで登録する"""

@@ -5,17 +5,22 @@ PR を出すコマンドの前に、確かめる commit に review の skill の
 
 ## 止めるもの・通すもの
 
-- 止める: gh が `pr create`・`pr new`・`pr ready` として起こされるコマンド。`&&`・`;`・`|` の後ろ、`bash -c '…'`・`$(…)`・
-  `` `…` ``・展開される heredoc (終わりの印を引用符で囲まないもの) の中、包むコマンドの後ろ、`gh -R <repo>` も。draft の PR も止める
+- 止める: gh が `pr create`・`pr new`・`pr ready` として起こされるコマンド。`&&`・`;`・`|` の後ろ、`bash -c '…'` (ほかの shell・
+  `pwsh -Command`・`cmd /c`・`eval` も)・`$(…)`・`` `…` ``・展開される heredoc (終わりの印を引用符で囲まないもの) の中、包むコマンドの
+  後ろ、`gh -R <repo>` も。draft の PR も止める
   - 包むコマンド: `env`・`sudo`・`doas`・`timeout`・`nice`・`ionice`・`stdbuf`・`xargs`・`time`・`exec`・`nohup`・`command`・
-    `caffeinate` はオプション (と値) を読み飛ばした次の語、`op run`・`mise exec` は `--` の後ろ、`nix develop` は `-c`・`--command`
-    の後ろ、`nix-shell` は `--run` の中、`direnv exec <dir>` はその後ろを、起こされるコマンドとして見る
+    `builtin`・`caffeinate` はオプション (と値) を読み飛ばした次の語、`op run`・`mise exec` は `--` の後ろ、`nix develop` は `-c`・
+    `--command` の後ろ、`nix-shell` は `--run`・`--command` の中、`direnv exec <dir>` はその後ろを、起こされるコマンドとして見る
+    (この並びは `pr_gate.py` の `WRAPPER_OPTIONS` と同じにする。この skill を配る repo の試験
+    `skills/pjp-ref-review-builder/tests/test_docs.py` が比べる)
 - 見る commit: `gh pr create --head <branch>` と `gh pr ready <branch>` はその branch、ほかは HEAD。repo は、コマンドの中の
   `cd`・`pushd` の先で決める (`$(…)` は書いた所で効いている cwd で見て、`( … )` の中の `cd` は外に漏らさない)
 - 通す:
   - 見る commit に印がある (`pr_gate.py mark` が付けたもの)
-  - コマンドに `REF_REVIEW_SKIP='<わけ>'` がある (わけが空なら止める)
-  - `gh pr ready --undo`、`--help`・`--dry-run` を付けたもの、`gh pr ready <番号か URL>` (手元の commit と結べない)、手元に無い branch
+  - コマンドに `REF_REVIEW_SKIP='<わけ>'` がある (わけが空なら止める)。PowerShell では `$env:REF_REVIEW_SKIP='<わけ>'; gh …`
+    (`=` の前後に空白を置かない。PowerShell の `$env:X = gh …` は gh を流して代入するので、空白のある形はわけと読まない)
+  - `gh pr ready --undo`、`--help`・`-h`・`--dry-run` を付けたもの、`gh pr ready <番号か URL>` (手元の commit と結べない)、
+    手元に無い branch
   - 引用符の中の字 (`git commit -m 'gh pr create …'`)・コメント・終わりの印を引用符で囲んだ heredoc の本文
   - その repo の外 (ほかの repo・git の repo の外・`cd "$X"` のように行き先が読めない) で打つもの
 - 落ちても止めない: 入力や引数が読めない・git が無い・SKILL.md が無いときは通す。Claude Code には終了コード 1 (止めない失敗。画面に
@@ -44,7 +49,8 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent claude          
 
 出す command の形 (`<path>` は、上の数え方で見た `pr_gate.py` のパス。timeout は 30 秒):
 
-- Claude Code: `.claude/settings.json` の `hooks.PreToolUse` に、matcher `Bash` で
+- Claude Code: `.claude/settings.json` の `hooks.PreToolUse` に、matcher `Bash|PowerShell` で (Windows の PowerShell tool で
+  流すコマンドも見る。入力は Bash と同じ `tool_input.command`)
 
   ```sh
   f="$CLAUDE_PROJECT_DIR"/<path>; [ -f "$f" ] || exit 0; python3 "$f" hook --agent claude || exit 1
@@ -70,13 +76,21 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent claude          
 - Codex は、足した hook (と中身を変えた hook) を信頼するまで流さないことがある。`/hooks` で信頼する
 - 3 つの agent の hook のほかの違い (入力の形・ツールの名前) は `pjp-repo-multi-agent` の hooks の節
 - command は POSIX の shell の書き方。Windows で hook を PowerShell や `cmd /c` で流す agent では読めずに落ち、止めない (Claude Code
-  は Git Bash があれば Git Bash で流す)。Windows では `python3` という名前が無いこともある (`python`・`py`)
+  は Git Bash があれば、PowerShell tool の呼び出しの hook も Git Bash で流す)。Windows では `python3` という名前が無いこともある
+  (`python`・`py`)
+- PowerShell tool のコマンドも sh の字句として読む (`;`・`|`・`&`・引用符はそのまま読める)。PowerShell にしか無い書き方 (行を
+  継ぐ `` ` ``・here-string) では見誤ることがある
+- matcher の当たり方は agent の決まりに従う。Claude Code は、`*`・空・省略は全部、英数字・`_`・`-`・空白・`,`・`|` だけなら
+  `|` か `,` で区切った名前の完全一致、ほかは JavaScript の正規表現で名前のどこかに当てる。Codex は shell のコマンドも
+  `exec_command` も `Bash` として当てる (hook-config が並べるほかの名前は、前の版の名前)
 
 ## 確かめる
 
-`check-hook` は、設定のファイルに登録した command をそのまま (`sh -c` で、agent と同じ cwd と `$CLAUDE_PROJECT_DIR` で) 流し、
-`gh pr create` を止め、`REF_REVIEW_SKIP='…' gh pr create` と `ls` を通すかを見る。印のある HEAD でも、止める側を確かめる
-(印を見ないで流す)。登録のパスが違うと、script が見つからずに黙って通るので、ここで見つける。
+`check-hook` は、登録の matcher が、その agent のコマンドを流すツール (上の「出す command の形」の matcher に並ぶもの。空と `*`
+は全部に当たる) のどれにも当たるかを見て、登録した command をそのまま (`sh -c` で、agent と同じ cwd と `$CLAUDE_PROJECT_DIR` で)
+流し、`gh pr create` を止め、`REF_REVIEW_SKIP='…' gh pr create` と `ls` を通すかを見る。印のある HEAD でも、止める側を確かめる
+(印を見ないで流す)。matcher が当たらないと hook が起きず、登録のパスが違うと script が見つからず、どちらも黙って通るので、
+ここで見つける。
 
 ```sh
 gate=<skills>/<skill>/scripts/pr_gate.py

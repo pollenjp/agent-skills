@@ -14,18 +14,20 @@ permissions:
   contents: read
 
 jobs:
-  # skill の frontmatter・名前・metadata・条件ブロック (dotfiles の check-claude-frontmatter.sh)・写さないディレクトリへの参照
-  # (dotfiles の check-skill-dir-refs.sh)・shfmt / shellcheck / nixfmt・marketplace.json と plugin.json・render した plugin の
-  # 確かめ・README の skill の一覧。手元で流すものと同じ scripts/lint.sh を、同じ devShell の中で流す。
+  # 手元で流すものと同じ scripts/lint.sh を、同じ devShell の中で流す。見るものは scripts/lint.sh の頭に並べてある
+  # (ここには写さない)。
   lint:
     name: lint
     runs-on: ubuntu-latest
     # 固まった job が Actions の分をふさがないようにする (既定は 360 分)
     timeout-minutes: 20
     steps:
-      # action は commit の SHA で固定する。GITHUB_TOKEN を .git/config に残さない
+      # action は commit の SHA で固定する。GITHUB_TOKEN を .git/config に残さない。印の片方だけの変更の検査は、base の
+      # branch (origin/<base>) との分かれ目 (merge-base) と、その後ろの commit の message (NO_IFTTT) を読むので、履歴を全部取る
+      # (fetch-depth: 0 は全部の branch を origin/<名前> に取る)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
@@ -33,4 +35,10 @@ jobs:
       # lint.sh は道具が無ければ自分で devShell に入り直すが、何が使われるかを明示したいので外から入る。
       # 道具の flake は flake.nix と flake.lock だけの nix/ を path: で読む (素のパスは repo 全体を /nix/store へ写す)
       - name: lint
+        env:
+          # PR では base の branch (origin/<base>) との分かれ目から比べ、印の塊の片方だけを変えたものも落とす。checkout が
+          # 取り出す merge の commit でも、PR の head でも、分かれ目は PR の変更の始まりになる。github.event.pull_request.base.sha
+          # は PR を開いたときの base のまま動かないことがあり、その後に base に入った変更までこの PR の変更に数えるので使わない。
+          # push・workflow_dispatch では空になり、印の書き方だけを見る (lint.sh の 9.)
+          AGENT_SKILLS_IFCHANGE_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: nix develop path:./nix --command ./scripts/lint.sh

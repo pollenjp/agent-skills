@@ -2,8 +2,13 @@
 
 English: [README.md](README.md)
 
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(intro) -->
+
 pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向けで、Claude Code には plugin `pjp` として入れられる。
 [pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) でも入れられる。skill は日本語で書いてある。
+
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:intro) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(skills) -->
 
 ## skill
 
@@ -20,6 +25,9 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:ref-review-builder` | repo に、PR の前に参照元と文字で結ばれた所を確かめる review の skill を作る (AGENTS.md の決まり・`gh pr create` の前の hook・LINT.IfChange 型の印の検査) |
 
 Claude は、作業が description に合えば自分で skill を読むので、名前を打つことはあまり無い。
+
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:skills) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(install) -->
 
 ## Claude Code の plugin として入れる
 
@@ -47,6 +55,9 @@ claude plugin install pjp@pollenjp-agent-skills
 - **dotfiles と一緒に**: pollenjp/dotfiles でこの skill を入れているマシンには、plugin を入れない (`pjp-drawio` と
   `/pjp:drawio` のように、同じ skill が 2 つ並ぶ)
 
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:install) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(requirements) -->
+
 ## 要る道具
 
 - **Nix** (`d3js`・`drawio`・`plantuml`): 書き出しの script は、flake の使える [Nix](https://nixos.org/) が要る (たとえば
@@ -56,11 +67,16 @@ claude plugin install pjp@pollenjp-agent-skills
 - **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う
 - ほかの skill は、道具を足さなくてよい
 
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:requirements) -->
+<!-- pjp-agent-skills-ref-review.LINT.IfChange(dotfiles) -->
+
 ## dotfiles で入れる
 
 [pollenjp/dotfiles](https://github.com/pollenjp/dotfiles) は、この repo を clone し、同じ skill を Claude Code・Antigravity・
 Codex CLI に入れる。名前は `pjp-` のまま (`pjp-drawio`) で、マシンごとの設定もそのまま効く。入れ方は
 [dotfiles の README](https://github.com/pollenjp/dotfiles#readme)。
+
+<!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:dotfiles) -->
 
 ## License
 

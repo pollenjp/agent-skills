@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2016 # 作り物・期待の字・壊し方の文は ${…} を字のまま書く
 #
-# scripts/render-plugin.sh と scripts/check-plugin.sh を、作り物の skill で確かめる。scripts/test.sh と CI (test.yml) が流す。
+# scripts/render-plugin.sh と scripts/check-plugin.sh を、作り物の skill で確かめる。
 #
 #   scripts/test-render-plugin.sh
 #
@@ -10,7 +10,8 @@
 #
 #   render-plugin.sh
 #     - metadata の pjp-targets に claude を含まない skill は出さず、ほかは skills/<pjp- を外した名前>/ に出す
-#     - plugin.json・README.md・LICENSE を出し、plugin.json に version を書かない
+#     - plugin.json・README.md・LICENSE を出し、plugin.json に version を書かない。README.md には plugin/README.md の印の行
+#       (<name>.LINT.IfChange / ThenChange) を写さない
 #     - frontmatter の name から pjp- を外す
 #     - SKILL.md と references/**/*.md の条件ブロックを claude の側だけ残し、@SKILL_DIR@ を ${CLAUDE_SKILL_DIR} の字にする
 #     - plugin に入る skill の名前 pjp-<名前> を pjp:<名前> にし、パスの一部 (skills/pjp-beta/)・続きのある名前
@@ -22,7 +23,10 @@
 #   check-plugin.sh
 #     - render した出力を通す
 #     - @SKILL_DIR@・条件ブロックの行・pjp-<plugin に入る skill>・plugin に無い ${CLAUDE_SKILL_DIR}/<パス>・plugin.json の
-#       version・frontmatter の name の食い違い・実行できなくなった script を落とす
+#       version・frontmatter の name の食い違い・実行できなくなった script・印の行 (文書・雛形・README.md) を落とす
+#     - 置き字の <name> で書いた印の例は落とさない
+#   scripts/lib/common.sh の marker_line_re
+#     - check_ifchange.py (pjp-ref-review-builder の雛形) の COMMENT_STYLES の、どの開きで書いた印の行にも当たる
 #
 # 作り物は一時ディレクトリに作り、repo は汚さない。dotfiles の agent-render.sh は scripts/dotfiles-rev の commit のものを使う。
 
@@ -31,7 +35,7 @@ set -eu -o pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
-reexec_in_devshell git jq yq -- "$@"
+reexec_in_devshell git jq yq python3 -- "$@"
 
 render=${repo_root}/scripts/render-plugin.sh
 check=${repo_root}/scripts/check-plugin.sh
@@ -169,6 +173,9 @@ a=${dist}/skills/alpha
 expect "plugin.json を出し、name は pjp" test "$(jq -r .name "${dist}/.claude-plugin/plugin.json")" = pjp
 expect "plugin.json に version を書かない" test "$(jq -r 'has("version")' "${dist}/.claude-plugin/plugin.json")" = false
 expect "README.md と LICENSE を出す" test -f "${dist}/README.md" -a -f "${dist}/LICENSE"
+expect "(前提) plugin/README.md に印の行がある" grep -qE -- "${marker_line_re}" "${repo_root}/plugin/README.md"
+expect "README.md に plugin/README.md の印の行を写さない" lacks "${dist}/README.md" ".LINT."
+expect "README.md に plugin/README.md の印の外の行は写す" has "${dist}/README.md" "/plugin install pjp@pollenjp-agent-skills"
 expect "alpha と beta を pjp- を外した名前で出す" test -f "${a}/SKILL.md" -a -f "${dist}/skills/beta/SKILL.md"
 expect "pjp-targets に claude の無い gamma は出さない" test ! -e "${dist}/skills/gamma" -a ! -e "${dist}/skills/pjp-gamma"
 expect "pjp- で始まるディレクトリを出さない" test -z "$(find "${dist}/skills" -maxdepth 1 -name 'pjp-*')"
@@ -261,6 +268,46 @@ broken "frontmatter の name がディレクトリの名前と違えば落とす
 broken "正本で実行できる script が実行できなければ落とす" 'chmod -x "${d}/skills/alpha/scripts/run.sh"'
 broken "tests/ を写していれば落とす" 'mkdir -p "${d}/skills/alpha/tests"'
 broken "読み替えの 1 行が無ければ落とす" 'grep -vF "references/ の文書の中の変数" "${dist}/skills/alpha/SKILL.md" >"${d}/skills/alpha/SKILL.md"'
+broken "skill の文書に印の行があれば落とす" 'printf "<!-- foo.LINT.IfChange(a) -->\nx\n<!-- foo.LINT.ThenChange(b.md:a) -->\n" >>"${d}/skills/beta/SKILL.md"'
+broken "雛形 (assets/) に印の行があれば落とす" 'printf "  # foo.LINT.ThenChange(a.md:a)\n" >>"${d}/skills/alpha/assets/a.txt"'
+broken "README.md に印の行があれば落とす" 'printf "<!--foo.LINT.IfChange(a)-->\n" >>"${d}/README.md"'
+
+# 置き字の <name> で書いた印の例 (決まりを説明する文書のもの) は落とさない
+fine=$(mktemp -d "${work}/fine.XXXXXX")
+cp -a "${dist}/." "${fine}/"
+printf '```text\n// <name>.LINT.IfChange(<塊の名前>)\n<!-- <name>.LINT.ThenChange(<パス>:<塊の名前>) -->\n```\n' >>"${fine}/skills/alpha/references/guide.md"
+if bash "${check}" "${fine}" --src "${src}" >/dev/null 2>&1; then
+  ok "置き字の <name> で書いた印の例は落とさない"
+else
+  ng "置き字の <name> で書いた印の例は落とさない"
+fi
+
+# marker_line_re は、印を数える check_ifchange.py の COMMENT_STYLES (開きの並び) と同じ開きを読む。開きを足したのに
+# marker_line_re を直し忘れると、その形の印が plugin に残っても check-plugin.sh が見逃すので、両方を読んで比べる
+checker=${repo_root}/skills/pjp-ref-review-builder/assets/review-skill/scripts/check_ifchange.py
+mapfile -t openers < <(
+  python3 -I - "${checker}" <<'PY'
+import ast
+import sys
+
+tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
+for node in tree.body:
+    if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "COMMENT_STYLES" for t in node.targets):
+        for start, _end in ast.literal_eval(node.value):
+            print(start)
+PY
+)
+missed=()
+for opener in ${openers[@]+"${openers[@]}"}; do
+  for line in "${opener} foo.LINT.IfChange(a)" "  ${opener}foo.LINT.ThenChange(b.md:a)"; do
+    [[ ${line} =~ ${marker_line_re} ]] || missed+=("${line}")
+  done
+done
+if ((${#openers[@]} > 0 && ${#missed[@]} == 0)); then
+  ok "marker_line_re は COMMENT_STYLES のどの開き (${openers[*]}) で書いた印の行にも当たる"
+else
+  ng "marker_line_re は COMMENT_STYLES のどの開きで書いた印の行にも当たる" "開き: ${openers[*]:-(読めない)} / 当たらない行: ${missed[*]:-}"
+fi
 
 echo "${passed} passed, ${failed} failed"
 ((failed == 0))

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# scripts/publish-dist.sh を、手元の bare な repo を origin にした作り物の repo で確かめる。scripts/test.sh と
-# CI (test.yml) が流す。GitHub には push しない。
+# scripts/publish-dist.sh を、手元の bare な repo を origin にした作り物の repo で確かめる。GitHub には push しない。
 #
 #   scripts/test-publish-dist.sh
 #

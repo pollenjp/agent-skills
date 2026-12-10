@@ -2,12 +2,13 @@
 # shellcheck shell=bash
 #
 # skill pjp-ref-review-builder の雛形の script (assets/review-skill/scripts/ の pr_gate.py・check_ifchange.py) を、一時的な
-# git の repo で確かめる。
+# git の repo で確かめ、skill の文書 (SKILL.md・references/) が雛形と字で合っているかを見る (test_docs.py)。
 #
 #   bash skills/pjp-ref-review-builder/tests/run.sh [<雛形の review-skill のディレクトリ>]
 #
-# scripts/test.sh と CI (test.yml) が流す。試験は python3 の unittest (tests/test_*.py。標準ライブラリだけ) で、git を使う。
-# python3 か git が PATH に無く nix があれば、repo の nix/ の devShell に path: で入り直す。
+# 試験は python3 の unittest (tests/test_*.py。標準ライブラリだけ) で、git を使う。雛形でないディレクトリ (SKILL.md.tmpl の
+# 無い、repo に写した skill) を渡すと、雛形と比べる試験は飛ばす。python3 か git が PATH に無く nix があれば、repo の nix/ の
+# devShell に path: で入り直す。
 
 set -eu -o pipefail
 

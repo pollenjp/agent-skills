@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# render した plugin (scripts/render-plugin.sh の出力) を確かめる。CI の lint (lint.sh) と dist (dist.yml) が流す。
+# render した plugin (scripts/render-plugin.sh の出力) を確かめる。dist branch に積む前の最後の確かめで、通らない出力は積まない。
 #
 #   scripts/check-plugin.sh <dir> [--src <skills のディレクトリ>]
 #
@@ -18,6 +18,8 @@
 #     そこを指すと落ちる)
 #   - references/ の md に ${CLAUDE_SKILL_DIR} が残る skill の SKILL.md に、読み替えの 1 行がある
 #   - tests/ を写していない。--src を渡せば、正本で実行できるファイルが plugin でも実行できる
+#   - どのファイルにも印の行 (行の頭のコメントの <name>.LINT.IfChange / ThenChange。scripts/lib/common.sh の marker_line_re)
+#     が残っていない (印は repo の中の決まりで、配る文書と雛形には置かない。README.md の印は render が除く)
 #   - claude (Claude Code) が PATH にあれば claude plugin validate --strict も通る (AGENT_SKILLS_NO_CLAUDE_VALIDATE=1 で飛ばす)
 #
 # 直すところがあれば「<ファイル>: <わけ>」を全部出して exit 1。<dir> が無い・知らない引数は exit 2。
@@ -124,6 +126,21 @@ fi
 for f in LICENSE README.md; do
   [[ -f ${dist_dir}/${f} ]] || problem "${dist_dir}/${f}" "ありません"
 done
+
+################
+# 印の行を残さない #
+################
+
+# grep は、当たらなければ 1、読めない・知らない引数などの誤りなら 2 で終わる。誤りを「印の行が無い」と読まない
+marker_rc=0
+marker_hits=$(grep -rnE --binary-files=without-match -- "${marker_line_re}" "${dist_dir}") || marker_rc=$?
+if ((marker_rc > 1)); then
+  problem "${dist_dir}" "印の行を grep で探せませんでした (終了コード ${marker_rc})"
+elif [[ -n ${marker_hits} ]]; then
+  while IFS= read -r hit; do
+    problem "${hit%%:*}" "印の行が残っています (${hit#*:})。配る文書と雛形には印を置かない (AGENTS.md の「コメント」)"
+  done <<<"${marker_hits}"
+fi
 
 ##########
 # skills #

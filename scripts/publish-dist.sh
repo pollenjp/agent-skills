@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# render した plugin (scripts/render-plugin.sh の出力) を dist branch に積んで push する。CI
-# (.github/workflows/dist.yml) が main への push のたびに流す。手では流さない (dist は CI だけが書く)。
+# render した plugin (scripts/render-plugin.sh の出力) を dist branch に積んで push する。dist は CI だけが書く branch なので、
+# 手では流さない。
 #
 #   scripts/publish-dist.sh <render した plugin のディレクトリ>
 #
