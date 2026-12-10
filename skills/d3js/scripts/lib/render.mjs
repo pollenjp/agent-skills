@@ -1,6 +1,7 @@
 // chart module (*.mjs) を読み込み、返った SVG 要素を <out-dir>/<名前>.svg に書く。
 //
-// d3js-export.sh から呼ぶ。PJP_D3JS_NODE_MODULES は devShell (flake.nix) が渡す。
+// 環境変数 PJP_D3JS_NODE_MODULES (d3・Plot・linkedom の入った node_modules のパス) が要り、無ければ理由を出して 1 で終わる。
+// 直に呼ばず、それを用意する d3js-export.sh を通す。
 //
 //   node render.mjs --out-dir <dir> [--transparent] -- <file.mjs>...
 //
