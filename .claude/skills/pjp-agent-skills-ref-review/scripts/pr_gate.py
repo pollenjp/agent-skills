@@ -52,15 +52,15 @@ import time
 from pathlib import Path
 
 AGENTS = ("claude", "codex", "agy")
-# agent がコマンドを流すツールの名前。hook-config は、これを | でつないで matcher にし、hook はこの名前のツールの入力から
-# コマンドを読む (Codex の 4 つは、版によって違う名前を並べたもの)
+# agent がコマンドを流すツールの名前。hook の matcher にはこれを | でつないで並べ、hook の入力はこの名前のツールのものだけを
+# 読む (Codex の 4 つは、版によって違う名前を並べたもの)
 SHELL_TOOLS = {
     "claude": ("Bash", "PowerShell"),
     "codex": ("Bash", "shell", "exec_command", "shell_command"),
     "agy": ("run_command",),
 }
-# check-hook が、登録の matcher が当たることを求める名前 (agent がコマンドのツールを matcher に当てるときの名前。Codex は
-# shell のコマンドも exec_command も Bash として当てる)。当たらないと hook が起きず、門が黙って開いたままになる
+# 登録の matcher が当たらなければならない名前 (agent がコマンドのツールを matcher に当てるときの名前。Codex は shell の
+# コマンドも exec_command も Bash として当てる)。当たらないと hook が起きず、門が黙って開いたままになる
 MATCHED_TOOLS = {
     "claude": ("Bash", "PowerShell"),
     "codex": ("Bash",),
