@@ -6,7 +6,8 @@
 - 引用符の中の字・コメント・heredoc の本文 (終わりの印を囲んだもの)・gh pr view などは止めない。bash -c・$(…)・&& の後ろ・
   包むコマンド (env -u・sudo -u・op run --・nix develop -c など。オプションの値は読み飛ばし、起こされるコマンドが gh でなければ
   見ない)・gh -R・展開される heredoc の中の $(…) は止める
-- gh pr ready --undo・--help・--dry-run と、REF_REVIEW_SKIP='<わけ>' のあるコマンドは止めない (わけが空なら止める)
+- gh pr ready --undo・--help・-h・--dry-run と、REF_REVIEW_SKIP='<わけ>' (PowerShell では $env:REF_REVIEW_SKIP='<わけ>') の
+  あるコマンドは止めない (わけが空なら止める)。Claude Code の PowerShell tool の入力も見る
 - cd の先の repo で見る ($(…) はそこで効いている cwd、サブシェルの中の cd は外に漏らさない)。--head・gh pr ready <branch> は
   その branch の commit で見る。gh pr ready <番号> は見ない
 - mark で印を付けると通り、commit を足すと HEAD が変わるので、また止める。commit していない変更があれば印を付けない
@@ -152,6 +153,25 @@ class TestAllow(GateCase):
         self.assert_allowed(self.hook("export REF_REVIEW_SKIP=docs; gh pr create"))
         self.assert_denied(self.hook("REF_REVIEW_SKIP= gh pr create"))
         self.assert_denied(self.hook("REF_REVIEW_SKIP='' gh pr create"))
+
+    def test_powershell_tool(self) -> None:
+        """Claude Code の PowerShell tool の入力 (tool_input.command) も見て、PowerShell の形の逃げ道を通す"""
+
+        def ps(command: str):
+            payload = {"tool_name": "PowerShell", "tool_input": {"command": command}, "cwd": str(self.repo)}
+            return self.hook(None, payload=payload)
+
+        self.assert_denied(ps("gh pr create --fill"))
+        self.assert_denied(ps("& gh pr create --title x"))
+        self.assert_allowed(ps("gh pr view"))
+        self.assert_allowed(ps("$env:REF_REVIEW_SKIP='文書だけ'; gh pr create --fill"))
+        self.assert_allowed(ps("$Env:ref_review_skip='x'; gh pr create"))  # PowerShell は $env: も名前も大文字小文字を問わない
+        self.assert_denied(ps("$env:REF_REVIEW_SKIP=''; gh pr create"))
+        # = の前後に空白を置く形は数えない (PowerShell では `$env:X = gh …` が gh を流して代入するので、次の語をわけと読まない)
+        self.assert_denied(ps("$env:REF_REVIEW_SKIP = 'x'; gh pr create"))
+        self.assert_denied(self.hook("$env:REF_REVIEW_SKIPX='x'; gh pr create"))
+        reason = self.assert_denied(self.hook("gh pr create"))
+        self.assertIn("$env:REF_REVIEW_SKIP", reason)
 
     def make_other_repo(self):
         other = self.tmp / "other"
@@ -417,9 +437,17 @@ class TestHookConfig(GateCase):
     def test_check_hook_sees_the_matcher(self) -> None:
         """matcher がコマンドを流すツールに当たらないと hook は起きないので、command が正しくても落とす"""
         cases = (
-            # (agent, 設定のファイル, hook を置くキー, 落とす matcher, 通す matcher)。空と * は全部のツールに当たる
-            ("claude", self.repo / ".claude" / "settings.json", "hooks", ("Write", "NotBash", "Bash|Edit("), ("*", "", "Bash|Edit")),
-            ("codex", self.repo / ".codex" / "hooks.json", "hooks", ("Bash", "shell"), ("Bash|shell|exec_command|shell_command", "*")),
+            # (agent, 設定のファイル, hook を置くキー, 落とす matcher, 通す matcher)。Claude Code の決まり: 空と * は全部、
+            # 英数字・_・-・空白・,・| だけなら名前の並びと完全一致、ほかは JavaScript の正規表現で名前のどこかに当てる
+            (
+                "claude",
+                self.repo / ".claude" / "settings.json",
+                "hooks",
+                ("Write", "NotBash", "Bash", "^Bash$", "Bash|Edit(", "(?i)bash|powershell", "\\ABash\\Z|PowerShell"),
+                ("*", "", "Bash|PowerShell", "Bash, PowerShell", " PowerShell | Bash ", "Edit,Bash,PowerShell", "^(Bash|PowerShell)$", "B.|Power"),
+            ),
+            # Codex は shell のコマンドも exec_command も Bash として当てる
+            ("codex", self.repo / ".codex" / "hooks.json", "hooks", ("shell", "exec_command"), ("Bash", "^Bash$", "Bash|shell|exec_command|shell_command", "*")),
             ("agy", self.repo / ".agents" / "hooks.json", SKILL, ("write_file",), ("run_command", "")),
         )
         for agent, path, top, bad, good in cases:

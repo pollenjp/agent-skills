@@ -17,7 +17,8 @@ PR を出すコマンドの前に、確かめる commit に review の skill の
   `cd`・`pushd` の先で決める (`$(…)` は書いた所で効いている cwd で見て、`( … )` の中の `cd` は外に漏らさない)
 - 通す:
   - 見る commit に印がある (`pr_gate.py mark` が付けたもの)
-  - コマンドに `REF_REVIEW_SKIP='<わけ>'` がある (わけが空なら止める)
+  - コマンドに `REF_REVIEW_SKIP='<わけ>'` がある (わけが空なら止める)。PowerShell では `$env:REF_REVIEW_SKIP='<わけ>'; gh …`
+    (`=` の前後に空白を置かない。PowerShell の `$env:X = gh …` は gh を流して代入するので、空白のある形はわけと読まない)
   - `gh pr ready --undo`、`--help`・`-h`・`--dry-run` を付けたもの、`gh pr ready <番号か URL>` (手元の commit と結べない)、
     手元に無い branch
   - 引用符の中の字 (`git commit -m 'gh pr create …'`)・コメント・終わりの印を引用符で囲んだ heredoc の本文
@@ -48,7 +49,8 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent claude          
 
 出す command の形 (`<path>` は、上の数え方で見た `pr_gate.py` のパス。timeout は 30 秒):
 
-- Claude Code: `.claude/settings.json` の `hooks.PreToolUse` に、matcher `Bash` で
+- Claude Code: `.claude/settings.json` の `hooks.PreToolUse` に、matcher `Bash|PowerShell` で (Windows の PowerShell tool で
+  流すコマンドも見る。入力は Bash と同じ `tool_input.command`)
 
   ```sh
   f="$CLAUDE_PROJECT_DIR"/<path>; [ -f "$f" ] || exit 0; python3 "$f" hook --agent claude || exit 1
@@ -74,7 +76,13 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent claude          
 - Codex は、足した hook (と中身を変えた hook) を信頼するまで流さないことがある。`/hooks` で信頼する
 - 3 つの agent の hook のほかの違い (入力の形・ツールの名前) は `pjp-repo-multi-agent` の hooks の節
 - command は POSIX の shell の書き方。Windows で hook を PowerShell や `cmd /c` で流す agent では読めずに落ち、止めない (Claude Code
-  は Git Bash があれば Git Bash で流す)。Windows では `python3` という名前が無いこともある (`python`・`py`)
+  は Git Bash があれば、PowerShell tool の呼び出しの hook も Git Bash で流す)。Windows では `python3` という名前が無いこともある
+  (`python`・`py`)
+- PowerShell tool のコマンドも sh の字句として読む (`;`・`|`・`&`・引用符はそのまま読める)。PowerShell にしか無い書き方 (行を
+  継ぐ `` ` ``・here-string) では見誤ることがある
+- matcher の当たり方は agent の決まりに従う。Claude Code は、`*`・空・省略は全部、英数字・`_`・`-`・空白・`,`・`|` だけなら
+  `|` か `,` で区切った名前の完全一致、ほかは JavaScript の正規表現で名前のどこかに当てる。Codex は shell のコマンドも
+  `exec_command` も `Bash` として当てる (hook-config が並べるほかの名前は、前の版の名前)
 
 ## 確かめる
 

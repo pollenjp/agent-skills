@@ -65,8 +65,8 @@ python3 <skills>/<skill>/scripts/check_ifchange.py --base origin/main  # それ�
 
 ## CI
 
-PR で `--base` を付けて流す。分かれ目 (merge-base) と、その後ろの commit の message (`NO_IFTTT`) を読むので、履歴を取る
-(GitHub Actions なら `fetch-depth: 0`)。
+PR で `--base` に base の branch (`origin/<base>`) を付けて流す。分かれ目 (merge-base) と、その後ろの commit の message
+(`NO_IFTTT`) を読むので、履歴を取る (GitHub Actions なら `fetch-depth: 0`。全部の branch を `origin/<名前>` に取る)。
 
 ```yaml
   ifchange:
@@ -78,11 +78,14 @@ PR で `--base` を付けて流す。分かれ目 (merge-base) と、その後�
           persist-credentials: false
       - name: 印の書き方と、片方だけの変更
         env:
-          # PR では、取り出した merge の commit (HEAD) の 1 つ目の親 = その merge を作ったときの base の先端と比べる
-          BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          # PR では base の branch との分かれ目から比べる (push・workflow_dispatch では空)
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: |
           if [ -n "${BASE_REF}" ]; then
             python3 <skills>/<skill>/scripts/check_ifchange.py --base "${BASE_REF}"
+          elif [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
+            echo "PR なのに BASE_REF が空です" >&2
+            exit 1
           else
             python3 <skills>/<skill>/scripts/check_ifchange.py
           fi
@@ -90,12 +93,15 @@ PR で `--base` を付けて流す。分かれ目 (merge-base) と、その後�
 
 - 比べる起点に `github.event.pull_request.base.sha` を使わない。PR を開いた (base を替えた) ときの base のまま動かないことがあり、
   `actions/checkout` が PR で取り出す merge の commit (`refs/pull/<番号>/merge`) は今の base の先端から作り直されるので、その後に
-  base に入った変更までこの PR の変更に数える。base の側で片方の塊だけが変わっていれば、関係の無い PR が落ち、この PR が相手の
-  塊だけを直したときは、base の側の変更と合わせて通ってしまう。merge の commit の 1 つ目の親 (`HEAD^1`) なら、その merge を作った
-  ときの base の先端になる
-- `${{ … }}` は `run:` に直に埋めず、`env:` で渡す。push の run (`BASE_REF` が空) では、書き方の検査だけを流す
-- PR の CI で `BASE_REF` が空になったら (env の名前を変えた・消した) 落とすと、片方だけの変更を見ずに黙って通るのを防げる
-  (`GITHUB_EVENT_NAME` が `pull_request` なのに空なら止める)
+  base に入った変更 (その commit の message の `NO_IFTTT` も) までこの PR の変更に数える。base の側で片方の塊だけが変わっていれば、
+  関係の無い PR が落ちるか検査ごと飛び、この PR が相手の塊だけを直したときは、base の側の変更と合わせて通ってしまう
+- `origin/<base>` との分かれ目は、取り出したのが merge の commit なら、その merge を作ったときの base の先端 (`HEAD^1`) になり、
+  PR の head (checkout に `ref:` を足したときなど) なら、PR が枝分かれした所になる。どちらでも PR の変更だけを比べる (`HEAD^1` を
+  決め打ちすると、HEAD が merge の commit でないときに最後の commit しか比べない)
+- `${{ … }}` は `run:` に直に埋めず、`env:` で渡す。push の run (`BASE_REF` が空) では、書き方の検査だけを流す。PR なのに空なら
+  (env の名前を変えた・消した) 落とす。黙って書き方の検査だけになると、片方だけの変更を見ずに通る
+- `pull_request_target`・`merge_group` で流すなら、条件にその event も足す (`github.base_ref` は `pull_request_target` でも入る。
+  `merge_group` では `github.event.merge_group.base_ref` (`refs/heads/<名前>`) を使う)
 - action の固定の仕方 (commit の SHA など)・runner・道具の用意 (devShell の中で流すなど) は、その repo の決まりに合わせる
 - review の skill の「機械で確かめる」にも同じ検査 (`--base origin/main` のように ref を字で書く) を入れ、PR を出す前に手元で落とす
 
