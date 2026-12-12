@@ -21,10 +21,12 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
 | `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に自分を付ける |
+| `/pjp:merge-pr` | GitHub の PR・GitLab の MR を、CI・衝突・必須のレビューを確かめてから merge してもらうときに打つ。返答は会話の言語のまま (打ったときだけ動く) |
 | `/pjp:repo-multi-agent` | repo を Claude Code・Antigravity・Codex CLI の 3 つで使える形に整える (AGENTS.md・skill・rule・hook) |
 | `/pjp:ref-review-builder` | repo に、PR の前に参照元と文字で結ばれた所を確かめる review の skill を作る (AGENTS.md の決まり・`gh pr create` の前の hook・LINT.IfChange 型の印の検査) |
 
-Claude は、作業が description に合えば自分で skill を読むので、名前を打つことはあまり無い。
+Claude は、作業が description に合えば自分で skill を読むので、名前を打つことはあまり無い。`merge-pr` だけは例外で、
+`/pjp:merge-pr` と打ったときだけ動く (後ろに PR の URL や番号を付けられる)。
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:skills) -->
 <!-- pjp-agent-skills-ref-review.LINT.IfChange(install) -->
@@ -63,7 +65,8 @@ claude plugin install pjp@pollenjp-agent-skills
 - **Nix** (`d3js`・`drawio`・`plantuml`): 書き出しの script は、flake の使える [Nix](https://nixos.org/) が要る (たとえば
   [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer))。script は skill ごとの devShell に自分で
   入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Node.js・フォント) を取ってくる
-- **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`)
+- **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`)
+- **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
 - **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う
 - ほかの skill は、道具を足さなくてよい
 
