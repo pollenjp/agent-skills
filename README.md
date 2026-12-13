@@ -21,10 +21,12 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:dep-release-age` | Use only package versions published at least 7 days ago when adding or updating dependencies |
 | `/pjp:gh-repo-create` | Turn on two pull request settings right after creating a GitHub repository |
 | `/pjp:gh-pr-create` | Assign yourself to the pull requests you create with `gh` |
+| `/pjp:merge-pr` | Type it to have a GitHub pull request or a GitLab merge request merged, after checking CI, conflicts and required reviews. Replies stay in the language of the conversation (only runs when you type it) |
 | `/pjp:repo-multi-agent` | Prepare a repository for Claude Code, Antigravity and Codex CLI (AGENTS.md, skills, rules, hooks) |
 | `/pjp:ref-review-builder` | Add a review skill to a repository that checks callers and string-coupled code before a pull request (AGENTS.md rules, a hook before `gh pr create`, an optional `LINT.IfChange`-style check) |
 
-Claude also loads a skill by itself when the task matches its description, so you rarely type these names.
+Claude also loads a skill by itself when the task matches its description, so you rarely type these names. `merge-pr` is the
+exception: it runs only when you type `/pjp:merge-pr` (optionally followed by the pull request's URL or number).
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:skills) -->
 <!-- pjp-agent-skills-ref-review.LINT.IfChange(install) -->
@@ -65,7 +67,8 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
   [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer)). Each script enters the skill's own
   devShell by itself, so nothing is installed system-wide. The first run downloads the tools (PlantUML, draw.io, Node.js
   and fonts)
-- **GitHub CLI** (`gh`) for `gh-repo-create` and `gh-pr-create`
+- **GitHub CLI** (`gh`) for `gh-repo-create`, `gh-pr-create` and `merge-pr`
+- **GitLab CLI** (`glab`) for `merge-pr` on GitLab merge requests
 - **python3** (3.8 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to
   a repository run with them
 - The other skills need no extra tools
