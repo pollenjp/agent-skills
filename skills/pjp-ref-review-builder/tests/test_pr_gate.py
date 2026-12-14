@@ -14,19 +14,24 @@
 - 印は worktree どうしで共有する。ほかの repo の中で打つ gh は止めない
 - 入力・引数が壊れている・skill の SKILL.md が無いときは、止めずに通す (Claude Code には終了コード 1、Codex には 0、agy には
   allow)。終了コード 2 (Claude Code では「止める」) はどの道でも返さない
-- hook-config が出す登録の command は、script が無い (古い commit)・repo の外・python が落ちたときも止めない。--write は
+- hook-config が出す登録の command は、script が無い (古い commit)・repo の外・python が落ちたときも止めない。python3 が
+  動かない (無い・Windows の WindowsApps の stub のように何もしない呼び出しが 0 でない値で終わる) ときは、script を起こさずに
+  黙って通す (Claude Code・Codex は終了コード 0 で何も出さない、agy は allow だけ)。--write は
   ほかの設定 (同じ entry の利用者の hook・ほかの skill の pr_gate.py も) を残してまとめ、2 回書いても重ねない。パスは書く
   ファイルの置き場所から数える (repo の中の別の project)
 - check-hook は登録した command をそのまま流して確かめ、パスが違えば落ちる。印のある HEAD でも止める側を確かめる。matcher が
-  コマンドを流すツール (Claude Code は Bash など) に当たらなければ、command が正しくても落ちる (空と * は全部に当たる)
+  コマンドを流すツール (Claude Code は Bash など) に当たらなければ、command が正しくても落ちる (空と * は全部に当たる)。
+  python3 が動かないホストの形でも流し、前の版の登録 (python3 が動くかを確かめない形) は落ちる
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import unittest
+from pathlib import Path
 
 from helpers import SKILL, RepoCase, text
 
@@ -333,7 +338,7 @@ class TestHookConfig(GateCase):
             else {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
         )
         return subprocess.run(
-            ["sh", "-c", registered or self.command_of(agent)],
+            [shutil.which("sh") or "/bin/sh", "-c", registered or self.command_of(agent)],
             cwd=str(cwd),
             env=dict(self.env, **(env or {})),
             input=json.dumps(payload).encode(),
@@ -369,6 +374,36 @@ class TestHookConfig(GateCase):
         elsewhere = self.tmp / "x" / "y"
         elsewhere.mkdir(parents=True)
         self.assert_allowed(self.run_registered("agy", elsewhere), agent="agy")
+
+    def without_python(self, kind: str) -> dict:
+        """python3 が動かないホストの PATH。stub: WindowsApps の stub の形 (何もしない呼び出しも、文を出して 0 でない値で
+        終わる) の python3 を頭に置く。missing: python3 の無い PATH (git だけを置く)"""
+        bin_dir = self.tmp / f"bin-{kind}"
+        bin_dir.mkdir(exist_ok=True)
+        if kind == "stub":
+            stub = bin_dir / "python3"
+            stub.write_text("#!/bin/sh\necho 'python3 stub' >&2\nexit 49\n", encoding="utf-8")
+            stub.chmod(0o755)
+            return {"PATH": str(bin_dir) + os.pathsep + self.env.get("PATH", os.defpath)}
+        git = shutil.which("git", path=self.env.get("PATH"))
+        assert git is not None
+        (bin_dir / "git").symlink_to(git)
+        return {"PATH": str(bin_dir)}
+
+    def test_commands_pass_silently_without_python(self) -> None:
+        agents_dir = self.repo / ".agents"
+        agents_dir.mkdir()
+        project = {"CLAUDE_PROJECT_DIR": str(self.repo)}
+        for kind in ("stub", "missing"):
+            path = self.without_python(kind)
+            for agent, cwd, want in (
+                ("claude", self.repo, b""),
+                ("codex", self.repo, b""),
+                ("agy", agents_dir, b'{"decision":"allow"}\n'),
+            ):
+                with self.subTest(kind=kind, agent=agent):
+                    proc = self.run_registered(agent, cwd, env=dict(project, **path))
+                    self.assertEqual((proc.returncode, proc.stdout, proc.stderr), (0, want, b""), text(proc))
 
     def test_write_merges_and_replaces(self) -> None:
         settings = self.repo / ".claude" / "settings.json"
@@ -433,6 +468,27 @@ class TestHookConfig(GateCase):
         proc = self.check_hook("claude", settings)
         self.assertEqual(proc.returncode, 1, text(proc))
         self.assertIn("NG  gh pr create -> allow", text(proc))
+
+    def test_check_hook_runs_without_python(self) -> None:
+        """python3 が動かないホストの形でも流し、前の版の登録 (python3 が動くかを確かめない形) は落とす"""
+        for agent, path in (
+            ("claude", self.repo / ".claude" / "settings.json"),
+            ("agy", self.repo / ".agents" / "hooks.json"),
+            ("codex", self.repo / ".codex" / "hooks.json"),
+        ):
+            with self.subTest(agent=agent):
+                self.assertEqual(self.run_py(self.gate, "hook-config", "--agent", agent, "--write", str(path)).returncode, 0)
+                proc = self.check_hook(agent, path)
+                self.assertEqual(proc.returncode, 0, text(proc))
+                self.assertIn("ok  python3 が動かないホストで gh pr create -> 黙って通す", text(proc))
+                old = path.read_text(encoding="utf-8").replace(" python3 -c '' </dev/null >/dev/null 2>&1 || exit 0;", "")
+                old = old.replace(""" python3 -c '' </dev/null >/dev/null 2>&1 || { echo '{\\"decision\\":\\"allow\\"}'; exit 0; };""", "")
+                self.assertNotIn("python3 -c", old)
+                path.write_text(old, encoding="utf-8")
+                proc = self.check_hook(agent, path)
+                # Codex の前の形は python が落ちても 0 なので、stub の文 (stderr) で見分ける
+                self.assertEqual(proc.returncode, 1, text(proc))
+                self.assertIn("NG  python3 が動かないホストで gh pr create", text(proc))
 
     def test_check_hook_sees_the_matcher(self) -> None:
         """matcher がコマンドを流すツールに当たらないと hook は起きないので、command が正しくても落とす"""
