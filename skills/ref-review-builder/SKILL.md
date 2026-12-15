@@ -115,7 +115,8 @@ python3 <skills>/<skill>/scripts/pr_gate.py hook-config --agent codex --write .c
 ```
 
 登録の command は、script の無い commit に戻ったとき・python が落ちたときも止めない形にしてある (Claude Code は終了コード 2 を
-「止める」と読むので、`python3 pr_gate.py …` を素で書くと、script の無い所で Bash が全部止まる)。手で書き直さない。パスは書く
+「止める」と読むので、`python3 pr_gate.py …` を素で書くと、script の無い所で Bash が全部止まる)。python3 が動かないホスト (Python を
+入れていない Windows の `python3` は stub) では黙って通し、門はホストの側の hook に任せる。手で書き直さない。パスは書く
 ファイルの置き場所から数えるので、repo の中の別の project で Claude Code を起こすなら、その project の `.claude/settings.json` に書く。
 
 ### 6. 要れば印の検査を入れる
@@ -133,7 +134,8 @@ python3 <skills>/<skill>/scripts/check_ifchange.py --list
 
 - `check-hook` は、登録の matcher がコマンドを流すツールに当たるかを見て、登録した command をそのまま流し、`gh pr create` を
   止めて `REF_REVIEW_SKIP='…' gh pr create` を通すかを見る (matcher が当たらない・登録のパスが違うと黙って通るので、script を
-  直に呼ぶだけでは見つからない)
+  直に呼ぶだけでは見つからない)。python3 が動かないホストの形でも流し、黙って通すかを見る (前の版の登録はここで NG になるので、
+  `hook-config --write` で書き直す)
 - AGENTS.md の大きさ (Antigravity は 24,000 bytes・Codex は 32,768 bytes まで)
 - repo の lint と test
 - 最後に、作った skill の手順を今の branch の diff に流して印を付ける (この変更自身が最初の review になる)。印が付けば、
