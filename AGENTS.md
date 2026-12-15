@@ -62,6 +62,7 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
   | review の skill の手順 | `.claude/skills/pjp-agent-skills-ref-review/SKILL.md` ↔ 雛形の `SKILL.md.tmpl` | 目で (置き字を埋め、この repo の言葉に直した写し。雛形の手順を変えたら写しも見る) |
   | 印の行の決まり | `scripts/lib/common.sh` の `marker_line_re` (plugin に印を残さない) ↔ 雛形の `check_ifchange.py` の `COMMENT_STYLES` | 試験 (`scripts/test-render-plugin.sh`) が開きごとに比べる |
   | builder の文書と雛形 | `skills/pjp-ref-review-builder/` の `SKILL.md`・`references/` ↔ 雛形の script と `SKILL.md.tmpl` | builder の試験 (`skills/pjp-ref-review-builder/tests/test_docs.py`) が並び・command・置き字を比べる。終了コードなどの説明の文は目で |
+  | skill どうしの節の参照 | `pjp-merge-pr` の「6. merge の後」↔ `pjp-release` の「1.」「3.」(と逆向きの参照) | 試験 (`skills/pjp-release/tests/test_docs.sh`) が見出しと指す字を比べる |
   | 配り方の決まり | skill の置き方・`metadata` のキー・`@SKILL_DIR@`・条件ブロック ↔ dotfiles の render と lint の script | 別の repo。`scripts/dotfiles-rev` の commit の script を読む |
   | pack の目録 | skill の名前・`metadata.pjp-pack` ↔ pack の入口の skill (private な repo の目録) | 別の repo。名前を変えたら目録も直す (PR の本文に書く) |
 

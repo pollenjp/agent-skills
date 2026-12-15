@@ -21,7 +21,8 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
 | `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に自分を付ける |
-| `/pjp:merge-pr` | GitHub の PR・GitLab の MR を、CI・衝突・必須のレビューを確かめてから merge してもらうときに打つ。返答は会話の言語のまま (打ったときだけ動く) |
+| `/pjp:merge-pr` | GitHub の PR・GitLab の MR を、CI・衝突・必須のレビューを確かめてから merge してもらうときに打つ。release の要る repo なら、merge の後に release まで進めるかを別に聞く。返答は会話の言語のまま (打ったときだけ動く) |
+| `/pjp:release` | merge の後の release (版・CHANGELOG・tag・GitHub の Release) を repo の形に合わせて進め、出す前に tag を打つ commit・tag の保護・workflow の権限と secret・依存の猶予を、出した後に成果物と sha256 を確かめる |
 | `/pjp:repo-multi-agent` | repo を Claude Code・Antigravity・Codex CLI の 3 つで使える形に整える (AGENTS.md・skill・rule・hook) |
 | `/pjp:ref-review-builder` | repo に、PR の前に参照元と文字で結ばれた所を確かめる review の skill を作る (AGENTS.md の決まり・`gh pr create` の前の hook・LINT.IfChange 型の印の検査) |
 
@@ -65,7 +66,7 @@ claude plugin install pjp@pollenjp-agent-skills
 - **Nix** (`d3js`・`drawio`・`plantuml`): 書き出しの script は、flake の使える [Nix](https://nixos.org/) が要る (たとえば
   [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer))。script は skill ごとの devShell に自分で
   入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Node.js・フォント) を取ってくる
-- **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`)
+- **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`・`release`)
 - **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
 - **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。python3 が
   動かないホスト (Python を入れていない Windows など) では、hook は止めずに黙って通す
