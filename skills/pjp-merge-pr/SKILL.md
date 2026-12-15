@@ -2,8 +2,9 @@
 name: pjp-merge-pr
 description: >-
   GitHub の PR・GitLab の MR を merge してほしいときに、ユーザーが slash command で打つ (引数に PR・MR の URL や番号を
-  渡せる)。draft・CI・衝突・必須のレビューを確かめてから gh・glab で merge し、merge の後の流れへ渡す。返答は呼んだ
-  会話の言語のまま書く。ユーザーが打ったときだけ動き、Claude は自分では呼ばない
+  渡せる)。draft・CI・衝突・必須のレビューを確かめてから gh・glab で merge し、release の要る repo なら release まで
+  進めるかを別の問いで聞き、merge の後の流れへ渡す。返答は呼んだ会話の言語のまま書く。ユーザーが打ったときだけ動き、
+  Claude は自分では呼ばない
 disable-model-invocation: true
 metadata:
   pjp-pack: repo hc
@@ -13,7 +14,8 @@ metadata:
 # pjp-merge-pr
 
 ユーザーが PR (GitHub)・MR (GitLab) の merge を頼むときに打つ skill。打ったこと自体を、その対象の merge の承認として
-扱い、確認を取らずに進める。聞くのは、対象が決まらないとき (2.) と、確かめで止まったとき (4.) だけ。
+扱い、確認を取らずに進める。merge について聞くのは、対象が決まらないとき (2.) と、確かめで止まったとき (4.) だけ。
+merge の後に、release まで進めるかを別の問いで聞くことがある (6.)。
 
 ## 1. 返答の言語
 
@@ -111,7 +113,13 @@ metadata:
 
 1. merged になったかを読み直して確かめる (merge queue・auto-merge なら、merged になるまで待つか、待っていると伝える)
 2. 報告する: 対象 (URL)・方式・merge の commit (短い SHA)・head の branch を消したか (repo の設定で消えたかも)
-3. 続きは、この会話が従っている決まりに渡す。手順はここに写さないので、その skill・文書の節を読む
+3. **release まで進めるかを聞く**: skill の一覧に `pjp-release` があれば、merge した PR・MR の repo ごとに、その skill の
+   「1. release の要る repo か」で見分ける。要る repo と見分けがつかない repo なら、同じ skill の「3. merge の後に聞く」の形で、
+   release まで進めるかを聞く
+   - merge の承認とは別の問いにする。この skill を打ったこと (merge の承認) は release の承認にならない
+   - ハブの会話では、問いはハブの決まり (skill の一覧にある方のハブの skill の、問いの出し方) で出す
+   - 「する」と答えたら `pjp-release` の手順へ進む。「しない」なら何もしない。release の要らない repo では聞かない
+4. 続きは、この会話が従っている決まりに渡す。手順はここに写さないので、その skill・文書の節を読む
    - ハブの会話: skill の一覧にある方の、merge の後の流れ。`pjp-hc-hub` の「3. repo の中を変えるとき (集約)」と、
      `pjp-hc-child` の `references/delegate.md` の「片付け」(子の報告の「merge の後にすること」を済ませてから片付ける)。
      Orca のハブは `pjp-orca-hub` の `references/children.md` の「5. 終わったら」、T3 Code のハブは `pjp-t3-hub` の
