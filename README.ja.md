@@ -67,7 +67,8 @@ claude plugin install pjp@pollenjp-agent-skills
   入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Node.js・フォント) を取ってくる
 - **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`)
 - **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
-- **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う
+- **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。python3 が
+  動かないホスト (Python を入れていない Windows など) では、hook は止めずに黙って通す
 - ほかの skill は、道具を足さなくてよい
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:requirements) -->

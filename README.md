@@ -70,7 +70,8 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
 - **GitHub CLI** (`gh`) for `gh-repo-create`, `gh-pr-create` and `merge-pr`
 - **GitLab CLI** (`glab`) for `merge-pr` on GitLab merge requests
 - **python3** (3.8 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to
-  a repository run with them
+  a repository run with them. On a host where python3 does not run (such as Windows without Python), the hook lets every
+  command through silently
 - The other skills need no extra tools
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:requirements) -->
