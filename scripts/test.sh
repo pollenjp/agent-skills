@@ -7,6 +7,9 @@
 #                              script と、その文書が雛形と合っているか・pjp-release と pjp-merge-pr が互いの節を指す字)
 #   scripts/test.sh --d3js     それに加えて skills/pjp-d3js/tests/run.sh (初回は node_modules・resvg・フォントを
 #                              取るので数分かかる。CI は別の job で流す)
+#   scripts/test.sh --diff-anim
+#                              それに加えて skills/pjp-diagram-diff-anim/tests/run.sh (初回は PlantUML と JDK・graphviz・
+#                              ffmpeg・フォントを取るので数分かかる。CI は別の job で流す)。--d3js と並べてもよい
 #
 # 1 つ落ちても残りを流し、最後にまとめて exit 1。
 
@@ -16,9 +19,11 @@ set -eu -o pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
 with_d3js=0
+with_diff_anim=0
 for arg in "$@"; do
   case ${arg} in
     --d3js) with_d3js=1 ;;
+    --diff-anim) with_diff_anim=1 ;;
     -h | --help)
       sed -n '2,/^$/s/^# \{0,1\}//p' "$0"
       exit 0
@@ -46,6 +51,9 @@ run "pjp-ref-review-builder の雛形の script と文書" bash skills/pjp-ref-r
 run "pjp-release と pjp-merge-pr の節の参照" bash skills/pjp-release/tests/test_docs.sh
 if ((with_d3js)); then
   run "pjp-d3js の d3js-export.sh・d3js-vendor.sh" skills/pjp-d3js/tests/run.sh
+fi
+if ((with_diff_anim)); then
+  run "pjp-diagram-diff-anim の test.mjs・anim-one.sh" skills/pjp-diagram-diff-anim/tests/run.sh
 fi
 
 if ((${#failed[@]} > 0)); then
