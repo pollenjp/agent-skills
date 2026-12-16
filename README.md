@@ -25,6 +25,7 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:release` | Make a release after a merge (version, changelog, tag, GitHub Release) the way the repository does it, checking the commit to tag, tag protection, the release workflow's permissions and secrets and the dependencies' release age before publishing, and the assets and their SHA-256 after |
 | `/pjp:repo-multi-agent` | Prepare a repository for Claude Code, Antigravity and Codex CLI (AGENTS.md, skills, rules, hooks) |
 | `/pjp:ref-review-builder` | Add a review skill to a repository that checks callers and string-coupled code before a pull request (AGENTS.md rules, a hook before `gh pr create`, an optional `LINT.IfChange`-style check) |
+| `/pjp:cc-pages-tracker` | Track conversation status, decisions, investigation notes, design memos and related links (PRs, issues, sessions) in `cc-pages` when no external task tracker is configured (needs `cc-pages`) |
 
 Claude also loads a skill by itself when the task matches its description, so you rarely type these names. `merge-pr` is the
 exception: it runs only when you type `/pjp:merge-pr` (optionally followed by the pull request's URL or number).
@@ -73,6 +74,8 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
 - **python3** (3.8 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to
   a repository run with them. On a host where python3 does not run (such as Windows without Python), the hook lets every
   command through silently
+- **[cc-pages](https://github.com/pollenjp/cc-pages)** for `cc-pages-tracker`: if `cc-pages` is not in `PATH` (or
+  `CC_PAGES_DISABLE` is set), the skill stays inactive and the agent works normally
 - The other skills need no extra tools
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:requirements) -->

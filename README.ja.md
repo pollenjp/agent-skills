@@ -25,6 +25,7 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:release` | merge の後の release (版・CHANGELOG・tag・GitHub の Release) を repo の形に合わせて進め、出す前に tag を打つ commit・tag の保護・workflow の権限と secret・依存の猶予を、出した後に成果物と sha256 を確かめる |
 | `/pjp:repo-multi-agent` | repo を Claude Code・Antigravity・Codex CLI の 3 つで使える形に整える (AGENTS.md・skill・rule・hook) |
 | `/pjp:ref-review-builder` | repo に、PR の前に参照元と文字で結ばれた所を確かめる review の skill を作る (AGENTS.md の決まり・`gh pr create` の前の hook・LINT.IfChange 型の印の検査) |
+| `/pjp:cc-pages-tracker` | 外部のタスク管理が無い環境で、会話の進捗・決定事項・調査結果・設計メモ・関連リンク (PR・issue・セッション) を `cc-pages` に残して管理する (`cc-pages` が要る) |
 
 Claude は、作業が description に合えば自分で skill を読むので、名前を打つことはあまり無い。`merge-pr` だけは例外で、
 `/pjp:merge-pr` と打ったときだけ動く (後ろに PR の URL や番号を付けられる)。
@@ -70,6 +71,8 @@ claude plugin install pjp@pollenjp-agent-skills
 - **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
 - **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。python3 が
   動かないホスト (Python を入れていない Windows など) では、hook は止めずに黙って通す
+- **[cc-pages](https://github.com/pollenjp/cc-pages)** (`cc-pages-tracker`): `cc-pages` が `PATH` に無い (または
+  `CC_PAGES_DISABLE` が設定されている) ときは使わず、通常どおり進める
 - ほかの skill は、道具を足さなくてよい
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:requirements) -->
