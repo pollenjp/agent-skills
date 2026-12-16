@@ -135,7 +135,9 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
    plugin に入らない**
 2. **条件ブロック**: `SKILL.md` と `references/**/*.md` の、fenced code block の外に `<!-- @agent: claude -->`・
    `<!-- @elif-agent: agy codex -->`・`<!-- @else -->`・`<!-- @end -->` を書いて、エージェントごとに文を出し分ける。fenced code
-   block の中は字のまま残る。plugin には `claude` の側だけが残る
+   block の中は字のまま残る。plugin には `claude` の側だけが残る。ホストの値で分ける `<!-- @host: <条件> -->`・private な正本
+   だけの文 `<!-- @private -->`・ほかのファイルを入れる `<!-- @include: <相対パス> -->` も書ける (書き方は dotfiles)。この repo の
+   配り方は public で、`@private` は `@else` の側になる
 3. **`@SKILL_DIR@`**: `SKILL.md` と `references/**/*.md` の `@SKILL_DIR@` (fenced code block の中も) は、配るときに skill の
    ディレクトリに置き換わる。dotfiles では clone の中の正本の絶対パス、plugin では `${CLAUDE_SKILL_DIR}` (Claude Code が
    `SKILL.md` の本文で cache のパスに置き換える) になる。`~/.claude/skills/<名前>` を直書きしない
@@ -151,7 +153,8 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
 `scripts/render-plugin.sh` は 1 つの skill を次のようにする。
 
 - `SKILL.md` と `references/**/*.md` の条件ブロックを claude の側だけにし、`@SKILL_DIR@` を `${CLAUDE_SKILL_DIR}` にする
-  (dotfiles の `agent-render.sh build-skill`)
+  (dotfiles の `agent-render.sh build-skill`)。`@host` は条件を全部 off (`--host ''`。誰のマシンか分からない)、`@private` は
+  public の側 (`--visibility public`) で決め、`@include` は中身を入れる
 - `SKILL.md`・`references/`・`tests/` のほか (`scripts/`・`assets/`・`flake.nix`・`flake.lock`・`package.json` など) を、実行の
   bit ごと写す。手元の生成物 (`result`・`node_modules`・`.direnv`) は写さない
 - frontmatter の `name` から `pjp-` を外し、参照を `pjp:<名前>` にする (上の 4.)
@@ -207,8 +210,9 @@ skill の `scripts/` の script が手元に無いツールを要求するなら
 条件ブロック・`@SKILL_DIR@`・`metadata`・frontmatter の決まりの正は pollenjp/dotfiles の `nix/scripts/agent-render.sh`・
 `check-claude-frontmatter.sh`・`check-skill-dir-refs.sh`。この repo は写しを持たず、render と lint は `scripts/dotfiles-rev` に
 書いた commit のそれらを、sparse checkout で取り出して使う (`scripts/lib/common.sh` の `dotfiles_dir`。
-`${XDG_CACHE_HOME:-~/.cache}/agent-skills/` に置く)。dotfiles の `main` が変わっても、plugin は勝手に変わらない。決まりを変えるのは
-dotfiles の側で、ここは commit を上げる。
+`${XDG_CACHE_HOME:-~/.cache}/agent-skills/` に置く)。`agent-render.sh` は、同じ commit の `pjp-render` (Rust。
+`nix/pkgs/pjp-tools/crates/pjp-render`) を nix で作って使う (手元の exe を使うなら `PJP_RENDER=<exe>`)。dotfiles の `main` が
+変わっても、plugin は勝手に変わらない。決まりを変えるのは dotfiles の側で、ここは commit を上げる。
 
 ### dotfiles の commit を上げる
 
@@ -217,7 +221,7 @@ git ls-remote https://github.com/pollenjp/dotfiles.git refs/heads/main | cut -f1
 ./scripts/lint.sh && ./scripts/test.sh
 ```
 
-- PR を出す前に、2 つの commit の間の 3 つの script の変更を読む
+- PR を出す前に、2 つの commit の間の 3 つの script と `nix/pkgs/pjp-tools/crates/pjp-render` の変更を読む
 - push する前の dotfiles の clone で試すなら、`./scripts/lint.sh`・`./scripts/render-plugin.sh` に
   `AGENT_SKILLS_DOTFILES_DIR=<clone>` を付ける
 
