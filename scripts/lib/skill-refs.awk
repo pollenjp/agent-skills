@@ -7,9 +7,12 @@
 # names は plugin に入る skill の名前 (pjp- を外したもの) を空白で区切って並べる。pjp-<名前> を名前として数えるのは、
 # 前後が名前やパスの続きでないときだけ:
 #
-#   - 前の 1 字が英数字・_・.・/・- でない (行の頭も)。skills/pjp-drawio/ のようなパスと foo-pjp-drawio は替えない
-#   - 後ろの 1 字が英数字・_・/・- でなく、「. と英数字」でもない (行の終わりも)。pjp-drawio-export・pjp-drawio/・
-#     pjp-drawio.md は替えない。文の終わりの . は名前の後ろとして数える
+#   - 前の 1 字が英数字・_・.・/・\・- でない (行の頭も)。skills/pjp-drawio/ のようなパス (Windows の
+#     %LOCALAPPDATA%\pjp-drawio\ も) と foo-pjp-drawio は替えない
+#   - 後ろの 1 字が英数字・_・/・\・- でなく、「. と英数字」でもない (行の終わりも)。pjp-drawio-export・pjp-drawio/・
+#     pjp-drawio\・pjp-drawio.md は替えない。文の終わりの . は名前の後ろとして数える
+#
+# \ は awk の正規表現の [] の中での読み方が実装で違うので、字で比べる。
 #   - 名前が重なるとき (pjp-d3 と pjp-d3js) は長い方を取る
 #
 # LC_ALL=C で流す (1 バイトずつ比べる。UTF-8 の日本語の字は、どのバイトも上の字に当たらないので区切りになる)。
@@ -19,13 +22,13 @@ BEGIN {
 }
 
 function is_word_or_path(c) {
-  return c ~ /^[A-Za-z0-9_.\/-]$/
+  return c ~ /^[A-Za-z0-9_.\/-]$/ || c == "\\"
 }
 
 function ends_name(rest, len,    c, c2) {
   c = substr(rest, len + 1, 1)
   c2 = substr(rest, len + 2, 1)
-  if (c ~ /^[A-Za-z0-9_\/-]$/) return 0
+  if (c ~ /^[A-Za-z0-9_\/-]$/ || c == "\\") return 0
   if (c == "." && c2 ~ /^[A-Za-z0-9]$/) return 0
   return 1
 }
