@@ -72,8 +72,12 @@ eq() {
   [[ $1 == "$2" ]]
 }
 
+# report.json が無い (anim-one.sh が落ちた) ときは、stats・states は何も出さずに 0 で返す。比べる側の FAIL で残りの確かめへ
+# 進み、FAIL の下には anim-one.sh のログだけが出る (node の stack trace で埋めない)
+
 # stats <report.json>: ノードの増・減・残と、エッジの増・減・残を空白で並べて出す
 stats() {
+  [[ -s $1 ]] || return 0
   node -e '
     const s = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).stats;
     console.log([s.nodesAdded, s.nodesRemoved, s.nodesKept, s.edgesAdded, s.edgesRemoved, s.edgesKept].join(" "));
@@ -82,6 +86,7 @@ stats() {
 
 # states <report.json>: ノードの id と状態を「id:状態」で、id の順に空白で並べて出す
 states() {
+  [[ -s $1 ]] || return 0
   # shellcheck disable=SC2016 # ${…} は JS の template literal (shell では展開しない)
   node -e '
     const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
@@ -89,9 +94,10 @@ states() {
   ' "$1" </dev/null
 }
 
-# self_contained <anim.html>: 外のファイル (http・https・// で始まる src や href) を読まない
+# self_contained <anim.html>: anim.html があり、外のファイル (http・https・// で始まる src や href) を読まない。
+# ファイルが無いと grep は誤り (2) で返り、! だけでは ok になるので、先にあることを見る
 self_contained() {
-  ! grep -qE '(src|href)="(https?:)?//' "$1"
+  [[ -s $1 ]] && ! grep -qE '(src|href)="(https?:)?//' "$1"
 }
 
 echo "## 計算の試験 (scripts/test.mjs)"
