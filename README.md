@@ -21,7 +21,7 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:diagram-motion` | Add motion to HTML diagrams (dots flowing along lines, flashing what changed, switching options with tabs and autoplay, details in a popup) from templates, and make animated SVGs for READMEs |
 | `/pjp:cc-page` | Write long answers, comparisons and findings as pages of the local web viewer cc-pages, leaving a short summary and the link in the terminal (needs `cc-pages`) |
 | `/pjp:cc-pages-tracker` | Track conversation status, decisions, investigation notes, design memos and related links (PRs, issues, sessions) in `cc-pages` when no external task tracker is configured (needs `cc-pages`) |
-| `/pjp:nix-flake` | Provide the tools a repository or a script needs with a Nix flake, and update `flake.lock` with a minimum release age |
+| `/pjp:nix-flake` | Provide the tools a repository or a script needs, with mise first (exact versions in `mise.toml`, `mise.lock`) and a Nix flake for what mise cannot provide, and update `flake.lock` with a minimum release age |
 | `/pjp:dep-release-age` | Use only package versions published at least 7 days ago when adding or updating dependencies |
 | `/pjp:gh-repo-create` | Turn on two pull request settings right after creating a GitHub repository |
 | `/pjp:gh-pr-create` | Assign yourself to the pull requests you create with `gh` |

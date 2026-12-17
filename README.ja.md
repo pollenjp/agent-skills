@@ -21,7 +21,7 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:diagram-motion` | HTML の図に、雛形から動きを付ける (線に沿って流れる点・変わった所の点滅・タブと自動再生で案を切り替える・箱の詳細のポップアップ)。README に置く動く SVG も作る |
 | `/pjp:cc-page` | 長い答え・比較・調べた結果を、ローカルの web ビューア cc-pages のページに書き出し、ターミナルには短い要点とリンクだけを残す (`cc-pages` が要る) |
 | `/pjp:cc-pages-tracker` | 外部のタスク管理が無い環境で、会話の進捗・決定事項・調査結果・設計メモ・関連リンク (PR・issue・セッション) を `cc-pages` に残して管理する (`cc-pages` が要る) |
-| `/pjp:nix-flake` | repo や script が要る道具を Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる |
+| `/pjp:nix-flake` | repo や script が要る道具を、まず mise (`mise.toml` に版を固定し `mise.lock` を置く) で、mise で用意できないものは Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる |
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
 | `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に自分を付ける |

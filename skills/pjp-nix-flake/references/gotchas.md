@@ -142,7 +142,11 @@ nix-direnv で読んでいた repo の写しは、`.direnv/flake-inputs/` の GC
 mise の `sources` / `outputs = { auto = true }` に相当するものは無く、毎回すべてを
 作り直す。対象を絞りたいときはファイルを明示する。
 
-## mise からの移行
+## mise から flake へ移す
+
+選択順の 1 番目は mise。flake へ移すのは、mise で用意できないもの（共有ライブラリ・フォント・Chromium の
+ように system の library に依るもの・nixpkgs にしか無い道具）を Linux で用意するときだけにする
+（`references/mise.md` の「mise と nix flake の使い分け」）。移すときの対応は次のとおり。
 
 | 旧 (`mise.toml`) | 新 (flake) |
 | --- | --- |

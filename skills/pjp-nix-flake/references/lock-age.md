@@ -187,7 +187,8 @@ CI の `check` が落ちるが、**それは意図どおり**。記録として�
 
 - **Nix 管理の依存にしか効かない。** mise が入れる言語ランタイムや npm / uv の
   プロジェクト依存は対象外で、2025〜2026 年の供給網攻撃はむしろそちら側に多い。
-  pnpm の `minimumReleaseAge` などは別途そちらで設定する
+  pnpm の `minimumReleaseAge` などは別途そちらで設定する。mise の道具は mise の `minimum_release_age`
+  （`references/mise.md` の「版を上げる (猶予)」）
 - **既知 CVE の未修正期間が最大 7 日伸びる。** ワークステーションでは browser /
   curl / openssl の既知 CVE のほうが供給網攻撃より実害の確率が高い。7 日はその
   折り返し点として選んだ値で、長くすれば安全になる種類の数字ではない
