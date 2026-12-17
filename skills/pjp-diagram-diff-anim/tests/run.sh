@@ -11,6 +11,8 @@
 #   - scripts/anim-one.sh が、DOT と PlantUML の小さな図の組 (fixtures/) から差分アニメを作れる (GIF は作らない)。
 #     anim.html・report.json・compare.png・途中のコマが出て、report.json の数 (ノードとエッジの増減) が図の組と合い、
 #     anim.html は外のファイルを読まない
+#   - scripts/render-plugin.sh で作った plugin の配置 (pjp- を外した skills/diagram-diff-anim/) で、scripts/lib/native.mjs が
+#     隣の skills/drawio/ の drawio-export.sh を見つける
 #
 # 出力は一時ディレクトリに出すので、repo は汚さない。この skill の devShell の道具 (anim-one.sh が探すもの) が無ければ、
 # 1 回だけ devShell へ入り直す (anim-one.sh が中で入り直さないように)。
@@ -22,6 +24,10 @@ tests_dir=$(
   pwd -P
 )
 skill_dir=$(dirname -- "${tests_dir}")
+repo_root=$(
+  cd -- "${skill_dir}/../.." &>/dev/null
+  pwd -P
+)
 
 missing=()
 for tool in node plantuml dot rsvg-convert ffmpeg; do
@@ -100,6 +106,25 @@ self_contained() {
   [[ -s $1 ]] && ! grep -qE '(src|href)="(https?:)?//' "$1"
 }
 
+# plugin_finds_drawio <plugin の dir>: plugin の配置の native.mjs の findDrawioExport が、隣の skills/drawio/ の
+# drawio-export.sh を返す。plugin の dir の名前 (pjp- を外す) は scripts/render-plugin.sh が決め、native.mjs はそれを見込んで
+# 探すので、render した plugin で確かめる。home は空の dir にして、作り手の環境の候補 (state のファイル・ghq の clone・
+# ~/.claude/skills) を外す。比べた 2 つのパスを ${log} に残す (FAIL の下に出る)
+plugin_finds_drawio() {
+  local plugin=$1 want got
+  want=${plugin}/skills/drawio/scripts/drawio-export.sh
+  mkdir -p "${work}/empty-home" || return 1
+  got=$(
+    node --input-type=module -e '
+      import { pathToFileURL } from "node:url";
+      const m = await import(pathToFileURL(process.argv[1]).href);
+      console.log(m.findDrawioExport({ home: process.argv[2] }) ?? "");
+    ' "${plugin}/skills/diagram-diff-anim/scripts/lib/native.mjs" "${work}/empty-home" 2>"${log}" </dev/null
+  ) || return 1
+  printf 'want: %s\ngot:  %s\n' "${want}" "${got}" >>"${log}"
+  [[ -x ${want} && -n ${got} && $(readlink -f -- "${got}") == "$(readlink -f -- "${want}")" ]]
+}
+
 echo "## 計算の試験 (scripts/test.mjs)"
 
 check "node --test scripts/test.mjs が通る" run node --test "${skill_dir}/scripts/test.mjs"
@@ -122,6 +147,12 @@ for format in dot puml; do
   check "${format}: 要旨 (--caption) が anim.html に載る" grep -qF 'API と DB の間に Cache が入り、Legacy Batch が消えた' "${result_dir}/anim.html"
   check "${format}: anim.html は外のファイルを読まない" self_contained "${result_dir}/anim.html"
 done
+
+echo "## plugin の配置で、隣の drawio の drawio-export.sh を見つける (scripts/render-plugin.sh の出力)"
+
+plugin_dir=${work}/plugin
+check "plugin を render できる (scripts/render-plugin.sh)" run "${repo_root}/scripts/render-plugin.sh" --out "${plugin_dir}"
+check "plugin の diagram-diff-anim が、隣の drawio の drawio-export.sh を見つける" plugin_finds_drawio "${plugin_dir}"
 
 echo "${passed} passed, ${failed} failed"
 ((failed == 0))

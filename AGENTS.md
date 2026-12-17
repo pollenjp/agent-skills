@@ -56,7 +56,7 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
   | skill の名前 | `skills/pjp-<名前>/` ↔ README の `/pjp:<名前>` ↔ 文書の `pjp-<名前>` (render が `pjp:<名前>` にする) | 3 つの形で rg。README の表は lint が両向きに見る |
   | skill の説明と要る道具 | skill の `description`・flake・script ↔ README の skill の表と「要る道具」・`plugin/plugin.json` の説明 | 目で揃える (lint は表の名前だけを見る) |
   | plugin の説明 | `plugin/plugin.json` ↔ `.claude-plugin/marketplace.json` の `plugins[0]` | lint が同じかを見る |
-  | plugin の形 | `scripts/render-plugin.sh` ↔ `scripts/check-plugin.sh` ↔ この文書の「plugin での形」 | 作り物で両方を流す試験 (`scripts/test-render-plugin.sh`)。この文書は目で |
+  | plugin の形 | `scripts/render-plugin.sh` ↔ `scripts/check-plugin.sh` ↔ この文書の「plugin での形」。plugin の dir の名前 (`pjp-` を外す) ↔ `pjp-diagram-diff-anim` の `scripts/lib/native.mjs` (隣の `drawio/` を探す) | 作り物で両方を流す試験 (`scripts/test-render-plugin.sh`)。dir の名前は、plugin を render して探させる試験 (`skills/pjp-diagram-diff-anim/tests/run.sh`)。この文書は目で |
   | 道具・lint・test の中身 | `nix/flake.nix`・`scripts/lint.sh`・`scripts/test.sh` ↔ この文書・workflow のコメント | この文書と workflow は flake と script を指すだけにし、並びを写さない |
   | review の skill | `.claude/settings.json` の hook ↔ `.claude/skills/pjp-agent-skills-ref-review/scripts/` ↔ 雛形 `skills/pjp-ref-review-builder/assets/review-skill/scripts/` | lint が hook (matcher と command) を流して確かめ、script が雛形と同じ字かを見る (雛形を直したら写し直す) |
   | review の skill の手順 | `.claude/skills/pjp-agent-skills-ref-review/SKILL.md` ↔ 雛形の `SKILL.md.tmpl` | 目で (置き字を埋め、この repo の言葉に直した写し。雛形の手順を変えたら写しも見る) |
