@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!--
+  pjp-diagram-motion の雛形: 選択モードの standalone のページ (JS を使う。1 ファイルで完結)
+  - 案をタブ・← →・▶ (自動で順に) で切り替えると、図・説明・表がそろって変わり、前の案と比べて変わった所だけが 2 回光る
+  - タブの帯 (タブ・▶) は、下へ送っても上に残る (position: sticky)
+  - 箱を押すと、その項目の説明を押した箱のすぐ近くのポップアップ (幅 600px 以下では下から出るシート) で出す。ページは送らない
+  - 写したら、#data の JSON (案・項目)・SHOW (部品を出す旗)・ITEM_PARTS (項目と部品) と、図の箱・線を差し替える
+  - 動きを減らす設定・aria・キーボード操作の行は削らない (pjp-diagram-motion の references/checks.md)
+  - 部品ごとの説明は references/selection-mode.md。#plan-b のような URL で、その案から開ける。
+    #pop-cache のような URL (#pop-<箱の data-id>) で、その箱のポップアップを開いた状態から始まる
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案の比較</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: #ffffff; --fg: #1a1a1a; --muted: #6b6b6b; --line: #d4d7dc; --card: #f7f8fa;
+  --accent: #2563eb; --flow: #0d9488; --warn: #ea580c; --note-bg: #f0f6ff;
+  --line-strong: #8a93a2; --shadow: 0 12px 32px rgba(20, 28, 45, .18), 0 2px 6px rgba(20, 28, 45, .10); }
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #16181c; --fg: #e6e6e6; --muted: #9aa0a6; --line: #3a3f47; --card: #1e2228;
+  --accent: #7aa2f7; --flow: #2dd4bf; --warn: #fb923c; --note-bg: #14202e;
+  --line-strong: #6b7482; --shadow: 0 12px 32px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .35); } }
+* { box-sizing: border-box; }
+html { scroll-padding-top: var(--bar-h, 64px); }   /* #… で移った先とフォーカスした所を、上に残るタブの帯の下に隠さない (--bar-h は JS が帯の高さで書く) */
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 system-ui, "Noto Sans JP", sans-serif; }
+main { max-width: 1040px; margin: 0 auto; padding: 20px 16px 64px; }
+a { color: var(--accent); }
+.back { font-size: 13px; }
+h1 { font-size: 24px; margin: 8px 0 4px; }
+h2 { font-size: 19px; margin: 36px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 0 0 6px; }
+ul { padding-left: 1.3em; margin: 6px 0; }
+.lead { color: var(--muted); margin: 0 0 12px; }
+/* タブの帯: 下へ送っても上に残す。main の左右の padding を負の margin で覆い、帯の左右から下の中身が透けないようにする。
+   帯の祖先には overflow (hidden・auto・scroll) を付けない。z-index はポップアップ (幕 40・本体 50) より下 */
+.controls { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  margin: 14px -16px 8px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+#tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; font-size: 14px; color: var(--fg); background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 4px 12px; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[role=tab][aria-selected=true], button[aria-pressed=true], #play.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--muted); margin: 4px 0 10px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+  margin-right: 6px; vertical-align: -1px; }
+.legend .l-flow::before { background: var(--flow); }
+.legend .l-change::before { background: var(--warn); }
+.legend .l-march::before { border-radius: 0; height: 0; width: 16px; vertical-align: 3px; border-top: 2px dashed var(--muted); }
+/* 狭い幅では図の枠を横に送る (文字が読めないほど縮めない) */
+.figbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px; overflow-x: auto; }
+.figbox:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#fig { display: block; width: 100%; min-width: 760px; height: auto; }
+.edge { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+.edge.march { stroke-dasharray: 6 6; animation: march 1s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -12; } }   /* 6+6 の 1 周期ぶん */
+.dot { fill: var(--flow); }
+.arrow { fill: var(--muted); }
+.node rect { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+.node .name { font: 700 13px system-ui, "Noto Sans JP", sans-serif; fill: var(--fg); }
+.node .v { font: 11px system-ui, "Noto Sans JP", sans-serif; fill: var(--muted); }
+.part { transform-box: fill-box; transform-origin: center; }   /* g を自分の中心で縮める */
+.ready .part { transition: opacity .6s ease, transform .6s ease; }
+.part.off { opacity: 0; pointer-events: none; }
+.node.off { transform: scale(.85); }
+.node[role=button] { cursor: pointer; }
+.node:focus { outline: none; }
+.node.sel rect { stroke: var(--accent); stroke-width: 2.5; }
+/* フォーカスの印: g の outline は当てにならないので rect の線で出す。.sel と同じ詳細度なので後に書き、見た目も変える */
+.node:focus-visible rect { stroke: var(--fg); stroke-width: 3; stroke-dasharray: 5 3; }
+.part.sel .edge { stroke: var(--accent); stroke-width: 2.4; marker-end: url(#fig-arrow-sel); }   /* 項目の線と矢印も光らせる (行き先までの道を見せる) */
+.arrow-sel { fill: var(--accent); }
+.node.changed rect { animation: pulse 1.2s ease 2; }   /* 2 回だけ */
+.part.changed .edge { animation: pulse-edge 1.2s ease 2; }
+.part.changed .edge.march { animation: pulse-edge 1.2s ease 2, march 1s linear infinite; }   /* 片方だけだと破線が止まる */
+@keyframes pulse { 50% { stroke: var(--warn); stroke-width: 6; } }
+@keyframes pulse-edge { 50% { stroke: var(--warn); stroke-width: 4; } }
+#panel { min-height: 6.5em; margin-top: 10px; }
+.fade { animation: fadein .5s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(6px); } }
+#items { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 8px; }
+.cards { display: grid; gap: 8px; }
+.card { display: grid; grid-template-columns: 6.5em 1fr; gap: 10px; border: 1px solid var(--line);
+  background: var(--card); border-radius: 8px; padding: 8px 12px;
+  opacity: 0; animation: pop .45s ease forwards; animation-delay: calc(var(--k, 0) * 60ms); }
+.card b { font-size: 13px; }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px; }
+th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+th { background: var(--card); }
+.ready td { transition: background .4s ease; }
+tr.row-on td { background: var(--note-bg); }
+/* 箱の詳細のポップアップ: 押した箱のすぐ近くに出し、狭い幅では下から出るシートにする。ページは送らない */
+#vp { position: fixed; inset: 0; visibility: hidden; pointer-events: none; }   /* 画面に出ている所を測る枠 (埋め込みの iframe で使う) */
+.popup-veil { position: fixed; inset: 0; z-index: 40; background: transparent; -webkit-tap-highlight-color: transparent; }   /* 外を押したのを受ける幕。暗くしない */
+.popup { position: fixed; z-index: 50; left: 0; top: 0; width: 440px; color: var(--fg); }
+.popup[hidden], .popup-veil[hidden] { display: none; }
+.popup-in { display: flex; flex-direction: column; max-height: var(--popup-max, 70vh); background: var(--bg);
+  border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
+.popup.go .popup-in { animation: popup-in .16s ease; }
+.popup.sheet.go .popup-in { animation: sheet-in .22s ease; }
+.popup.swap .popup-head, .popup.swap .popup-body { animation: fadein .25s ease; }
+@keyframes popup-in { from { opacity: 0; transform: translateY(4px) scale(.985); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+.popup-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 10px 10px 8px 14px; border-bottom: 1px solid var(--line); }
+.popup-title { flex: 1; min-width: 0; margin: .2em 0 0; overflow-wrap: anywhere; }
+.popup-title:focus { outline: none; }   /* 開いたときにフォーカスを置く所 (押す物ではない) */
+.popup-x { flex: none; width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; border-radius: 8px; }
+.popup-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 14px 12px; }
+.popup-arrow { position: absolute; width: 12px; height: 12px; background: var(--bg); border: 1px solid var(--line-strong); transform: rotate(45deg); }
+.popup[data-side=bottom] .popup-arrow, .popup[data-side=top] .popup-arrow { left: calc(var(--ax, 24px) - 6px); }
+.popup[data-side=left] .popup-arrow, .popup[data-side=right] .popup-arrow { top: calc(var(--ay, 24px) - 6px); }
+.popup[data-side=bottom] .popup-arrow { top: -6px; border-right: 0; border-bottom: 0; }
+.popup[data-side=top] .popup-arrow { bottom: -6px; border-left: 0; border-top: 0; }
+.popup[data-side=right] .popup-arrow { left: -6px; border-top: 0; border-right: 0; }
+.popup[data-side=left] .popup-arrow { right: -6px; border-left: 0; border-bottom: 0; }
+.popup:not([data-side]) .popup-arrow { display: none; }
+.popup.sheet .popup-in { border-radius: 14px 14px 0 0; border-bottom: 0; }
+.popup.sheet .popup-x { width: 40px; height: 40px; }
+.popup.sheet .popup-body { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important;
+    transition-duration: .01ms !important; transition-delay: 0s !important;
+  }
+  .node.changed rect { stroke: var(--warn); stroke-width: 4; }   /* 点滅の代わりに太線で残す */
+  .part.changed .edge { stroke: var(--warn); stroke-width: 3; }
+}
+</style>
+</head>
+<body>
+<main>
+<!-- cc-page の standalone では、ナビが無いので戻り導線を残す。docs の HTML 版とほかのページ (チケットなど) に埋め込む HTML では外す -->
+<a class="back" href="../">← このセッションのページ一覧</a>
+<h1>一覧の読み込みを速くする案</h1>
+<p class="lead">タブか ▶ で案を切り替えると、前の案と比べて変わった所が光る (箱を押すと、その項目の説明が箱のすぐ近くに出る)</p>
+
+<!-- タブの帯: 下へ送っても上に残す (CSS の .controls)。main の子に置く -->
+<div class="controls">
+  <div role="tablist" aria-label="案" id="tabs">
+    <button role="tab" id="tab-a" aria-controls="view" aria-selected="false" tabindex="-1">今の形</button>
+    <button role="tab" id="tab-b" aria-controls="view" aria-selected="false" tabindex="-1">案 B: キャッシュ</button>
+    <button role="tab" id="tab-c" aria-controls="view" aria-selected="false" tabindex="-1">案 C: キュー</button>
+  </div>
+  <!-- 自動再生は文言で状態を伝える (▶ 自動で順に表示 / ■ 停止)。文言が変わるボタンに aria-pressed は付けない -->
+  <button type="button" id="play">▶ 自動で順に表示</button>
+</div>
+<div class="legend">
+  <span class="l-flow">点 = 依頼の流れ (まとめて届く点は、一定の間隔で流れる)</span>
+  <span class="l-march">破線 = いつも流れる</span>
+  <span class="l-change">光る = 切り替えで変わった所</span>
+</div>
+
+<div id="view" role="tabpanel" aria-labelledby="tab-b">
+<div class="figbox" role="region" aria-label="構成の図 (横に送れる)" tabindex="0">
+<svg id="fig" viewBox="0 0 900 300" role="group" aria-label="構成の図 (箱を押すと、その項目の説明を箱のすぐ近くに出す)">
+  <!-- 矢印は userSpaceOnUse にする (線の太さに合わせて矢印の頭が伸びると、光らせたときに大きくなる) -->
+  <defs><marker id="fig-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11"
+                orient="auto-start-reverse"><path class="arrow" d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="fig-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11"
+                orient="auto-start-reverse"><path class="arrow-sel" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+
+  <!-- 線と点は 1 つの g にまとめ、箱より先に書く。点は 1 本に 2 個、dur を違え、begin は負 -->
+  <g class="part" data-id="e-user-api">
+    <path id="fig-e1" class="edge" d="M160 150 L220 150" marker-end="url(#fig-arrow)"/>
+    <circle r="4" class="dot"><animateMotion dur="1.8s" begin="-0.4s" repeatCount="indefinite"><mpath href="#fig-e1"/></animateMotion></circle>
+    <circle r="4" class="dot"><animateMotion dur="2.2s" begin="-1.3s" repeatCount="indefinite"><mpath href="#fig-e1"/></animateMotion></circle>
+  </g>
+  <g class="part" data-id="e-api-db">
+    <path id="fig-e2" class="edge" d="M380 150 L710 150" marker-end="url(#fig-arrow)"/>
+    <circle r="4" class="dot"><animateMotion dur="2.4s" begin="-0.6s" repeatCount="indefinite"><mpath href="#fig-e2"/></animateMotion></circle>
+    <circle r="4" class="dot"><animateMotion dur="2.0s" begin="-1.5s" repeatCount="indefinite"><mpath href="#fig-e2"/></animateMotion></circle>
+  </g>
+  <g class="part" data-id="e-api-cache">
+    <path id="fig-e3" class="edge" d="M380 150 C425 150,425 50,470 50" marker-end="url(#fig-arrow)"/>
+    <circle r="4" class="dot"><animateMotion dur="1.9s" begin="-0.7s" repeatCount="indefinite"><mpath href="#fig-e3"/></animateMotion></circle>
+    <circle r="4" class="dot"><animateMotion dur="1.7s" begin="-0.2s" repeatCount="indefinite"><mpath href="#fig-e3"/></animateMotion></circle>
+  </g>
+  <g class="part" data-id="e-db-cache">
+    <path class="edge march" d="M710 136 C670 136,670 64,640 64" marker-end="url(#fig-arrow)"/>
+  </g>
+  <g class="part" data-id="e-api-queue">
+    <path id="fig-e5" class="edge" d="M380 150 C425 150,425 250,470 250" marker-end="url(#fig-arrow)"/>
+    <circle r="4" class="dot"><animateMotion dur="2.1s" begin="-0.9s" repeatCount="indefinite"><mpath href="#fig-e5"/></animateMotion></circle>
+    <circle r="4" class="dot"><animateMotion dur="1.8s" begin="-0.3s" repeatCount="indefinite"><mpath href="#fig-e5"/></animateMotion></circle>
+  </g>
+  <!-- まとめて届く流れ: 周期の頭 15% だけ進み、待つ間は隠す -->
+  <g class="part" data-id="e-queue-worker">
+    <path id="fig-e6" class="edge" d="M640 250 L710 250" marker-end="url(#fig-arrow)"/>
+    <circle r="3.5" class="dot" opacity="0">
+      <animateMotion dur="6s" begin="-0.25s" repeatCount="indefinite"
+                     keyPoints="0;1;1" keyTimes="0;0.15;1" calcMode="linear"><mpath href="#fig-e6"/></animateMotion>
+      <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.15;0.16;1"
+               dur="6s" begin="-0.25s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="3.5" class="dot" opacity="0">
+      <animateMotion dur="6s" begin="-0.45s" repeatCount="indefinite"
+                     keyPoints="0;1;1" keyTimes="0;0.15;1" calcMode="linear"><mpath href="#fig-e6"/></animateMotion>
+      <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.15;0.16;1"
+               dur="6s" begin="-0.45s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+  <g class="part" data-id="e-worker-db">
+    <path id="fig-e7" class="edge" d="M795 222 L795 178" marker-end="url(#fig-arrow)"/>
+    <circle r="4" class="dot"><animateMotion dur="1.6s" begin="-0.5s" repeatCount="indefinite"><mpath href="#fig-e7"/></animateMotion></circle>
+  </g>
+
+  <!-- 箱: 位置は外の g の transform 属性、出し入れの class は内の g に付ける (同じ g に付けると、縮めたときに原点へ飛ぶ) -->
+  <g transform="translate(20 122)"><g class="part node" data-id="user" role="button" tabindex="0" aria-label="利用者">
+    <rect width="140" height="56" rx="6"/><text class="name" x="14" y="24">利用者</text><text class="v" x="14" y="43">ブラウザ</text></g></g>
+  <g transform="translate(220 122)"><g class="part node" data-id="api" role="button" tabindex="0" aria-label="API">
+    <rect width="160" height="56" rx="6"/><text class="name" x="14" y="24">API</text><text class="v" x="14" y="43"></text></g></g>
+  <g transform="translate(470 22)"><g class="part node" data-id="cache" role="button" tabindex="0" aria-label="キャッシュ">
+    <rect width="170" height="56" rx="6"/><text class="name" x="14" y="24">キャッシュ</text><text class="v" x="14" y="43">Redis</text></g></g>
+  <g transform="translate(710 122)"><g class="part node" data-id="db" role="button" tabindex="0" aria-label="DB">
+    <rect width="170" height="56" rx="6"/><text class="name" x="14" y="24">DB</text><text class="v" x="14" y="43"></text></g></g>
+  <g transform="translate(470 222)"><g class="part node" data-id="queue" role="button" tabindex="0" aria-label="キュー">
+    <rect width="170" height="56" rx="6"/><text class="name" x="14" y="24">キュー</text><text class="v" x="14" y="43">書き込みを貯める</text></g></g>
+  <g transform="translate(710 222)"><g class="part node" data-id="worker" role="button" tabindex="0" aria-label="ワーカー">
+    <rect width="170" height="56" rx="6"/><text class="name" x="14" y="24">ワーカー</text><text class="v" x="14" y="43">まとめて書く</text></g></g>
+</svg>
+</div>
+<div id="panel" aria-live="polite"></div>
+</div>
+
+<div role="group" aria-label="項目" id="items">
+  <button type="button" data-no="1" aria-pressed="false">1 読む</button>
+  <button type="button" data-no="2" aria-pressed="false">2 書く</button>
+  <button type="button" data-no="3" aria-pressed="false">3 増える部品</button>
+</div>
+<div id="item-body" aria-live="polite"></div>
+
+<h2>案ごとの違い</h2>
+<div class="tablewrap">
+<table id="cost">
+  <thead><tr><th>案</th><th>一覧を開く速さ</th><th>書き込みの反映</th><th>増える部品</th></tr></thead>
+  <tbody>
+    <tr data-plan="a"><th>今の形</th><td>1.2 秒</td><td>すぐ</td><td>なし</td></tr>
+    <tr data-plan="b"><th>案 B: キャッシュ</th><td>30ms (キャッシュにあるとき)</td><td>すぐ</td><td>Redis</td></tr>
+    <tr data-plan="c"><th>案 C: キュー</th><td>1.2 秒</td><td>数秒遅れる</td><td>キュー・ワーカー</td></tr>
+  </tbody>
+</table>
+</div>
+</main>
+
+<!-- 箱の詳細のポップアップ: main の外に置き、開いている間は main を inert にする。
+     dialog 要素の showModal は、Notion などの埋め込みで使えるか確かめられないので使わない -->
+<div id="vp" aria-hidden="true"></div>
+<div class="popup-veil" id="popup-veil" hidden></div>
+<div class="popup" id="popup" role="dialog" aria-modal="true" aria-labelledby="popup-title" hidden>
+  <div class="popup-in">
+    <div class="popup-head">
+      <h3 class="popup-title" id="popup-title" tabindex="-1"></h3>
+      <button type="button" class="popup-x" id="popup-x" aria-label="閉じる">×</button>
+    </div>
+    <div class="popup-body" id="popup-body"></div>
+  </div>
+  <span class="popup-arrow" aria-hidden="true"></span>
+</div>
+
+<!-- データ: 案 (PLANS) と項目 (ITEMS)。箱の文字が案で変わるなら、全部の案の text に書く -->
+<script type="application/json" id="data">
+{"PLANS": [
+  {"id": "a", "label": "今の形: API が DB を直接読む", "flags": {"cache": false, "queue": false},
+   "text": {"api": "毎回 DB を読む", "db": "読み書き"},
+   "note": ["一覧を開くたびに、API が DB を読む。", "部品は少ないが、開くたびに 1.2 秒かかる。"]},
+  {"id": "b", "label": "案 B: キャッシュを挟む", "flags": {"cache": true, "queue": false},
+   "text": {"api": "キャッシュから読む", "db": "書き込みと穴埋め"},
+   "note": ["キャッシュにあれば、DB を読まない。", "無いときだけ DB を読み、キャッシュに入れる (破線の穴埋め)。"]},
+  {"id": "c", "label": "案 C: キューで後から書く", "flags": {"cache": false, "queue": true},
+   "text": {"api": "書き込みはキューへ", "db": "ワーカーが書く"},
+   "note": ["書き込みをキューに積み、ワーカーがまとめて DB に書く (まとめて届く点)。", "読む速さは今の形と変わらない。"]}],
+ "ITEMS": {
+  "1": {"title": "1 読む", "rows": [{"k": "今の形", "v": "一覧を開くたびに DB を読む (1 回 1.2 秒)"},
+                                   {"k": "案 B", "v": "キャッシュにあれば DB を読まない (30ms)"},
+                                   {"k": "案 C", "v": "今の形と同じ"}]},
+  "2": {"title": "2 書く", "rows": [{"k": "今の形", "v": "API が DB に直接書く"},
+                                   {"k": "案 B", "v": "DB に書き、そのキーをキャッシュから消す"},
+                                   {"k": "案 C", "v": "キューに積み、ワーカーがまとめて DB に書く"}]},
+  "3": {"title": "3 増える部品", "rows": [{"k": "案 B", "v": "Redis を 1 つ"},
+                                       {"k": "案 C", "v": "キューとワーカー"}]}}}
+</script>
+<script>
+(() => {
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const nextFrame = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+
+const { PLANS, ITEMS } = JSON.parse($("#data").textContent);
+// 部品ごとに、どの旗のときに出すか (書かない部品はいつも出す)
+const SHOW = { cache: f => f.cache, "e-api-cache": f => f.cache, "e-db-cache": f => f.cache,
+               queue: f => f.queue, worker: f => f.queue,
+               "e-api-queue": f => f.queue, "e-queue-worker": f => f.queue, "e-worker-db": f => f.queue };
+// 項目 → 部品 の表を 1 つだけ書き、箱 → 項目 はそこから引く
+const ITEM_PARTS = { 1: ["user", "api", "cache", "e-user-api", "e-api-cache", "e-db-cache"],
+                     2: ["db", "queue", "worker", "e-api-db", "e-api-queue", "e-queue-worker", "e-worker-db"],
+                     3: ["cache", "queue", "worker"] };
+const PART_ITEM = {};
+for (const [no, ids] of Object.entries(ITEM_PARTS)) for (const id of ids) PART_ITEM[id] ??= no;
+
+const parts = new Map($$("#fig [data-id]").map(g => [g.dataset.id, g]));
+const tabs = $$("#tabs [role=tab]"), chips = $$("#items button"), play = $("#play"), bar = $(".controls");
+let cur = -1, item = null, timer = null;   // 状態は今の案と今の項目の 2 つ (timer は自動再生の控え)
+
+// 部品の見え方を 1 つの値にする (出さない部品は null)。前の案と値が違えば光らせる
+const look = (id, p) => (SHOW[id]?.(p.flags) ?? true) ? (p.text?.[id] ?? "") : null;
+function setOn(g, on) {
+  g.classList.toggle("off", !on);
+  g.setAttribute("aria-hidden", String(!on));
+  if (g.hasAttribute("tabindex")) g.tabIndex = on ? 0 : -1;   // 隠した箱に Tab で止まらない
+}
+function restartPulse(g) { g.classList.remove("changed"); void g.getBoundingClientRect(); g.classList.add("changed"); }
+
+function show(i) {
+  const p = PLANS[i], prev = PLANS[cur];
+  for (const [id, g] of parts) {
+    const now = look(id, p), was = prev ? look(id, prev) : now;
+    setOn(g, now !== null);
+    const v = $(".v", g);
+    if (v && now) v.textContent = now;
+    g.classList.remove("changed");
+    if (prev && now !== null && now !== was) restartPulse(g);   // 変わった所だけ
+  }
+  tabs.forEach((b, j) => { b.setAttribute("aria-selected", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+  $("#view").setAttribute("aria-labelledby", tabs[i].id);
+  const box = el("div", "fade");   // 差し替えるたびに新しい要素を作る (同じ要素の中身だけを書き換えると fade が動かない)
+  const ul = el("ul");
+  p.note.forEach(s => ul.append(el("li", null, s)));
+  box.append(el("h3", null, p.label), ul);
+  $("#panel").replaceChildren(box);
+  $$("#cost tr[data-plan]").forEach(tr => tr.classList.toggle("row-on", tr.dataset.plan === p.id));   // 表の同じ行も
+  try { history.replaceState(null, "", `#plan-${p.id}`); } catch {}   // 埋め込み先では使えないことがある
+  cur = i;
+}
+
+// 項目のカード。下の欄とポップアップの両方で使う
+function itemCards(no) {
+  const list = el("div", "cards");
+  ITEMS[no].rows.forEach((r, k) => {
+    const c = el("div", "card");
+    c.style.setProperty("--k", Math.min(k, 10));   // 1 枚ごとに 60ms。多くても 10 枚ぶんまで
+    c.append(el("b", null, r.k), el("span", null, r.v));
+    list.append(c);
+  });
+  return list;
+}
+
+function select(no) {
+  item = no;
+  chips.forEach(c => c.setAttribute("aria-pressed", String(c.dataset.no === no)));
+  for (const [id, g] of parts) g.classList.toggle("sel", ITEM_PARTS[no].includes(id));
+  $("#item-body").replaceChildren(el("h3", null, ITEMS[no].title), itemCards(no));
+}
+
+function stopAuto() {
+  if (!timer) return;
+  clearInterval(timer); timer = null;
+  play.classList.remove("on"); play.textContent = "▶ 自動で順に表示";
+}
+play.addEventListener("click", () => {
+  if (timer) return stopAuto();   // もう一度押すと止まる
+  play.classList.add("on"); play.textContent = "■ 停止";
+  const next = () => show((cur + 1) % PLANS.length);
+  next(); timer = setInterval(next, 5000);   // 間隔は読む量に合わせる (3〜7 秒)
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopAuto(); });
+
+// 入口: どこから選んでも、先に自動再生を止めてから show / select を呼ぶ
+tabs.forEach((b, i) => {
+  b.addEventListener("click", () => { stopAuto(); show(i); });
+  b.addEventListener("keydown", e => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); stopAuto();
+    const j = (to + tabs.length) % tabs.length;
+    show(j); tabs[j].focus();
+  });
+});
+const boxes = [];   // 押せる箱 (項目のある箱)
+for (const [id, g] of parts) {
+  const no = PART_ITEM[id];
+  if (!no || !g.matches(".node")) continue;
+  boxes.push(g);
+  g.setAttribute("aria-haspopup", "dialog");
+  const go = () => { stopAuto(); openPopup(no, g); };   // 詳細の欄へは送らず、押した箱のすぐ近くに出す
+  g.addEventListener("click", go);
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+}
+chips.forEach(c => c.addEventListener("click", () => { stopAuto(); select(c.dataset.no); }));   // 項目のボタンは、すぐ下の欄を替える
+
+// ---- 箱の詳細のポップアップ ----
+// 押した箱のすぐ近く (下・上・横の順に収まる所) に出し、狭い幅と、箱のまわりに収まらないときは下から出るシートにする。
+// 閉じるのは ×・外を押す・Esc。開いている間のフォーカスは中に置き、閉じると最後に押した箱へ戻す。どの操作もページを送らない
+const popup = $("#popup"), popupIn = $(".popup-in", popup), popupTitle = $("#popup-title"), popupBody = $("#popup-body");
+const veil = $("#popup-veil"), main = $("main");
+const narrow = matchMedia("(max-width: 600px)");
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+let popupAt = null, seen = null, raf = 0;   // 押した箱 (寄せる先・閉じたら戻る先)・画面に出ている所・置き直しの控え
+const isOpen = () => !popup.hidden;
+
+// 埋め込み (iframe) では、frame の一部しか画面に出ていないことがある。出ている所を測り、そこに収める
+new IntersectionObserver(es => { seen = es[es.length - 1].intersectionRect; if (isOpen()) place(); },
+  { threshold: Array.from({ length: 21 }, (_, k) => k / 20) }).observe($("#vp"));
+function region() {
+  const W = document.documentElement.clientWidth, H = document.documentElement.clientHeight;
+  const r = { left: 0, top: 0, right: W, bottom: H };
+  if (seen && seen.width >= 240 && seen.height >= 240) {   // 出ている所が狭すぎるときは、frame 全体にする
+    r.left = clamp(seen.left, 0, W); r.top = clamp(seen.top, 0, H);
+    r.right = clamp(seen.right, 0, W); r.bottom = clamp(seen.bottom, 0, H);
+  }
+  return r;
+}
+
+function place() {
+  const R = region(), m = 8, gap = 10, W = R.right - R.left, H = R.bottom - R.top, s = popup.style;
+  const a = popupAt?.isConnected ? popupAt.getBoundingClientRect() : null;
+  popup.classList.remove("sheet");
+  if (!narrow.matches && a && W >= 360) {
+    let w = Math.min(440, W - 2 * m);
+    const natural = () => { s.width = `${w}px`; s.setProperty("--popup-max", "none"); return popupIn.offsetHeight; };
+    let h = natural();
+    const below = R.bottom - m - a.bottom - gap, above = a.top - gap - R.top - m, need = Math.min(h, 260);
+    let side = null, top = 0, left = 0, max = 0, want = 0;
+    // 1) 押した箱の下か上 (中身が収まる方。どちらも収まらなければ広い方)
+    if (below >= need && (below >= h || below >= above || above < need)) { side = "bottom"; max = Math.min(below, 520); want = a.bottom + gap; }
+    else if (above >= need) { side = "top"; max = Math.min(above, 520); want = a.top - gap - Math.min(h, max); }
+    if (side) { left = clamp(a.left, R.left + m, R.right - m - w); top = want; }
+    else {
+      // 2) 上下に収まらなければ、押した箱の横
+      const right = R.right - m - a.right - gap, leftSp = a.left - gap - R.left - m;
+      if (Math.max(right, leftSp) >= 320) {
+        side = right >= leftSp ? "right" : "left";
+        w = Math.min(440, Math.max(right, leftSp)); h = natural();
+        max = Math.min(H - 2 * m, 520);
+        left = side === "right" ? a.right + gap : a.left - gap - w;
+        want = top = a.top - 12;
+      }
+    }
+    if (side) {
+      const hh = Math.min(h, max);
+      top = clamp(top, R.top + m, R.bottom - m - hh);
+      s.left = `${left}px`; s.top = `${top}px`; s.bottom = "auto"; s.setProperty("--popup-max", `${max}px`);
+      // 矢印は、押した箱を指せるときだけ出す (箱が画面の外へ出て、ずらして収めたときは外す)
+      const ax = a.left + a.width / 2 - left, ay = a.top + a.height / 2 - top;
+      const ok = side === "bottom" || side === "top" ? Math.abs(top - want) < 1 && ax >= 14 && ax <= w - 14 : ay >= 14 && ay <= hh - 14;
+      if (ok) { popup.dataset.side = side; s.setProperty("--ax", `${ax}px`); s.setProperty("--ay", `${ay}px`); }
+      else delete popup.dataset.side;
+      return;
+    }
+  }
+  // 3) 狭い幅 (と、押した箱のまわりに収まらないとき) は、画面に出ている所の下から出るシート。
+  //    押した箱が見えていれば箱を隠さない高さにする (低すぎれば画面の 45% まで、高くても 85% まで)
+  popup.classList.add("sheet"); delete popup.dataset.side;
+  s.width = `${W}px`; s.left = `${R.left}px`; s.top = "auto";
+  s.bottom = `${document.documentElement.clientHeight - R.bottom}px`;
+  const room = a && a.bottom > R.top && a.bottom < R.bottom ? R.bottom - a.bottom - gap : H * 0.6;
+  s.setProperty("--popup-max", `${Math.round(clamp(room, H * 0.45, H * 0.85))}px`);
+}
+
+function bump(cls) { popup.classList.remove("go", "swap"); void popup.offsetWidth; popup.classList.add(cls); }   // 動きを付け直す
+function openPopup(no, from) {   // 開いたまま別の箱を押したときも、ここで中身を替える
+  const first = !isOpen();
+  popupAt = from;
+  if (first) { veil.hidden = popup.hidden = false; main.inert = true; }
+  select(no);   // 図の光り方と下の欄も、同じ項目にする (閉じたあとも下の欄で読める)
+  popupTitle.textContent = ITEMS[no].title;
+  popupBody.replaceChildren(itemCards(no));
+  popupBody.scrollTop = 0;
+  place();
+  bump(first ? "go" : "swap");
+  popupTitle.focus({ preventScroll: true });
+}
+function closePopup() {
+  if (!isOpen()) return;
+  veil.hidden = popup.hidden = true;
+  popup.classList.remove("go", "swap");
+  main.inert = false;
+  const back = popupAt;
+  popupAt = null;
+  if (back?.isConnected) back.focus({ preventScroll: true });   // 押した箱へ戻す (ページは送らない)
+}
+function boxAt(x, y) {   // 外を押した所にある箱 (開いている間は main が inert なので、位置で探す)
+  const t = bar?.getBoundingClientRect();
+  if (t && x >= t.left && x <= t.right && y >= t.top && y <= t.bottom) return null;   // 上に残るタブの帯の下に隠れた箱は数えない
+  const f = ($(".figbox") ?? $("#fig")).getBoundingClientRect();   // 図の枠 (横に送る枠を付けない図では、図そのもの)
+  if (x < f.left || x > f.right || y < f.top || y > f.bottom) return null;   // 図の枠の外 (横に送って隠れた所) は数えない
+  return boxes.find(g => {
+    if (g.classList.contains("off")) return false;   // 案で隠れた箱は押せない
+    const r = g.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  }) ?? null;
+}
+function keepIn(t) {   // 中身だけを送って、フォーカスした所を見せる (ページは送らない)
+  if (!popupBody.contains(t)) return;
+  const b = popupBody.getBoundingClientRect(), r = t.getBoundingClientRect();
+  if (r.top < b.top) popupBody.scrollTop -= b.top - r.top + 8;
+  else if (r.bottom > b.bottom) popupBody.scrollTop += r.bottom - b.bottom + 8;
+}
+
+$("#popup-x").addEventListener("click", closePopup);
+veil.addEventListener("click", e => {
+  const g = boxAt(e.clientX, e.clientY);
+  if (g) openPopup(PART_ITEM[g.dataset.id], g);   // 外の別の箱を押した: 閉じずに、その箱の中身に替える
+  else closePopup();
+});
+document.addEventListener("keydown", e => {
+  if (!isOpen() || e.defaultPrevented) return;   // 箱の Enter・Space で開いたばかりのキーは扱わない
+  if (e.key === "Escape") { e.preventDefault(); closePopup(); return; }
+  const at = document.activeElement;
+  if (e.key === "Tab") {   // Tab は中で回す (背景は inert なので、外へ出ると戻れない)
+    const f = $$("button, a[href]", popup), first = f[0], last = f[f.length - 1], out = !popup.contains(at);
+    const to = e.shiftKey ? (out || at === first || at === popupTitle ? last : null) : (out || at === last ? first : null);
+    if (!to) return;
+    e.preventDefault();
+    to.focus({ preventScroll: true });
+    keepIn(to);
+    return;
+  }
+  // 送りのキーは、フォーカスが中身の外 (題・×) にあっても中身を送り、ページは送らない (× の上の Space は押下のまま)
+  const page = popupBody.clientHeight * 0.9;
+  const dy = { ArrowDown: 40, ArrowUp: -40, PageDown: page, PageUp: -page, End: 1e9, Home: -1e9, " ": e.shiftKey ? -page : page }[e.key];
+  if (dy === undefined || popupBody.contains(at) || (e.key === " " && at.matches("button, a[href]"))) return;
+  e.preventDefault();
+  popupBody.scrollTop += dy;
+});
+const replace = () => { if (isOpen() && !raf) raf = requestAnimationFrame(() => { raf = 0; if (isOpen()) place(); }); };
+addEventListener("resize", replace);
+addEventListener("scroll", e => { if (!popup.contains(e.target)) replace(); }, true);   // ページと、図の枠の横送り
+narrow.addEventListener("change", replace);
+
+// タブの帯の高さを --bar-h に書く (帯は狭い幅で 2 段になる。#… で移った先とフォーカスした所を、帯の下に隠さない)
+if (bar) new ResizeObserver(() => document.documentElement.style.setProperty("--bar-h", `${bar.offsetHeight + 8}px`)).observe(bar);
+
+// SMIL は CSS では止まらないので、動きを減らす設定では JS で止める
+const applyMotion = () => $$("svg").forEach(s => reduce.matches ? s.pauseAnimations() : s.unpauseAnimations());
+applyMotion();
+reduce.addEventListener("change", applyMotion);
+
+// 開いた時点で意味のある状態にする。#plan-c のような URL ではその案から開く。
+// 既定は 2 つめの案 (1 つめは今の形のような、比べる元のことが多い) と、最初の項目
+// #pop-cache のような URL では、既定の案で、その箱のポップアップを開いた状態から始める (撮って確かめるときに使う)
+const h = PLANS.findIndex(p => location.hash === `#plan-${p.id}`);
+const popFirst = location.hash.startsWith("#pop-") ? parts.get(location.hash.slice(5)) : null;   // show が hash を書き換える前に読む
+show(h >= 0 ? h : Math.min(1, PLANS.length - 1));
+select(Object.keys(ITEMS)[0]);
+nextFrame(() => {
+  document.body.classList.add("ready");   // 初めの表示では transition を走らせない
+  if (boxes.includes(popFirst) && !popFirst.classList.contains("off")) openPopup(PART_ITEM[popFirst.dataset.id], popFirst);
+});
+})();
+</script>
+</body>
+</html>

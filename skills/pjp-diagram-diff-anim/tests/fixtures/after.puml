@@ -1,0 +1,9 @@
+@startuml
+component "Web" as web
+component "API" as api
+component "Cache" as cache
+database "DB" as db
+web --> api
+api --> cache
+cache --> db
+@enduml

@@ -12,8 +12,9 @@
 #   - skills/<名前>/ の名前が小文字ケバブケースで、pjp- で始まらない。SKILL.md の frontmatter が閉じていて、中に --- が無く、
 #     YAML として読め、name が <名前> と同じで、description が空でない。frontmatter に ${CLAUDE_SKILL_DIR} が無い (Claude Code
 #     が置き換えるのは本文だけ)
-#   - SKILL.md と references/**/*.md に @SKILL_DIR@・条件ブロックの行 (<!-- @agent: … --> など)・plugin に入る skill の
-#     pjp-<名前> (scripts/lib/skill-refs.awk の決まりで、パスの一部は数えない) が残っていない
+#   - SKILL.md と references/**/*.md に @SKILL_DIR@・条件ブロックと @include の行 (<!-- @agent: … -->・<!-- @host: … -->・
+#     <!-- @private -->・<!-- @include: … --> など)・plugin に入る skill の pjp-<名前> (scripts/lib/skill-refs.awk の決まりで、
+#     パスの一部は数えない) が残っていない
 #   - SKILL.md と references/**/*.md の ${CLAUDE_SKILL_DIR}/<パス> の先が、plugin の中に在る (tests/ は写さないので、
 #     そこを指すと落ちる)
 #   - references/ の md に ${CLAUDE_SKILL_DIR} が残る skill の SKILL.md に、読み替えの 1 行がある
@@ -165,9 +166,9 @@ check_doc() {
   if [[ -n ${hits} ]]; then
     problem "${doc}" "@SKILL_DIR@ が残っています (${hits//$'\n'/ / })"
   fi
-  hits=$(grep -nE -- '^[[:space:]]*<!--[[:space:]]*@(agent|elif-agent|else|end)([[:space:]:]|-->)' "${doc}" || true)
+  hits=$(grep -nE -- '^[[:space:]]*<!--[[:space:]]*@(agent|elif-agent|host|private|else|end|include)([[:space:]:]|-->)' "${doc}" || true)
   if [[ -n ${hits} ]]; then
-    problem "${doc}" "条件ブロックの行が残っています (${hits//$'\n'/ / })"
+    problem "${doc}" "条件ブロックか @include の行が残っています (${hits//$'\n'/ / })"
   fi
   hits=$(LC_ALL=C awk -v names="${names[*]}" -v mode=report -f "${refs_awk}" "${doc}")
   if [[ -n ${hits} ]]; then

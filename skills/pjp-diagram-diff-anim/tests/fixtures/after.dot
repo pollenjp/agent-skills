@@ -1,0 +1,10 @@
+digraph G {
+  rankdir=LR;
+  web [label="Web"];
+  api [label="API"];
+  cache [label="Cache"];
+  db [label="DB"];
+  web -> api;
+  api -> cache;
+  cache -> db;
+}

@@ -17,6 +17,10 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:d3js` | Draw charts and custom visualizations with D3.js / Observable Plot, and export them to SVG / PNG (needs Nix) |
 | `/pjp:drawio` | Draw diagrams with draw.io, and export them to SVG / PNG without a display (needs Nix) |
 | `/pjp:plantuml` | Draw diagrams with PlantUML, and export them to SVG / PNG (needs Nix) |
+| `/pjp:diagram-diff-anim` | Turn a change to a PlantUML, Graphviz (DOT) or draw.io diagram into a before-after animation (a GIF and an HTML page with a seek bar), and check it side by side with the plain export (needs Nix) |
+| `/pjp:diagram-motion` | Add motion to HTML diagrams (dots flowing along lines, flashing what changed, switching options with tabs and autoplay, details in a popup) from templates, and make animated SVGs for READMEs |
+| `/pjp:cc-page` | Write long answers, comparisons and findings as pages of the local web viewer cc-pages, leaving a short summary and the link in the terminal (needs `cc-pages`) |
+| `/pjp:cc-pages-tracker` | Track conversation status, decisions, investigation notes, design memos and related links (PRs, issues, sessions) in `cc-pages` when no external task tracker is configured (needs `cc-pages`) |
 | `/pjp:nix-flake` | Provide the tools a repository or a script needs with a Nix flake, and update `flake.lock` with a minimum release age |
 | `/pjp:dep-release-age` | Use only package versions published at least 7 days ago when adding or updating dependencies |
 | `/pjp:gh-repo-create` | Turn on two pull request settings right after creating a GitHub repository |
@@ -25,7 +29,6 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:release` | Make a release after a merge (version, changelog, tag, GitHub Release) the way the repository does it, checking the commit to tag, tag protection, the release workflow's permissions and secrets and the dependencies' release age before publishing, and the assets and their SHA-256 after |
 | `/pjp:repo-multi-agent` | Prepare a repository for Claude Code, Antigravity and Codex CLI (AGENTS.md, skills, rules, hooks) |
 | `/pjp:ref-review-builder` | Add a review skill to a repository that checks callers and string-coupled code before a pull request (AGENTS.md rules, a hook before `gh pr create`, an optional `LINT.IfChange`-style check) |
-| `/pjp:cc-pages-tracker` | Track conversation status, decisions, investigation notes, design memos and related links (PRs, issues, sessions) in `cc-pages` when no external task tracker is configured (needs `cc-pages`) |
 
 Claude also loads a skill by itself when the task matches its description, so you rarely type these names. `merge-pr` is the
 exception: it runs only when you type `/pjp:merge-pr` (optionally followed by the pull request's URL or number).
@@ -65,17 +68,21 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
 
 ## Requirements
 
-- **Nix** for `d3js`, `drawio` and `plantuml`: their export scripts need [Nix](https://nixos.org/) with flakes (for example the
-  [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer)). Each script enters the skill's own
-  devShell by itself, so nothing is installed system-wide. The first run downloads the tools (PlantUML, draw.io, Node.js
-  and fonts)
+- **Nix** for `d3js`, `drawio`, `plantuml` and `diagram-diff-anim`: their scripts need [Nix](https://nixos.org/) with flakes
+  (for example the [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer)). Each script enters the
+  skill's own devShell by itself, so nothing is installed system-wide. The first run downloads the tools (PlantUML, draw.io,
+  Graphviz, Node.js, ffmpeg and fonts)
+- **cc-pages** for `cc-page` and `cc-pages-tracker`: the [`cc-pages`](https://github.com/pollenjp/cc-pages) command on
+  `PATH`, and its server (`cc-pages serve`) to read the pages. Without the command (or when `CC_PAGES_DISABLE` is set), the
+  skills stay inactive and the agent works normally in the terminal. The cc-pages repository has its own plugin with a
+  `cc-page` skill for the same job: install only one of them
+- **A headless Chrome or Chromium** (and Node.js 22 or later for its check script) for `diagram-motion` to check the pages
+  it makes, if you have them. The templates themselves need nothing
 - **GitHub CLI** (`gh`) for `gh-repo-create`, `gh-pr-create`, `merge-pr` and `release`
 - **GitLab CLI** (`glab`) for `merge-pr` on GitLab merge requests
 - **python3** (3.8 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to
   a repository run with them. On a host where python3 does not run (such as Windows without Python), the hook lets every
   command through silently
-- **[cc-pages](https://github.com/pollenjp/cc-pages)** for `cc-pages-tracker`: if `cc-pages` is not in `PATH` (or
-  `CC_PAGES_DISABLE` is set), the skill stays inactive and the agent works normally
 - The other skills need no extra tools
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:requirements) -->

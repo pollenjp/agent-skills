@@ -1,0 +1,10 @@
+digraph G {
+  rankdir=LR;
+  web [label="Web"];
+  api [label="API"];
+  db [label="DB"];
+  batch [label="Legacy Batch"];
+  web -> api;
+  api -> db;
+  batch -> db;
+}

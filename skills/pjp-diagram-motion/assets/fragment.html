@@ -1,0 +1,94 @@
+<!--
+  pjp-diagram-motion の雛形: cc-page の本文 (fragment) に置ける、動きのある inline SVG (JS なし)
+  - 点の流れ (SMIL)・流れる破線 (CSS)・変わった所の点滅 (CSS で開いたときに 2 回光り、太線で残る)
+  - 写したら、id と @keyframes の頭 m1- を図ごとに置き換え (同じページの図どうしでぶつかる)、箱・線・文字を差し替える
+  - 動きを減らす設定の @media は削らない (点を隠し、向きは矢印で見せる)
+  - <style> を <svg> の中に置く形は pjp-cc-page の「inline SVG の書き方」
+-->
+<figure>
+<svg viewBox="0 0 800 300" width="800" height="300" style="max-width:100%;height:auto"
+     role="img" aria-label="依頼は API を通ってキャッシュか DB へ届き、キャッシュが今回足す所">
+  <style>
+    @scope {
+      :scope {
+        color-scheme: light dark;
+        --bg: #ffffff; --fg: #1a1a1a; --muted: #6b6b6b; --line: #e2e2e2; --card: #fafafa;
+        --flow: #0d9488; --warn: #ea580c;   /* --flow と --warn のほかは cc-page の共通の値 */
+      }
+      @media (prefers-color-scheme: dark) {
+        :scope {
+          --bg: #16181c; --fg: #e6e6e6; --muted: #9aa0a6; --line: #2c3036; --card: #1c1f24;
+          --flow: #2dd4bf; --warn: #fb923c;
+        }
+      }
+      :scope .bg    { fill: var(--bg); stroke: none; }
+      :scope text   { font: 12px system-ui, "Noto Sans JP", sans-serif; fill: var(--fg); }
+      :scope .b     { font-weight: 700; font-size: 13px; }
+      :scope .sub   { font-size: 11px; fill: var(--muted); }
+      :scope .box   { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+      :scope .edge  { fill: none; stroke: var(--muted); stroke-width: 1.6; }
+      :scope .arrow { fill: var(--muted); }
+      :scope .arrow-warn { fill: var(--warn); }   /* .warn は cc-page の共通のクラス (囲み) とぶつかる */
+      :scope .dot, :scope .dot-key circle { fill: var(--flow); }
+      /* 流れる破線: 破線 1 周期 (6+6) ぶん動かすと継ぎ目なく回る */
+      :scope .march { stroke-dasharray: 6 6; animation: m1-march 1s linear infinite; }
+      /* 変わった所: 太線を地にし、開いたときに 2 回だけ太くする (図が画面の下にあると光るのは見逃すので、太線が主) */
+      :scope .changed .box  { stroke: var(--warn); stroke-width: 2.5; animation: m1-pulse 1.2s ease 2; }
+      :scope .changed .edge { stroke: var(--warn); animation: m1-pulse-edge 1.2s ease 2; }
+      :scope .changed .edge.march { animation: m1-pulse-edge 1.2s ease 2, m1-march 1s linear infinite; }   /* 片方だけだと破線が止まる */
+      @keyframes m1-march { to { stroke-dashoffset: -12; } }
+      @keyframes m1-pulse { 50% { stroke-width: 6; } }
+      @keyframes m1-pulse-edge { 50% { stroke-width: 4; } }
+      /* 動きを減らす設定: SMIL の点は CSS では止まらないので、点と点の凡例を隠す (向きは矢印で残る) */
+      @media (prefers-reduced-motion: reduce) {
+        :scope .dot, :scope .dot-key { display: none; }
+        :scope * { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+                   animation-delay: 0s !important; }
+      }
+    }
+  </style>
+  <!-- 矢印は userSpaceOnUse にする (線の太さに合わせて矢印の頭が伸びると、光らせたときに大きくなる) -->
+  <defs>
+    <marker id="m1-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11"
+            orient="auto-start-reverse"><path class="arrow" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="m1-arrow-warn" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11"
+            orient="auto-start-reverse"><path class="arrow-warn" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="bg" width="800" height="300"/>
+
+  <!-- 線と点は箱より先に書く (後に書いた箱が線の端を隠す)。点は 1 本に 2 個、dur を違え、begin は負 -->
+  <path id="m1-e1" class="edge" d="M156 140 L236 140" marker-end="url(#m1-arrow)"/>
+  <circle class="dot" r="4"><animateMotion dur="1.8s" begin="-0.4s" repeatCount="indefinite"><mpath href="#m1-e1"/></animateMotion></circle>
+  <circle class="dot" r="4"><animateMotion dur="2.2s" begin="-1.3s" repeatCount="indefinite"><mpath href="#m1-e1"/></animateMotion></circle>
+  <g class="changed">
+    <path id="m1-e2" class="edge" d="M386 140 C438 140,438 56,490 56" marker-end="url(#m1-arrow-warn)"/>
+    <circle class="dot" r="4"><animateMotion dur="1.9s" begin="-0.7s" repeatCount="indefinite"><mpath href="#m1-e2"/></animateMotion></circle>
+    <circle class="dot" r="4"><animateMotion dur="2.3s" begin="-1.6s" repeatCount="indefinite"><mpath href="#m1-e2"/></animateMotion></circle>
+  </g>
+  <path id="m1-e3" class="edge" d="M386 140 C438 140,438 224,490 224" marker-end="url(#m1-arrow)"/>
+  <circle class="dot" r="4"><animateMotion dur="2.0s" begin="-0.5s" repeatCount="indefinite"><mpath href="#m1-e3"/></animateMotion></circle>
+  <circle class="dot" r="4"><animateMotion dur="1.7s" begin="-1.2s" repeatCount="indefinite"><mpath href="#m1-e3"/></animateMotion></circle>
+  <path class="edge march" d="M575 196 L575 86" marker-end="url(#m1-arrow)"/>
+  <text class="sub" x="585" y="145">穴埋め</text>
+
+  <!-- 箱 -->
+  <rect class="box" x="24" y="112" width="132" height="56" rx="6"/>
+  <text class="b" x="38" y="136">利用者</text><text class="sub" x="38" y="155">ブラウザ</text>
+  <rect class="box" x="236" y="112" width="150" height="56" rx="6"/>
+  <text class="b" x="250" y="136">API</text><text class="sub" x="250" y="155">一覧を返す</text>
+  <g class="changed">
+    <rect class="box" x="490" y="28" width="170" height="56" rx="6"/>
+    <text class="b" x="504" y="52">キャッシュ</text><text class="sub" x="504" y="71">Redis・今回足す</text>
+  </g>
+  <rect class="box" x="490" y="196" width="170" height="56" rx="6"/>
+  <text class="b" x="504" y="220">DB</text><text class="sub" x="504" y="239">PostgreSQL</text>
+
+  <!-- 凡例は図の中に置く (図だけを拡大・別タブで開いても読める)。点の凡例は、点を隠すときに一緒に隠す -->
+  <path class="edge march" d="M24 284 L54 284"/>
+  <text class="sub" x="62" y="288">破線 = いつも流れる</text>
+  <g class="changed"><rect class="box" x="196" y="277" width="20" height="14" rx="3"/></g>
+  <text class="sub" x="224" y="288">太線 = 変わった所</text>
+  <g class="dot-key"><circle cx="352" cy="284" r="4"/><text class="sub" x="362" y="288">点 = 依頼の流れ</text></g>
+</svg>
+<figcaption>依頼は API を通ってキャッシュか DB へ届く (キャッシュが今回足す所)</figcaption>
+</figure>
