@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<!--
+  pjp-diagram-motion の見本: 線表の版をタブで見比べる standalone のページ (JS を使う。1 ファイルで完結)
+  - タブ・← →・▶ で版を切り替えると、棒が新しい位置へ動き、どこがずれたかを目で追える
+  - 前の版と比べる版では、点線の枠が前の版の位置、札が終わりのずれ (赤 = 遅れ・緑 = 前倒しかずれ無し・紫 = 新規・灰 = 見送り)
+  - タブの帯 (タブ・▶・ヒント) は、下へ送っても上に残る (position: sticky)
+  - 写したら #data の JSON (軸・帯・版・凡例・節と行) と、図の下の要点・前提の文を差し替える。図・表・凡例・タブは #data から描く
+  - 題材は架空 (あるチームが新しい会員ページを出すまでの線表)。#plan-<版の id> の URL で、その版から開く
+  - 部品ごとの説明は references/selection-mode.md の「版を見比べる見本」。動きを減らす設定・aria・キーボード操作の行は削らない
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>線表の見比べ: 第 1 版 → 第 2 版</title>
+<style>
+:root { color-scheme: light dark;
+  --bg: #ffffff; --fg: #1f1f1e; --muted: #57564f; --faint: #8a8985; --grid: #e4e3df; --band: #f6f6f3; --cur: #fff4cc;
+  --hol: #e9e8e3; --note-bg: #eef4ff; --tab-on: #2563eb; --focus: #d97706;
+  --blue: #2a78d6; --orange: #e2622b; --purple: #7a5af5; --green: #16a06d; --gray: #8a8985;
+  --red: #d93b3a; --redbg: #fde4e3; --ok: #0e6b49; --okbg: #c9eedd; --purplebg: #ece7fe; --graybg: #e9e8e3; --wip: #a15c00; }
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #1b1b1a; --fg: #ecebe7; --muted: #c2c0ba; --faint: #94928c; --grid: #3a3936; --band: #242422; --cur: #3b3520;
+  --hol: #302f2b; --note-bg: #14202e; --tab-on: #3b6fd4; --focus: #f2b632;
+  --blue: #5a9bf0; --orange: #f08356; --purple: #9c84ff; --green: #3cc994; --gray: #9a9893;
+  --red: #ff6b6a; --redbg: #4a2322; --ok: #5fd6a4; --okbg: #1d3a2e; --purplebg: #2e2748; --graybg: #34332f; --wip: #f2b632; } }
+* { box-sizing: border-box; }
+html { scroll-padding-top: var(--bar-h, 64px); }   /* #… で移った先とフォーカスした所を、上に残る帯の下に隠さない (--bar-h は JS が帯の高さで書く) */
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 system-ui, "Noto Sans JP", sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 16px 16px 48px; }
+h1 { font-size: 20px; margin: 4px 0 2px; }
+h2 { font-size: 17px; margin: 28px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--grid); }
+.lead { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+/* タブの帯: 下へ送っても上に残す。main の左右の padding を負の margin で覆い、帯の左右から下の中身が透けないようにする。
+   帯の祖先には overflow (hidden・auto・scroll) を付けない (付けると、その箱の中でしか貼り付かない) */
+.bar-top { position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center;
+  margin: 0 -16px 10px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--grid); }
+/* タブは 1 つの枠に並べ、選んだ版だけを塗る (2 つなら、セグメントコントロールとも呼ぶ見た目) */
+[role=tablist] { display: inline-flex; border: 1px solid var(--grid); border-radius: 10px; overflow: hidden; }
+[role=tab] { font: inherit; font-size: 14px; padding: 6px 14px; border: 0; background: transparent; color: var(--fg); cursor: pointer; }
+[role=tab] + [role=tab] { border-left: 1px solid var(--grid); }
+[role=tab][aria-selected=true] { background: var(--tab-on); color: #fff; font-weight: 700; }
+#play { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--grid); border-radius: 10px;
+  background: transparent; color: var(--fg); cursor: pointer; }
+button:focus-visible, .figbox:focus-visible, summary:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+.hint { color: var(--muted); font-size: 13px; }
+@media (max-width: 600px) { .hint { display: none; } }   /* 狭い幅では帯を低く保つ (← → は使わず、枠と札の意味は凡例にもある) */
+.legend { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.legend i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+.legend .k-ghost { background: none; border: 1.5px dashed var(--muted); }
+.legend .k-chip { width: 22px; border-radius: 5px; background: var(--redbg); }
+.legend .k-today { width: 2px; height: 14px; vertical-align: -3px; border-radius: 0; background: var(--red); }
+.legend .k-hol { background: var(--hol); }
+/* 狭い幅では図の枠を横に送る (文字が読めないほど縮めない) */
+.figbox { border: 1px solid var(--grid); border-radius: 10px; overflow-x: auto; }
+#tl { display: block; width: 100%; min-width: 1000px; height: auto; font-family: system-ui, "Noto Sans JP", sans-serif; }
+.c-gray { --c: var(--gray); } .c-blue { --c: var(--blue); } .c-orange { --c: var(--orange); }
+.c-purple { --c: var(--purple); } .c-green { --c: var(--green); }
+#tl text { fill: var(--fg); }
+#tl .ver { font-size: 14px; font-weight: 700; }
+#tl .mon { font-size: 12px; fill: var(--muted); }
+#tl .spn { font-size: 10px; fill: var(--faint); text-anchor: middle; }
+#tl .grid { stroke: var(--grid); }
+#tl .sp { fill: transparent; }
+#tl .sp.even { fill: var(--band); }
+#tl .sp.cur { fill: var(--cur); }
+#tl .hol { fill: var(--hol); }
+#tl .goal rect { fill: var(--okbg); }
+#tl .goal text { font-size: 11px; fill: var(--ok); }
+#tl .sec { font-size: 13.5px; font-weight: 700; }
+#tl .sec-line { stroke: var(--muted); }
+#tl .lab { font-size: 12.5px; }
+#tl .tag { font-size: 11px; fill: var(--faint); text-anchor: end; }
+#tl .bar { fill: var(--c); }
+#tl .bar.done { fill-opacity: .45; }
+#tl .ghost { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 3 3; }
+#tl .val { font-size: 11px; fill: var(--muted); stroke: var(--bg); stroke-width: 3px; paint-order: stroke; }   /* 縁取りで、棒や枠に重なっても読める */
+#tl .mark { font-size: 11px; font-weight: 700; }
+#tl .mark.done { fill: var(--ok); }
+#tl .mark.wip { fill: var(--wip); }
+#tl .chip text { font-size: 10.5px; font-weight: 700; text-anchor: middle; }
+#tl .chip.late rect { fill: var(--redbg); } #tl .chip.late text { fill: var(--red); }
+#tl .chip.ok rect { fill: var(--okbg); } #tl .chip.ok text { fill: var(--ok); }
+#tl .chip.new rect { fill: var(--purplebg); } #tl .chip.new text { fill: var(--purple); }
+#tl .chip.drop rect { fill: var(--graybg); } #tl .chip.drop text { fill: var(--muted); }
+#tl .today line { stroke: var(--red); stroke-width: 2; }
+#tl .today text { font-size: 11.5px; font-weight: 700; fill: var(--red); }
+.ready #tl .info, .ready #tl .today text { transition: opacity .25s ease; }
+.ready #tl .lab, .ready #tl .sp { transition: opacity .4s ease, fill .4s ease; }
+.ready #tl .bar { transition: fill-opacity .4s ease; }   /* 棒の位置・幅・opacity は JS がコマごとに書くので、transition を付けない (遅れて追う) */
+ul.key { margin: 12px 0; padding-left: 20px; font-size: 14px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 13.5px; }
+th, td { border-bottom: 1px solid var(--grid); padding: 5px 8px; text-align: left; vertical-align: top; }
+thead th { color: var(--muted); font-weight: 400; }
+tbody th { padding-top: 12px; }
+.ready td, .ready th { transition: background .4s ease; }
+th.on, td.on { background: var(--note-bg); }   /* 選んだ版の列 */
+td.d { font-weight: 700; white-space: nowrap; }
+td.d.late { color: var(--red); } td.d.ok { color: var(--ok); } td.d.new { color: var(--purple); } td.d.drop { color: var(--muted); }
+details { margin-top: 14px; font-size: 13.5px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important;
+    transition-duration: .01ms !important; transition-delay: 0s !important;
+  }
+}
+</style>
+</head>
+<body>
+<main>
+<h1>線表の見比べ: 第 1 版 → 第 2 版</h1>
+<p class="lead">あるチームが新しい会員ページを出すまでの線表 (架空の見本)。第 2 版で、遅れ・足した作業・見送った作業を入れて引き直した。</p>
+
+<!-- タブの帯: 下へ送っても上に残す (CSS の .bar-top)。タブは #data の VERSIONS から JS が作る -->
+<div class="bar-top" id="bar">
+  <div role="tablist" aria-label="版" id="tabs"></div>
+  <!-- ▶ は 1 回だけ流す (いちばん古い版へ戻し、少し置いてから新しい版へ順に動かす)。文言は変わらないので aria-pressed は付けない -->
+  <button type="button" id="play">▶ before → after を動かす</button>
+  <span class="hint">← → でも切り替えられる。点線の枠が前の版の位置、札が終わりのずれ</span>
+</div>
+<div class="legend" id="legend">
+  <!-- 色の見本は #data の LEGEND から JS が頭に足す -->
+  <span><i class="k-ghost"></i>点線の枠 = 前の版の位置</span>
+  <span><i class="k-chip"></i>札 = 終わりのずれ (赤 遅れ・緑 前倒しかずれ無し・紫 新規・灰 見送り)</span>
+  <span><i class="k-today"></i>赤い縦線 = その版を引いた日</span>
+  <span><i class="k-hol"></i>灰色の帯 = 休み</span>
+</div>
+
+<div id="view" role="tabpanel">
+<div class="figbox" role="region" aria-label="線表の図 (横に送れる)" tabindex="0">
+<!-- 押せる物が無いので role="img"。日付とずれは、下の表でも読める -->
+<svg id="tl" role="img" aria-label="線表の図。行ごとの日付と終わりのずれは、下の表にもある"></svg>
+</div>
+</div>
+
+<ul class="key">
+  <li>会員ページの項目決めが 2 週遅れ (5/9 → 5/23)、会員ページを作る・結合テスト・β版がそろって 2 週後ろへずれた。β版は 7/25 → 8/8 で、出したい月 (7 月) を外れる</li>
+  <li>第 2 版で通知 (6/16〜7/4) を足し、多言語対応は見送った。管理画面は検索を次の版へ回し、1 週前倒しになった</li>
+  <li>ずれ無しは、画面の流れと移行の準備の 2 つ</li>
+</ul>
+
+<h2>行ごとの比べ</h2>
+<div class="tablewrap"><table id="cmp"></table></div>
+
+<details>
+<summary>引き方 (前提)</summary>
+<ul>
+  <li>日付は暦日で数え、休み (4/26〜5/6・8/9〜8/17) も棒に含めた</li>
+  <li>スプリントは 4/7 から 2 週ごと。黄色の列は、その版を引いた日のスプリント</li>
+  <li>架空の見本で、どの案件の線表でもない</li>
+</ul>
+</details>
+</main>
+
+<!-- データ: 軸 (AXIS)・帯 (BANDS。hol = 休み・goal = 目標の期間)・版 (VERSIONS。古い順)・凡例 (LEGEND)・節と行 (SECTIONS)。
+     行は版の id ごとに {from, to, state?, note?} か null (その版に無い行) を持つ。state は done (済) か wip (進行中)。
+     tag は版で変わらない短い札 (優先度など)。color は LEGEND の色 (gray・blue・orange・purple・green) -->
+<script type="application/json" id="data">
+{"AXIS": {"from": "2025-04-07", "to": "2025-09-28", "sprint": {"from": "2025-04-07", "days": 14, "name": "S"}},
+ "BANDS": [{"kind": "hol", "from": "2025-04-26", "to": "2025-05-06"},
+           {"kind": "hol", "from": "2025-08-09", "to": "2025-08-17"},
+           {"kind": "goal", "from": "2025-07-01", "to": "2025-07-31", "label": "β版を出したい月 (7 月)"}],
+ "VERSIONS": [{"id": "before", "tab": "before: 第 1 版 (4/7)", "title": "第 1 版 (4/7 に合意)", "asOf": "2025-04-07"},
+              {"id": "after", "tab": "after: 第 2 版 (5/19)", "title": "第 2 版 (5/19 に引き直した)", "asOf": "2025-05-19"}],
+ "LEGEND": [{"color": "gray", "label": "共通"}, {"color": "blue", "label": "ログイン"}, {"color": "orange", "label": "会員ページ"},
+            {"color": "purple", "label": "通知 (第 2 版で足した)"}, {"color": "green", "label": "出す"}],
+ "SECTIONS": [
+  {"title": "決める", "rows": [
+   {"label": "画面の流れを決める", "tag": "必須", "color": "gray",
+    "before": {"from": "2025-04-07", "to": "2025-04-18"}, "after": {"from": "2025-04-07", "to": "2025-04-18", "state": "done"}},
+   {"label": "ログインの方式を決める", "tag": "必須", "color": "blue",
+    "before": {"from": "2025-04-14", "to": "2025-04-25"}, "after": {"from": "2025-04-14", "to": "2025-05-02", "state": "done"}},
+   {"label": "会員ページの項目を決める", "tag": "必須", "color": "orange",
+    "before": {"from": "2025-04-21", "to": "2025-05-09"}, "after": {"from": "2025-04-28", "to": "2025-05-23", "state": "wip"}}]},
+  {"title": "作る", "rows": [
+   {"label": "ログイン", "tag": "必須", "color": "blue",
+    "before": {"from": "2025-05-07", "to": "2025-06-06"}, "after": {"from": "2025-05-12", "to": "2025-06-13", "state": "wip"}},
+   {"label": "会員ページ", "tag": "必須", "color": "orange",
+    "before": {"from": "2025-05-12", "to": "2025-06-27"}, "after": {"from": "2025-05-26", "to": "2025-07-11"}},
+   {"label": "通知", "tag": "任意", "color": "purple",
+    "before": null, "after": {"from": "2025-06-16", "to": "2025-07-04", "note": "メールだけ"}},
+   {"label": "管理画面", "tag": "必須", "color": "gray",
+    "before": {"from": "2025-06-09", "to": "2025-07-11"}, "after": {"from": "2025-06-09", "to": "2025-07-04", "note": "検索は次の版へ"}},
+   {"label": "多言語対応", "tag": "任意", "color": "gray",
+    "before": {"from": "2025-06-23", "to": "2025-07-11"}, "after": null}]},
+  {"title": "確かめて出す", "rows": [
+   {"label": "結合テスト", "tag": "必須", "color": "green",
+    "before": {"from": "2025-06-30", "to": "2025-07-18"}, "after": {"from": "2025-07-14", "to": "2025-08-01"}},
+   {"label": "移行の準備", "tag": "必須", "color": "green",
+    "before": {"from": "2025-07-07", "to": "2025-07-25"}, "after": {"from": "2025-07-07", "to": "2025-07-25"}},
+   {"label": "β版を出す", "tag": "必須", "color": "green",
+    "before": {"from": "2025-07-22", "to": "2025-07-25"}, "after": {"from": "2025-08-04", "to": "2025-08-08"}}]}]}
+</script>
+<script>
+(() => {
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const sv = (tag, attrs, parent, text) => {   // SVG の要素を作って parent に足す
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  parent.append(e);
+  return e;
+};
+const nextFrame = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+const { AXIS, BANDS, VERSIONS, LEGEND, SECTIONS } = JSON.parse($("#data").textContent);
+
+// ---- 日付と座標 (日付は UTC の暦日で数える。夏時間でずれない) ----
+const DAY = 864e5;
+const ms = s => Date.parse(`${s}T00:00:00Z`);
+const days = (a, b) => Math.round((ms(b) - ms(a)) / DAY);
+const addDays = (s, n) => new Date(ms(s) + n * DAY).toISOString().slice(0, 10);
+const md = s => { const d = new Date(ms(s)); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
+const range = r => `${md(r.from)}〜${md(r.to)}${r.note ? ` · ${r.note}` : ""}`;
+const W = 1200, LX = 24, TAGX = 300, X0 = 316, X1 = W - 20, ROW = 28, BH = 16;   // 図の幅・行の名前・状態の列・棒を描く範囲
+const span = days(AXIS.from, AXIS.to) + 1, PX = (X1 - X0) / span;
+const xAt = s => X0 + Math.max(0, Math.min(days(AXIS.from, s), span)) * PX;
+const boxOf = r => r ? { x: xAt(r.from), w: Math.max(xAt(addDays(r.to, 1)) - xAt(r.from), 2) } : null;   // to の日の終わりまで
+
+// 前の版と比べた終わりのずれ (札)。無い行は新規・見送り、7 日未満は日、ほかは週で出す
+function shift(p, c) {
+  if (!p && !c) return null;
+  if (!p) return { text: "新規", kind: "new" };
+  if (!c) return { text: "見送り", kind: "drop" };
+  const d = days(p.to, c.to), a = Math.abs(d);
+  if (!d) return { text: "ずれ無し", kind: "ok" };
+  const n = a < 7 ? `${a} 日` : `${a % 7 ? (a / 7).toFixed(1) : a / 7} 週`;
+  return { text: `${d > 0 ? "+" : "−"}${n}`, kind: d > 0 ? "late" : "ok" };
+}
+
+// ---- 図を #data から組む ----
+const svg = $("#tl");
+let y = 104;   // 行の始まり (上は版の名前・帯・月・スプリントの段)
+const layout = SECTIONS.map(s => {
+  const head = y; y += 28;
+  const rows = s.rows.map(r => { const at = y; y += ROW; return { ...r, y: at }; });
+  y += 6;
+  return { title: s.title, head, rows };
+});
+const YB = y, H = YB + 30;
+svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+const bg = sv("g", { class: "bg" }, svg);   // 奥から: スプリントの列 → 休み → 名前と月の線 (名前を帯で隠さない)
+const sprints = [];
+for (let k = 0, s = AXIS.sprint.from; ms(s) <= ms(AXIS.to); k++, s = addDays(s, AXIS.sprint.days)) {
+  const x = xAt(s), x2 = xAt(addDays(s, AXIS.sprint.days));
+  const r = sv("rect", { class: k % 2 ? "sp" : "sp even", x, y: 78, width: x2 - x, height: YB - 78 }, bg);
+  sprints.push({ from: s, to: addDays(s, AXIS.sprint.days - 1), r, mid: (x + x2) / 2, name: `${AXIS.sprint.name}${k + 1}` });
+}
+for (const b of BANDS) {
+  const bx = boxOf(b);
+  if (b.kind === "hol") sv("rect", { class: "hol", x: bx.x, y: 78, width: bx.w, height: YB - 78 }, bg);
+  if (b.kind === "goal") {
+    const g = sv("g", { class: "goal" }, bg);
+    sv("rect", { x: bx.x, y: 36, width: bx.w, height: 15, rx: 3 }, g);
+    sv("text", { x: bx.x + 6, y: 47.5 }, g, b.label);
+  }
+}
+for (const s of sprints) sv("text", { class: "spn", x: s.mid, y: 94 }, bg, s.name);
+for (let m = AXIS.from; ms(m) <= ms(AXIS.to); m = addDays(m, 32).slice(0, 8) + "01") {   // 月の頭ごとに線と名前
+  const first = m === AXIS.from, d = new Date(ms(m)), x = xAt(m);
+  if (!first) sv("line", { class: "grid", x1: x, x2: x, y1: 58, y2: YB }, bg);
+  sv("text", { class: "mon", x: x + 4, y: 70 }, bg, first ? `${d.getUTCFullYear()} 年 ${d.getUTCMonth() + 1} 月` : `${d.getUTCMonth() + 1} 月`);
+}
+const verText = sv("text", { class: "ver", x: LX, y: 24 }, svg, "");
+const today = sv("g", { class: "today" }, svg);   // その版を引いた日の縦線。行より先に描き、棒と文字の奥に置く
+const todayLine = sv("line", { y1: 78, y2: YB }, today);
+const todayText = sv("text", { y: YB + 18 }, today, "");
+let todayX = X0;
+
+const rows = [];
+for (const s of layout) {
+  sv("text", { class: "sec", x: LX, y: s.head + 16 }, svg, s.title);
+  sv("line", { class: "sec-line", x1: LX, x2: W - LX, y1: s.head + 22, y2: s.head + 22 }, svg);
+  for (const r of s.rows) {
+    const g = sv("g", { class: "row" }, svg);
+    const lab = sv("text", { class: "lab", x: LX + 12, y: r.y + 12.5 }, g, r.label);
+    if (r.tag) sv("text", { class: "tag", x: TAGX, y: r.y + 12.5 }, g, r.tag);
+    const ghost = sv("rect", { class: "ghost", y: r.y, height: BH, rx: 4 }, g);
+    const bar = sv("rect", { class: `bar c-${r.color}`, y: r.y, height: BH, rx: 4 }, g);
+    const info = sv("g", { class: "info" }, g);
+    const mark = sv("text", { class: "mark", y: r.y + 12 }, info, "");
+    const val = sv("text", { class: "val", y: r.y + 12 }, info, "");
+    const chip = sv("g", { class: "chip" }, info);
+    const chipBox = sv("rect", { y: r.y + 0.5, height: 15, rx: 7.5 }, chip);
+    const chipText = sv("text", { y: r.y + 12 }, chip, "");
+    const first = boxOf(VERSIONS.map(v => r[v.id]).find(Boolean));   // 無い版の棒は、ある版の頭に幅 0 で置く
+    rows.push({ r, lab, ghost, bar, info, mark, val, chip, chipBox, chipText,
+                now: { x: first?.x ?? X0, w: 0, op: 0 }, gop: 0 });
+  }
+}
+
+// ---- 凡例・タブ・表も #data から ----
+LEGEND.slice().reverse().forEach(l => {
+  const s = el("span"); s.append(el("i", `c-${l.color}`), l.label);
+  $("#legend").prepend(s);
+});
+const tabs = VERSIONS.map(v => {
+  const b = el("button", null, v.tab);
+  for (const [k, val] of Object.entries({ type: "button", role: "tab", id: `tab-${v.id}`, "aria-controls": "view",
+                                          "aria-selected": "false", tabindex: "-1" })) b.setAttribute(k, val);
+  $("#tabs").append(b);
+  return b;
+});
+{
+  const head = el("tr");
+  head.append(el("th", null, "行"));
+  VERSIONS.forEach(v => { const th = el("th", null, v.title); th.dataset.v = v.id; head.append(th); });
+  head.append(el("th", null, "終わりのずれ"));
+  const body = el("tbody");
+  const [prev, last] = VERSIONS.slice(-2);
+  for (const s of SECTIONS) {
+    const tr = el("tr"), th = el("th", null, s.title);
+    th.colSpan = VERSIONS.length + 2; tr.append(th); body.append(tr);
+    for (const r of s.rows) {
+      const tr = el("tr");
+      tr.append(el("td", null, r.label));
+      VERSIONS.forEach(v => { const td = el("td", null, r[v.id] ? range(r[v.id]) : "—"); td.dataset.v = v.id; tr.append(td); });
+      const sh = VERSIONS.length > 1 ? shift(r[prev.id], r[last.id]) : null;
+      tr.append(el("td", `d ${sh?.kind ?? ""}`, sh?.text ?? ""));
+      body.append(tr);
+    }
+  }
+  const thead = el("thead"); thead.append(head);
+  $("#cmp").append(thead, body);
+}
+
+// ---- 版を切り替える: 棒は今の位置から新しい位置へ動かし、文字と札は動き終えてから出す ----
+let cur = -1, anim = 0, timer = 0;
+const ease = k => k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+
+function placeInfo(o, i) {   // その版の文字・札を、棒 (と前の版の枠) の右 → 左 → 中の順に収まる所へ置く
+  const c = o.r[VERSIONS[i].id], p = i > 0 ? o.r[VERSIONS[i - 1].id] : undefined;
+  const b = boxOf(c), pb = i > 0 ? boxOf(p) : null, ch = i > 0 ? shift(p, c) : null;
+  o.mark.textContent = c?.state === "done" ? "✓ 済" : c?.state === "wip" ? "● 進行中" : "";
+  o.mark.setAttribute("class", `mark ${c?.state ?? ""}`);
+  o.val.textContent = c ? range(c) : pb ? `前の版: ${range(p)}` : "";
+  o.chip.setAttribute("class", `chip ${ch?.kind ?? ""}`);
+  o.chip.style.display = ch ? "" : "none";   // 測る前に出す (隠した要素の幅は 0 になる)
+  o.chipText.textContent = ch?.text ?? "";
+  const gap = 6, mw = o.mark.textContent ? o.mark.getComputedTextLength() + 4 : 0;
+  const vw = o.val.textContent ? o.val.getComputedTextLength() : 0, cw = ch ? o.chipText.getComputedTextLength() + 14 : 0;
+  const total = mw + vw + (vw && cw ? gap : 0) + cw;
+  const all = [b, pb].filter(Boolean);
+  if (!all.length || !total) return;
+  const L = Math.min(...all.map(a => a.x)), R = Math.max(...all.map(a => a.x + a.w));
+  let x = R + gap <= W - 12 - total ? R + gap : L - gap - total >= X0 ? L - gap - total : (b ?? pb).x + 6;
+  o.mark.setAttribute("x", x); x += mw;
+  o.val.setAttribute("x", x); x += vw + (vw && cw ? gap : 0);
+  o.chipBox.setAttribute("x", x); o.chipBox.setAttribute("width", cw);
+  o.chipText.setAttribute("x", x + cw / 2);
+}
+function showTexts(i) {
+  rows.forEach(o => { placeInfo(o, i); o.info.style.opacity = 1; });
+  todayText.style.opacity = 1;
+}
+
+function go(i, dur = 900) {
+  cancelAnimationFrame(anim);
+  const v = VERSIONS[i], same = i === cur;
+  cur = i;
+  tabs.forEach((b, j) => { b.setAttribute("aria-selected", String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+  $("#view").setAttribute("aria-labelledby", tabs[i].id);
+  $$("#cmp [data-v]").forEach(c => c.classList.toggle("on", c.dataset.v === v.id));   // 表の、選んだ版の列
+  verText.textContent = `表示中: ${v.title}`;
+  sprints.forEach(s => s.r.classList.toggle("cur", !!v.asOf && ms(s.from) <= ms(v.asOf) && ms(v.asOf) <= ms(s.to)));
+  try { history.replaceState(null, "", `#plan-${v.id}`); } catch {}   // 埋め込み先では使えないことがある
+  // 動かす前の値 (今の位置) と行き先を控える。途中で別の版を選んでも、今の位置から動き直す
+  const plan = rows.map(o => {
+    const c = o.r[v.id], b = boxOf(c), pb = i > 0 ? boxOf(o.r[VERSIONS[i - 1].id]) : null;
+    o.lab.style.opacity = c ? 1 : .35;   // その版に無い行は名前を薄く
+    o.bar.classList.toggle("done", c?.state === "done");
+    const moved = pb && o.ghost.getAttribute("x") !== String(pb.x);   // 枠の場所が変わるなら、新しい場所で 0 から出す
+    if (pb) { o.ghost.setAttribute("x", pb.x); o.ghost.setAttribute("width", pb.w); }
+    if (!same) o.info.style.opacity = 0;
+    return { o, a: { ...o.now }, b: b ? { x: b.x, w: b.w, op: 1 } : { x: o.now.x, w: 0, op: 0 },   // 無い版では幅 0 へ縮めて消す
+             ga: moved ? 0 : o.gop, gb: pb ? 1 : 0 };
+  });
+  const ta = todayX, tb = v.asOf ? xAt(v.asOf) : todayX;
+  todayText.style.opacity = same ? 1 : 0;
+  todayText.textContent = v.asOf ? `${md(v.asOf)} 時点` : "";
+  today.style.display = v.asOf ? "" : "none";
+  const frame = k => {
+    const e = ease(k);
+    for (const { o, a, b, ga, gb } of plan) {
+      o.now = { x: a.x + (b.x - a.x) * e, w: a.w + (b.w - a.w) * e, op: a.op + (b.op - a.op) * e };
+      o.bar.setAttribute("x", o.now.x.toFixed(1));
+      o.bar.setAttribute("width", Math.max(o.now.w, 0).toFixed(1));
+      o.bar.style.opacity = o.now.op;
+      o.gop = ga + (gb - ga) * e;
+      o.ghost.style.opacity = o.gop;
+    }
+    todayX = ta + (tb - ta) * e;
+    todayLine.setAttribute("x1", todayX); todayLine.setAttribute("x2", todayX);
+    todayText.setAttribute("x", todayX + 4);
+  };
+  const t = reduce.matches || same ? 0 : dur;   // 動きを減らす設定では、終わりの姿をすぐ出す
+  if (!t) { frame(1); showTexts(i); return; }
+  const t0 = performance.now();
+  const step = now => {
+    const k = Math.min(1, (now - t0) / t);
+    frame(k);
+    if (k < 1) anim = requestAnimationFrame(step); else { anim = 0; showTexts(i); }
+  };
+  anim = requestAnimationFrame(step);
+}
+
+// ---- 入口: どこから選んでも、先に ▶ の続きを止めてから go を呼ぶ ----
+const stopReplay = () => { clearTimeout(timer); timer = 0; };
+tabs.forEach((b, i) => {
+  b.addEventListener("click", () => { stopReplay(); go(i); });
+  b.addEventListener("keydown", e => {
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault(); stopReplay();
+    const j = (to + tabs.length) % tabs.length;
+    go(j); tabs[j].focus();
+  });
+});
+$("#play").addEventListener("click", () => {   // いちばん古い版へ一気に戻し、少し置いてから新しい版へ順に動かす
+  stopReplay();
+  go(0, 0);
+  let k = 1;
+  const next = () => {
+    go(k, 1600);
+    k += 1;
+    timer = k < VERSIONS.length ? setTimeout(next, reduce.matches ? 0 : 2300) : 0;
+  };
+  if (VERSIONS.length > 1) timer = setTimeout(next, reduce.matches ? 0 : 700);
+});
+
+// タブの帯の高さを --bar-h に書く (帯は狭い幅で 2 段になる。#… で移った先とフォーカスした所を、帯の下に隠さない)
+const bar = $("#bar");
+new ResizeObserver(() => document.documentElement.style.setProperty("--bar-h", `${bar.offsetHeight + 8}px`)).observe(bar);
+
+// 開いた時点で意味のある状態にする。#plan-before のような URL ではその版から開き、既定はいちばん新しい版
+const h = VERSIONS.findIndex(v => location.hash === `#plan-${v.id}`);
+go(h >= 0 ? h : VERSIONS.length - 1, 0);
+document.fonts?.ready.then(() => rows.forEach(o => placeInfo(o, cur)));   // 字体がそろってから、文字の幅を測り直す
+nextFrame(() => document.body.classList.add("ready"));   // 初めの表示では transition を走らせない
+})();
+</script>
+</body>
+</html>

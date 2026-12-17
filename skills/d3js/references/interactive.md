@@ -8,7 +8,7 @@
 
 1. ページのディレクトリ（`index.html` と `assets/` を置く所）を作り、そのパスを `dir` にする。
    [cc-pages](https://github.com/pollenjp/cc-pages) を使うなら、standalone のページを作って返った `dir` を使う
-   （`pjp-cc-page` skill があれば、その手順に `--mode standalone` を付ける）
+   （`pjp:cc-page` skill があれば、その手順に `--mode standalone` を付ける）
 
    ```sh
    cc-pages new --session "$CLAUDE_CODE_SESSION_ID" --mode standalone \
