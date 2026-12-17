@@ -179,9 +179,11 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
 
 ### skill に flake を持たせる
 
-skill の `scripts/` の script が手元に無いツールを要求するなら、**nix flake → mise → system** の順に用意の手段を考える
-(`pip install`・`npm install -g`・`apt install` で入れない)。skill に閉じた道具は、skill のディレクトリに `flake.nix` と
-**`flake.lock`** を置く (`pjp-d3js`・`pjp-drawio`・`pjp-plantuml` の形。細部は skill `pjp-nix-flake`)。
+skill の `scripts/` の script が手元に無いツールを要求するなら、**mise → nix flake → system** の順に用意の手段を考える
+(`pip install`・`npm install -g`・`apt install` で入れない)。mise で入る道具だけなら、skill のディレクトリに `mise.toml`
+(版を全部の桁まで固定) と `mise.lock` を置き、script から `mise exec -C <skill のディレクトリ> -- …` で起こす (skill
+`pjp-nix-flake` の `references/mise.md`)。mise で用意できないもの (Chromium・フォントなど) を要る skill は、skill のディレクトリに
+`flake.nix` と **`flake.lock`** を置く (`pjp-d3js`・`pjp-drawio`・`pjp-plantuml` の形。細部は skill `pjp-nix-flake`)。下は flake の形。
 
 - script は、PATH に道具が無ければ skill のディレクトリを `path:` で読んで devShell に入り直す (素のパスは、nix によっては
   repo 全体を `/nix/store` へ写す)。`readlink -f "$0"` で実体まで解いてから skill のディレクトリを取り、印を付けて 1 回だけにする

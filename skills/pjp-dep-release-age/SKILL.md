@@ -30,6 +30,7 @@ description: 依存パッケージを入れる・更新する・プロジェク�
 | bun 1.3+ | `[install] minimumReleaseAge` / 除外 `minimumReleaseAgeExcludes` | `bunfig.toml` | `604800` (秒) |
 | uv | `exclude-newer` (相対指定) / 個別 `exclude-newer-package` | `pyproject.toml` の `[tool.uv]` | `"1 week"` |
 | cargo | **未対応** (RFC 3923 が進行中) | — | lockfile 更新時に版の公開日を目視 |
+| mise (道具・言語ランタイム) | `minimum_release_age` | `mise.toml` の `[settings]` (trust が要る) | `"7d"` (pjp-nix-flake の `references/mise.md`) |
 | nix flake | pjp-nix-flake の flake-lock-age | — | 7 日 (そちらを読む) |
 
 対応状況は動きが速い。表と違う挙動を見たら公式 docs を確認してから直す。
