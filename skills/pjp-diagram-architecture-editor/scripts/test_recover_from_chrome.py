@@ -3,6 +3,8 @@
 新プレフィックス `arch-diagram-editor:` (GitHub Pages origin・file://) と旧プレフィックス `pjp-arch-editor:` の両方を検証する。
 """
 
+from __future__ import annotations
+
 import contextlib
 import io
 import json

@@ -118,11 +118,16 @@ JSON に誤りがあれば画面内に誤りの一覧が出る。直して保存
 
 ネットワーク無しの環境で 1 ファイル HTML を配布したいとき、またはエージェントがヘッドレスブラウザで SVG・PNG・before/after 比較 (`compare.html` / `compare.gif`) を自動書き出ししたいときは、正本 OSS repo **`pollenjp/arch-diagram-editor`** の CLI を使う。
 
-手元に無ければ取得 (または更新) する:
+手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。ghq は無くてよい:
 
 ```sh
+# ghq があれば (打ち直すと最新に更新する)
 ghq get -u https://github.com/pollenjp/arch-diagram-editor
 OSS_DIR="$(ghq root)/github.com/pollenjp/arch-diagram-editor"
+
+# ghq が無ければ、好きな所に clone する (更新は git -C "${OSS_DIR}" pull)
+OSS_DIR="${HOME}/src/arch-diagram-editor"
+git clone https://github.com/pollenjp/arch-diagram-editor "${OSS_DIR}"
 ```
 
 ```sh
@@ -141,7 +146,8 @@ OSS_DIR="$(ghq root)/github.com/pollenjp/arch-diagram-editor"
 
 ```powershell
 # Windows (PowerShell 5.1 / 7)
-$OssDir = Join-Path (ghq root) 'github.com\pollenjp\arch-diagram-editor'
+$OssDir = Join-Path (ghq root) 'github.com\pollenjp\arch-diagram-editor'   # ghq があれば
+# ghq が無ければ: git clone https://github.com/pollenjp/arch-diagram-editor "$HOME\src\arch-diagram-editor"; $OssDir = "$HOME\src\arch-diagram-editor"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\build.ps1" "$env:LOCALAPPDATA\pjp-diagram-architecture-editor\<id>\<id>.json"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" -Align -Compare -Out <dir> before.json after.json
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" -Route -WriteJson -Out <dir> <図>.json

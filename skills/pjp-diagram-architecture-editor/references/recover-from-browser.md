@@ -49,4 +49,4 @@ python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key pjp-arch-editor:
 
 2. `chromium --headless=new --no-sandbox --user-data-dir=<空のディレクトリ> --virtual-time-budget=5000 --dump-dom file://<写し>` で開き、
    `pre#diff` の中身を読む (HTML の実体参照 `&lt;` などを戻す)。Chromium が手元に無ければ OSS repo の `nix/` devShell を使う
-   (`nix develop "path:$(ghq root)/github.com/pollenjp/arch-diagram-editor/nix" --command chromium …`)
+   (`nix develop "path:${OSS_DIR}/nix" --command chromium …`。`OSS_DIR` は OSS repo を置いた所で、取り方は SKILL.md の (b'))

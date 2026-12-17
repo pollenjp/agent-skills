@@ -107,6 +107,6 @@ script は `#file=` で開くとき、写せればパスをクリップボード
 
 この skill を置いた repo の root で `python3 -m unittest discover -s skills/pjp-diagram-architecture-editor/scripts` を打つと、
 `test_open.py` と `test_recover_from_chrome.py` が流れる (URL の組み立て・上限で `#file=` に替わる・`--print`・画面の無いマシン・偽の `xdg-open` と
-`xclip`・`--step` の `&step=N` と範囲の外・WSL で open.ps1 に `-Step` を渡す)。open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。
+`xclip`・`--step` の `&step=N` と範囲の外・WSL で open.ps1 に `-Step` を渡す・python3 も jq も無いときの案内)。open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。
 nix があれば `nix shell nixpkgs#powershell --command python3 -m unittest discover -s skills/pjp-diagram-architecture-editor/scripts` で
 open.ps1 の分も流せる。

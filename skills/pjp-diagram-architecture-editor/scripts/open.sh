@@ -236,18 +236,24 @@ if [[ ! -f ${json_path} ]]; then
   exit 1
 fi
 
-# JSON として読めるかを python3 か jq で見る。どちらも無ければ repo の道具の flake (nix/) へ入り直す
+# JSON として読めるかを python3 か jq で見る。どちらも無ければ、この skill を置いた repo の道具の flake (scripts/ から
+# 3 つ上の nix/。skills/<名前>/scripts/ の形の repo の clone から打ったときだけある) へ入り直す。plugin などで別の所に
+# 配った skill には nix/ が無いので、入り直さずに python3 か jq を入れるよう出す
 if ! have python3 && ! have jq; then
-  if [[ -z ${PJP_ARCH_EDITOR_OPEN_REEXEC:-} ]] && have nix; then
-    export PJP_ARCH_EDITOR_OPEN_REEXEC=1
+  flake_dir=""
+  if [[ -f ${here}/../../../nix/flake.nix ]]; then
     # cd を && でつなぐ (; でつなぐと、cd が落ちたときに今のディレクトリを flake として読む)
-    flake_dir=$(cd -- "${here}/../../../nix" &>/dev/null && pwd -P) || {
-      echo "open.sh: 道具の flake のディレクトリがありません: ${here}/../../../nix" >&2
-      exit 1
-    }
+    flake_dir=$(cd -- "${here}/../../../nix" &>/dev/null && pwd -P) || flake_dir=""
+  fi
+  if [[ -n ${flake_dir} && -z ${PJP_ARCH_EDITOR_OPEN_REEXEC:-} ]] && have nix; then
+    export PJP_ARCH_EDITOR_OPEN_REEXEC=1
     exec nix develop "path:${flake_dir}" --command "$0" "${orig_args[@]}"
   fi
-  echo "open.sh: JSON を確かめる python3 も jq も見つかりません (nix があれば devShell へ入り直します)" >&2
+  if [[ -n ${flake_dir} && -z ${PJP_ARCH_EDITOR_OPEN_REEXEC:-} ]]; then
+    echo "open.sh: JSON を確かめる python3 も jq も見つかりません。python3 か jq を入れてください (nix があれば ${flake_dir} の devShell へ入り直します)" >&2
+  else
+    echo "open.sh: JSON を確かめる python3 も jq も見つかりません。python3 か jq を入れてください" >&2
+  fi
   exit 1
 fi
 if have python3; then

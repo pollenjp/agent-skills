@@ -11,7 +11,7 @@
 図を一から書かず、図の種類に近い見本を雛形にする (どの種類にどれかは SKILL.md の「並べ方を選ぶ」)。見本の正本は OSS repo の
 [`examples/`](https://github.com/pollenjp/arch-diagram-editor/tree/main/examples) で、この skill は写しを持たない (エディタの見本が増えても古くならないように)。
 
-- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/<名前>.json` を取る (`curl -fsSL <URL>`)。OSS repo を `ghq get -u` 済みなら `$(ghq root)/github.com/pollenjp/arch-diagram-editor/examples/<名前>.json` を読んでもよい
+- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/<名前>.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.json` を読んでもよい
 - **見せる**: 下の表の「開く」の URL (`#gh=`) を渡すと、その見本を読み込んだ公開エディタが開く。エディタの「見本を選ぶ…」でも同じ物が出る
 - 写したら先頭の `editor` (無ければ足す。下の「editor」) は残し、`id`・`title`・`source` を自分の図のものに替える (`id` が見本と同じだと、ブラウザの保存が見本の編集とぶつかる)。見本の箱・語は架空のものなので残さない
 

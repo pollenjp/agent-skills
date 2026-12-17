@@ -4,9 +4,16 @@
 
 オフライン 1 ファイル HTML ビルド (`scripts/build.sh`・`build.ps1`) とヘッドレス書き出し (`scripts/export.sh`・`export.ps1`) の正本は OSS repo **`pollenjp/arch-diagram-editor`** にある。
 
+手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。ghq は無くてよい:
+
 ```sh
+# ghq があれば (打ち直すと最新に更新する)
 ghq get -u https://github.com/pollenjp/arch-diagram-editor
 OSS_DIR="$(ghq root)/github.com/pollenjp/arch-diagram-editor"
+
+# ghq が無ければ、好きな所に clone する (更新は git -C "${OSS_DIR}" pull)
+OSS_DIR="${HOME}/src/arch-diagram-editor"
+git clone https://github.com/pollenjp/arch-diagram-editor "${OSS_DIR}"
 ```
 
 ## 2 つの画像書き出し手段
@@ -61,7 +68,8 @@ OSS_DIR="$(ghq root)/github.com/pollenjp/arch-diagram-editor"
 ## `scripts/export.ps1` (Windows PowerShell 5.1 / 7)
 
 ```powershell
-$OssDir = Join-Path (ghq root) 'github.com\pollenjp\arch-diagram-editor'
+$OssDir = Join-Path (ghq root) 'github.com\pollenjp\arch-diagram-editor'   # ghq があれば
+# ghq が無ければ: git clone https://github.com/pollenjp/arch-diagram-editor "$HOME\src\arch-diagram-editor"; $OssDir = "$HOME\src\arch-diagram-editor"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" `
   [-Out <dir>] [-Scale <n>] [-Align] [-Compare] `
   [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Lang ja|en] `

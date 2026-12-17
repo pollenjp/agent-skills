@@ -6,6 +6,8 @@ open.ps1 は pwsh が PATH にあるときだけ流す (CI の devShell には�
 `nix shell nixpkgs#powershell --command python3 -m unittest discover -s skills/pjp-diagram-architecture-editor/scripts` で流せる)。
 """
 
+from __future__ import annotations
+
 import base64
 import gzip
 import json
@@ -376,6 +378,56 @@ class EditorWarningTest(Base):
         self.assertNotIn("editor がありません", quiet.stderr)
         before = self.write_without_editor()
         self.assert_warned(subprocess.run(cmd, **common), before)
+
+
+class NoJsonToolTest(Base):
+    """python3 も jq も無いとき: repo の配置 (3 つ上に nix/flake.nix) でなければ、nix の案内を出さずに入れるよう出す"""
+
+    def make_path(self) -> str:
+        # PATH の道具を python・jq・nix を除いて 1 つのディレクトリへ張る
+        bin_dir = self.tmp / "bin"
+        bin_dir.mkdir()
+        skip = re.compile(r"^(python[0-9.]*|jq|nix)$")
+        for d in os.environ.get("PATH", "").split(os.pathsep):
+            if not d or not os.path.isdir(d):
+                continue
+            for name in os.listdir(d):
+                src = os.path.join(d, name)
+                dst = bin_dir / name
+                if skip.match(name) or dst.exists() or not (os.path.isfile(src) and os.access(src, os.X_OK)):
+                    continue
+                dst.symlink_to(src)
+        return str(bin_dir)
+
+    def run_copy(self, with_flake: bool) -> subprocess.CompletedProcess:
+        root = self.tmp / "repo"
+        scripts = root / "skills" / "pjp-diagram-architecture-editor" / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy(OPEN_SH, scripts / "open.sh")
+        if with_flake:
+            (root / "nix").mkdir()
+            (root / "nix" / "flake.nix").write_text("{}\n", encoding="utf-8")
+        return subprocess.run(
+            ["bash", str(scripts / "open.sh"), "--print", str(self.json_path)],
+            env={**CLEAN_ENV, "PATH": self.make_path()},
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=60,
+        )
+
+    def test_without_repo_flake(self):
+        r = self.run_copy(with_flake=False)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("python3 か jq を入れてください", r.stderr)
+        self.assertNotIn("nix", r.stderr)
+        self.assertNotIn("flake のディレクトリがありません", r.stderr)
+
+    def test_repo_flake_without_nix(self):
+        r = self.run_copy(with_flake=True)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("python3 か jq を入れてください", r.stderr)
+        self.assertIn("devShell へ入り直します", r.stderr)
 
 
 class EditorDocsTest(unittest.TestCase):
