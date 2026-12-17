@@ -13,6 +13,8 @@ description: >-
 
 外部のタスク管理が無い環境で、ローカル Web ビューア [`cc-pages`](https://github.com/pollenjp/cc-pages) を会話単位の簡易タスク管理・知見ログとして使う。1 つの会話 (セッション) に「状況板 (`status`)・ページ (`new`)・リンク (`link`)」を束ね、進捗・決定事項・関連 URL をブラウザから一覧できるようにする。
 
+`pjp-cc-page` (または `cc-page`) が個別の長い応答を HTML ページに書き出す役目なのに対し、この skill は会話全体の進捗管理と知見・リンクの蓄積を担う。`pjp-cc-page` を併用するときは、ページの本文・図・stdout の返し方は `pjp-cc-page` に従う。
+
 ## 前提と退行規則
 
 - **`command -v cc-pages` が空、または環境変数 `CC_PAGES_DISABLE` が設定されているときは使わない。** 記録できないことを理由に作業や回答を止めず、通常どおり進める
@@ -27,9 +29,12 @@ description: >-
 
 <!-- @agent: claude -->
 - `--session` には環境変数 `"$CLAUDE_CODE_SESSION_ID"` を渡す
+<!-- @elif-agent: agy -->
+- `--session` には、この会話の `"<Conversation ID>"` を渡す
+- `cc-pages` の `--session` が受け付ける文字は英数字と `-` のみ (`_`・`/`・空白は不可)。Conversation ID が取得できない場合は、会話の最初に英数字と `-` からなる一意な識別子 (UUID や `YYYYMMDD-<短い語>` など) を 1 つ決め、会話の終わりまで同じ値を使い回す
 <!-- @else -->
-- `--session` には、このエージェントの会話 ID (Conversation ID / セッション識別子) を渡す
-- `cc-pages` の `--session` が受け付ける文字は英数字と `-` のみ (`_`・`/`・空白は不可)。会話 ID を取得できない、または使えない文字を含む場合は、会話の最初に英数字と `-` からなる一意な識別子 (UUID や `YYYYMMDD-<短い語>` など) を 1 つ決め、会話の終わりまで同じ値を使い回す
+- `--session` には、この会話の一意なセッション ID (会話 ID / セッション識別子) を渡す
+- `cc-pages` の `--session` が受け付ける文字は英数字と `-` のみ (`_`・`/`・空白は不可)。エージェントから会話 ID を取得できない、または使えない文字を含む場合は、会話の最初に英数字と `-` からなる一意な識別子 (UUID や `YYYYMMDD-<短い語>` など) を 1 つ決め、会話の終わりまで同じ値を使い回す
 <!-- @end -->
 
 ## 1. 会話開始〜往復ごと: 状況板 (`cc-pages status`)
@@ -59,9 +64,9 @@ cc-pages status --session "$CLAUDE_CODE_SESSION_ID" \
 cc-pages status --session "$CLAUDE_CODE_SESSION_ID" \
   --now "完了: 案 A でキャッシュ実装とテストを完了し PR を作成した"
 ```
-<!-- @else -->
+<!-- @elif-agent: agy -->
 ```sh
-cc-pages status --session "<会話 ID>" \
+cc-pages status --session "<Conversation ID>" \
   --now "確認待ち: キャッシュ方式を案 A と案 B で比較中" \
   --now "既存コードの呼び出し元を洗い出し済み" \
   --next "方針決定後に実装とテストを進める" \
@@ -71,14 +76,29 @@ cc-pages status --session "<会話 ID>" \
 完了時は `--next` を省く:
 
 ```sh
-cc-pages status --session "<会話 ID>" \
+cc-pages status --session "<Conversation ID>" \
+  --now "完了: 案 A でキャッシュ実装とテストを完了し PR を作成した"
+```
+<!-- @else -->
+```sh
+cc-pages status --session "<この会話の一意なセッション ID>" \
+  --now "確認待ち: キャッシュ方式を案 A と案 B で比較中" \
+  --now "既存コードの呼び出し元を洗い出し済み" \
+  --next "方針決定後に実装とテストを進める" \
+  --next "PR を作成してリンクを登録する"
+```
+
+完了時は `--next` を省く:
+
+```sh
+cc-pages status --session "<この会話の一意なセッション ID>" \
   --now "完了: 案 A でキャッシュ実装とテストを完了し PR を作成した"
 ```
 <!-- @end -->
 
 - **全置換。** 前回の内容は引き継がれない。まだ有効な項目も含めて毎回すべて書き直す
 - **`--now` は 1〜3 件、`--next` は 0〜5 件。** どちらか 1 つは必須。各項目は短い 1 文にし、**末尾に `。` を付けない**
-- 戻り値は `{"url":"http://localhost:7777/p/<日付>-<先頭>/"}` の JSON。通常の往復では毎回 stdout に出さなくてよい (一覧や進捗の URL を求められたとき・区切りや完了時に必要に応じて案内する)
+- 戻り値は `{"url":"http://localhost:7777/p/<日付>-<先頭>/"}` の JSON。ページを作った往復ではページの URL を返し、通常の往復では毎回このトップページ URL を stdout に出さなくてよい (一覧や進捗の URL を求められたとき・区切りや完了時に必要に応じて案内する)
 
 ## 2. 決定・調査・設計・完了まとめ: ページ (`cc-pages new`)
 
@@ -93,9 +113,18 @@ cc-pages new --session "$CLAUDE_CODE_SESSION_ID" \
   --tag 設計 \
   --prompt "キャッシュ導入の方針を決めたい"
 ```
+<!-- @elif-agent: agy -->
+```sh
+cc-pages new --session "<Conversation ID>" \
+  --title "キャッシュ方式の比較と決定" \
+  --summary "案 A と案 B を比較し、運用負荷の低い案 A を採用した" \
+  --tag 決定 \
+  --tag 設計 \
+  --prompt "キャッシュ導入の方針を決めたい"
+```
 <!-- @else -->
 ```sh
-cc-pages new --session "<会話 ID>" \
+cc-pages new --session "<この会話の一意なセッション ID>" \
   --title "キャッシュ方式の比較と決定" \
   --summary "案 A と案 B を比較し、運用負荷の低い案 A を採用した" \
   --tag 決定 \
@@ -133,9 +162,16 @@ cc-pages link --session "$CLAUDE_CODE_SESSION_ID" \
   --label "REPO#42 キャッシュ実装" \
   --group PR
 ```
+<!-- @elif-agent: agy -->
+```sh
+cc-pages link --session "<Conversation ID>" \
+  --url "https://github.com/OWNER/REPO/pull/42" \
+  --label "REPO#42 キャッシュ実装" \
+  --group PR
+```
 <!-- @else -->
 ```sh
-cc-pages link --session "<会話 ID>" \
+cc-pages link --session "<この会話の一意なセッション ID>" \
   --url "https://github.com/OWNER/REPO/pull/42" \
   --label "REPO#42 キャッシュ実装" \
   --group PR
