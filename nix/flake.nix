@@ -46,7 +46,7 @@
               pkgs.yq-go # mikefarah/yq。frontmatter を YAML として読む (dotfiles の check-claude-frontmatter.sh も)
               pkgs.jq # plugin.json・marketplace.json を読む
               pkgs.git # dotfiles の決まった commit を取り出す・dist branch に積む
-              pkgs.python3 # repo の python の script と試験 (標準ライブラリだけ。入れた先で動く script は 3.8 以降で動く形、試験はこの python3 で流す)
+              pkgs.python3 # repo の python の script と試験 (標準ライブラリだけで書き、3.8 以降で動く形)
             ];
           };
         }

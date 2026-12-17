@@ -13,7 +13,7 @@
 #     JSON を確かめて URL を出せる。PATH から python3 と jq を外して打つ (nix が無ければ飛ばす)。plugin の配置には nix/ が
 #     無いので、この入り直しが効くのは repo の clone から配ったとき (dotfiles) だけ
 #
-# 試験は Python 3.10 以降の書き方 (注釈の dict | None) を使う。python3 が無いか 3.10 より古ければ、repo の nix/ の devShell に
+# 試験は Python 3.8 以降で流せる (repo の python と同じ下限)。python3 が無いか 3.8 より古ければ、repo の nix/ の devShell に
 # 1 回だけ入り直す。写しの scripts/ に __pycache__ を作らず、試験の図は一時ディレクトリに置く (repo は汚さない)。
 
 set -eu -o pipefail
@@ -29,12 +29,12 @@ repo_root=$(
 )
 scripts_dir=${skill_dir}/scripts
 
-if ! command -v python3 &>/dev/null || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' &>/dev/null </dev/null; then
+if ! command -v python3 &>/dev/null || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))' &>/dev/null </dev/null; then
   if [[ -z ${DIAGRAM_ARCHITECTURE_EDITOR_TESTS_REEXEC:-} ]] && command -v nix &>/dev/null; then
     export DIAGRAM_ARCHITECTURE_EDITOR_TESTS_REEXEC=1
     exec nix develop "path:${repo_root}/nix" --command bash "$0" "$@"
   fi
-  echo "python3 (3.10 以降) が要ります (nix があれば repo の nix/ の devShell に入り直します)" >&2
+  echo "python3 (3.8 以降) が要ります (nix があれば repo の nix/ の devShell に入り直します)" >&2
   exit 1
 fi
 
