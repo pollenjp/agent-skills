@@ -330,7 +330,7 @@ error: access to absolute path '/nix/store/...' is forbidden in pure evaluation 
 mise の細部（script の雛形・trust・版の上げ方・Windows・flake との使い分け）→ `references/mise.md`
 
 `.env` の読み込み、git 追跡まわりの罠（素のパスと `path:` で写るもの。nix の版・lazy-trees ごとの表と
-確かめ方）、たまった写しの片付け方、差分ビルドが無いこと、mise からの移行 → `references/gotchas.md`
+確かめ方）、たまった写しの片付け方、差分ビルドが無いこと、mise から flake へ移すとき → `references/gotchas.md`
 
 pin の遅延の根拠、新規リポジトリへの入れ方、猶予の例外 (release-age.nix)、効かない範囲
 → `references/lock-age.md`
