@@ -32,7 +32,7 @@ metadata:
 
 ## ループ
 
-### 1. 変わった図を見つける
+### 変わった図を見つける
 
 ```sh
 git diff --name-only <base>..<head> -- '*.puml' '*.drawio' '*.dot' '*.gv'
@@ -41,7 +41,7 @@ git diff --name-only <base>..<head> -- '*.puml' '*.drawio' '*.dot' '*.gv'
 複数あるなら 1 枚ずつ回す。まとめて 1 本にはしない。出力の名前 (`anim.gif` など) は決まっているので、
 `<out>` は図ごとに分ける (`<out>/<図名>/`。同じ `<out>` で回すと前の図の出力を上書きする)。
 
-### 2. まず素直に作る
+### まず素直に作る
 
 ```sh
 @SKILL_DIR@/scripts/anim-one.sh \
@@ -58,7 +58,7 @@ git diff --name-only <base>..<head> -- '*.puml' '*.drawio' '*.dot' '*.gv'
 
 道具は PATH に無ければ自分で `nix develop` へ入り直すので、事前の用意は要らない。
 
-### 3. 怪しい点を読んで判断する
+### 怪しい点を読んで判断する
 
 `kind` ごとの対処は **`references/suspicions.md`**。特に効くのはこの 3 つ。
 
@@ -70,7 +70,7 @@ git diff --name-only <base>..<head> -- '*.puml' '*.drawio' '*.dot' '*.gv'
 - **`dropped-unlabeled`** — ラベルの無い図形を捨てている。次の段で絵を見て、
   開始・終了・合流のような節が欠けていたら `--keep-unlabeled` を足す
 
-### 4. 絵を見る — **まず `compare.png` を開く**
+### 絵を見る — **まず `compare.png` を開く**
 
 **ここが道具にできないところで、挟む価値の大半はここにある。**
 
@@ -101,7 +101,7 @@ git diff --name-only <base>..<head> -- '*.puml' '*.drawio' '*.dot' '*.gv'
 | 曲線が角張る | `--samples 80` |
 | 同じものが「削除 + 追加」で出る | 対応表を直す |
 
-### 5. 要旨を付けて仕上げる
+### 要旨を付けて仕上げる
 
 差分を読んで**一文**にまとめ、ヘッダに載せる。ここもこちらの仕事。
 
@@ -111,7 +111,7 @@ git diff --name-only <base>..<head> -- '*.puml' '*.drawio' '*.dot' '*.gv'
 
 最後に `--no-gif` を外して GIF を作る。
 
-### 6. 返す
+### 返す
 
 ユーザーには、要旨と `<out>/anim.html` のパス (シークバーで送って見られる) を返す。
 
@@ -166,7 +166,7 @@ PlantUML のまま出すのが正解。** 箱と線だけの図で `everything-m
 | --- | --- |
 | `compare.png` | **素の書き出しと変更後のコマを並べたもの。まずこれを見る** |
 | `anim.gif` | 貼る用。ドキュメントからも貼れる |
-| `anim.html` | シークバー付き。1 ファイルで完結（CDN も node_modules も参照しない）。手元のブラウザで見る用 (6. でパスを返す) |
+| `anim.html` | シークバー付き。1 ファイルで完結（CDN も node_modules も参照しない）。手元のブラウザで見る用 (「返す」でパスを返す) |
 | `stills/*.png` | 途中のコマ (t = 0 / 0.35 / 0.62 / 1) |
 | `report.json` | 統計と怪しい点 |
 
