@@ -18,7 +18,8 @@
 #
 #   1. metadata の pjp-targets に claude を含まない skill は出さない
 #   2. SKILL.md と references/**/*.md を、dotfiles の agent-render.sh (build-skill) で claude 向けに展開する。条件ブロックを
-#      claude の側だけ残し、@SKILL_DIR@ は ${CLAUDE_SKILL_DIR} の字にする (Claude Code が SKILL.md の本文で skill の
+#      claude の側だけ残し、@host は条件を全部 off (plugin_host)、@private は public の側 (plugin_visibility) で決め、
+#      @include は中身を入れる。@SKILL_DIR@ は ${CLAUDE_SKILL_DIR} の字にする (Claude Code が SKILL.md の本文で skill の
 #      ディレクトリに置き換える)。references/ の中の md でないファイルは、そのまま写る
 #   3. SKILL.md・references/・tests/ のほか (scripts/・assets/・flake.nix・flake.lock・package.json など) を写す。dotfiles の
 #      配り方は写さずに正本を指すが、plugin には正本の clone が無い。tests/ は写さない
@@ -84,6 +85,13 @@ skills_dir=$(cd -- "${skills_dir}" && pwd -P)
 dotfiles=$(dotfiles_dir)
 agent_render=${dotfiles}/nix/scripts/agent-render.sh
 refs_awk=${repo_root}/scripts/lib/skill-refs.awk
+
+# 条件ブロックの @host と @private を決める値 (build-skill の --host・--visibility)。pjp-render は、渡さずに @host・@private の
+# ブロックがあると落ちる。plugin は誰のマシンに入るか分からないので、@host の条件 (onePassword・privateSkills・devTracker) は全部
+# off (空の字) にし、その道具や skill を持つと決めた文を出さない。plugin は public な写しなので、@private は public の側を出す。
+# 変えると、@host・@private を書いた skill の plugin での文が変わる
+plugin_host=''
+plugin_visibility=public
 
 # references/ の md に ${CLAUDE_SKILL_DIR} が残る skill の SKILL.md の末尾に足す 1 行。Claude Code は SKILL.md の本文の
 # ${CLAUDE_SKILL_DIR} をどこでも置き換える (escape は無い) ので、変数を指す前半は字の並びを崩して書き、後半だけを置き換えさせる
@@ -175,7 +183,8 @@ render_skill() {
   dest=${dist_dir}/skills/${short}
 
   # shellcheck disable=SC2016 # ${CLAUDE_SKILL_DIR} は字のまま渡す (Claude Code が置き換える)
-  bash "${agent_render}" build-skill --agent claude --src "${src}" --dest "${dest}" --skill-dir '${CLAUDE_SKILL_DIR}' || return 1
+  bash "${agent_render}" build-skill --agent claude --src "${src}" --dest "${dest}" --skill-dir '${CLAUDE_SKILL_DIR}' \
+    --host "${plugin_host}" --visibility "${plugin_visibility}" || return 1
 
   # SKILL.md・references/ (上で展開した)・tests/ と、手元の生成物 (nix build の result・node_modules・direnv) のほかを写す
   for entry in "${src}"/* "${src}"/.[!.]* "${src}"/..?*; do

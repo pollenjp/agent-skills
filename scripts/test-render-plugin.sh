@@ -14,6 +14,7 @@
 #       (<name>.LINT.IfChange / ThenChange) を写さない
 #     - frontmatter の name から pjp- を外す
 #     - SKILL.md と references/**/*.md の条件ブロックを claude の側だけ残し、@SKILL_DIR@ を ${CLAUDE_SKILL_DIR} の字にする
+#     - @host は条件を全部 off で、@private は public の側で決め、@include は中身を入れる (入れた中身の名前も pjp: にする)
 #     - plugin に入る skill の名前 pjp-<名前> を pjp:<名前> にし、パスの一部 (skills/pjp-beta/)・続きのある名前
 #       (pjp-beta-extra・pjp-betax・pjp-beta.md)・plugin に入らない skill の名前 (pjp-gamma) は替えない
 #     - references/ の md に ${CLAUDE_SKILL_DIR} が残る skill の SKILL.md にだけ、読み替えの 1 行を足す
@@ -22,8 +23,9 @@
 #     - frontmatter の name が pjp-<ディレクトリの名前> でない skill があれば止まる
 #   check-plugin.sh
 #     - render した出力を通す
-#     - @SKILL_DIR@・条件ブロックの行・pjp-<plugin に入る skill>・plugin に無い ${CLAUDE_SKILL_DIR}/<パス>・plugin.json の
-#       version・frontmatter の name の食い違い・実行できなくなった script・印の行 (文書・雛形・README.md) を落とす
+#     - @SKILL_DIR@・条件ブロックの行 (@host・@private も)・@include の行・pjp-<plugin に入る skill>・plugin に無い
+#       ${CLAUDE_SKILL_DIR}/<パス>・plugin.json の version・frontmatter の name の食い違い・実行できなくなった script・印の行
+#       (文書・雛形・README.md) を落とす
 #     - 置き字の <name> で書いた印の例は落とさない
 #   scripts/lib/common.sh の marker_line_re
 #     - check_ifchange.py (pjp-ref-review-builder の雛形) の COMMENT_STYLES の、どの開きで書いた印の行にも当たる
@@ -78,8 +80,8 @@ lacks() { ! grep -qF -- "$2" "$1"; }
 ##########
 
 src=${work}/skills
-mkdir -p "${src}/pjp-alpha/references/deep" "${src}/pjp-alpha/scripts" "${src}/pjp-alpha/assets" "${src}/pjp-alpha/tests" \
-  "${src}/pjp-beta" "${src}/pjp-gamma"
+mkdir -p "${src}/pjp-alpha/references/deep" "${src}/pjp-alpha/references/parts" "${src}/pjp-alpha/scripts" \
+  "${src}/pjp-alpha/assets" "${src}/pjp-alpha/tests" "${src}/pjp-beta" "${src}/pjp-gamma"
 
 cat >"${src}/pjp-alpha/SKILL.md" <<'EOS'
 ---
@@ -100,6 +102,24 @@ claude だけの文。
 ほかのエージェントの文。
 <!-- @end -->
 
+<!-- @host: onePassword -->
+1Password を使うホストの文。
+<!-- @else -->
+1Password を使わないホストの文。
+<!-- @end -->
+
+<!-- @host: devTracker -->
+Dev Tracker を使うホストの文。
+<!-- @end -->
+
+<!-- @private -->
+private な正本から配るときだけの文。
+<!-- @else -->
+public な写しの文。
+<!-- @end -->
+
+<!-- @include: references/parts/shared.md -->
+
 `pjp-beta` skill と「pjp-beta」を読む。pjp-gamma は plugin に入らない。
 パス skills/pjp-beta/SKILL.md・pjp-beta-extra・pjp-betax・pjp-beta.md は替えない。文の終わりの pjp-beta.
 
@@ -119,7 +139,15 @@ cat >"${src}/pjp-alpha/references/guide.md" <<'EOS'
 agy だけの文。
 <!-- @end -->
 
+<!-- @host: !onePassword -->
+references の 1Password を使わないホストの文。
+<!-- @end -->
+
 pjp-beta を見る。
+EOS
+
+cat >"${src}/pjp-alpha/references/parts/shared.md" <<'EOS'
+@include で入れた、pjp-beta と共通の文。
 EOS
 
 cat >"${src}/pjp-alpha/references/deep/note.md" <<'EOS'
@@ -187,6 +215,13 @@ expect "@SKILL_DIR@ を残さない" lacks "${a}/SKILL.md" "@SKILL_DIR@"
 expect "条件ブロックは claude の側を残す" has "${a}/SKILL.md" "claude だけの文。"
 expect "条件ブロックのほかの側を消す" lacks "${a}/SKILL.md" "ほかのエージェントの文。"
 expect "条件ブロックの行を残さない" lacks "${a}/SKILL.md" "<!-- @"
+expect "@host は条件を全部 off で決める (! の側を出す)" has "${a}/SKILL.md" "1Password を使わないホストの文。"
+expect "@host の on の側を出さない" lacks "${a}/SKILL.md" "1Password を使うホストの文。"
+expect "@host: devTracker の文を出さない" lacks "${a}/SKILL.md" "Dev Tracker を使うホストの文。"
+expect "@private は public の側を出す" has "${a}/SKILL.md" "public な写しの文。"
+expect "@private の private の側を出さない" lacks "${a}/SKILL.md" "private な正本から配るときだけの文。"
+expect "@include の中身を入れ、中身の名前も pjp: にする" has "${a}/SKILL.md" "@include で入れた、pjp:beta と共通の文。"
+expect "references の @host も条件を全部 off で決める" has "${a}/references/guide.md" "references の 1Password を使わないホストの文。"
 expect "plugin に入る skill の名前を pjp: にする" has "${a}/SKILL.md" '`pjp:beta` skill と「pjp:beta」を読む'
 expect "plugin に入らない skill の名前は替えない" has "${a}/SKILL.md" "pjp-gamma は plugin に入らない"
 expect "パスの一部・続きのある名前は替えない" has "${a}/SKILL.md" "パス skills/pjp-beta/SKILL.md・pjp-beta-extra・pjp-betax・pjp-beta.md は替えない"
@@ -261,6 +296,9 @@ broken() {
 
 broken "@SKILL_DIR@ が残れば落とす" 'printf "@SKILL_DIR@/x\n" >>"${d}/skills/beta/SKILL.md"'
 broken "条件ブロックの行が残れば落とす" 'printf "<!-- @agent: claude -->\nx\n<!-- @end -->\n" >>"${d}/skills/beta/SKILL.md"'
+broken "@host の行が残れば落とす" 'printf "<!-- @host: onePassword -->\n" >>"${d}/skills/beta/SKILL.md"'
+broken "@private の行が残れば落とす" 'printf "<!-- @private -->\n" >>"${d}/skills/alpha/references/guide.md"'
+broken "@include の行が残れば落とす" 'printf "<!-- @include: parts/x.md -->\n" >>"${d}/skills/beta/SKILL.md"'
 broken "plugin に入る skill の名前が pjp- のままなら落とす" 'printf "pjp-alpha を読む\n" >>"${d}/skills/beta/SKILL.md"'
 broken "plugin に無い \${CLAUDE_SKILL_DIR}/<パス> を落とす" 'printf "\${CLAUDE_SKILL_DIR}/tests/run.sh を流す\n" >>"${d}/skills/alpha/SKILL.md"'
 broken "plugin.json に version があれば落とす" 'jq ". + {version: \"1.0.0\"}" "${dist}/.claude-plugin/plugin.json" >"${d}/.claude-plugin/plugin.json"'

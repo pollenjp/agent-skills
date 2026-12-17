@@ -17,6 +17,9 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:d3js` | D3.js / Observable Plot でグラフや独自の可視化を描き、SVG / PNG に書き出す (Nix が要る) |
 | `/pjp:drawio` | draw.io で図を描き、画面の無い所でも SVG / PNG に書き出す (Nix が要る) |
 | `/pjp:plantuml` | PlantUML で図を描き、SVG / PNG に書き出す (Nix が要る) |
+| `/pjp:diagram-diff-anim` | PlantUML・Graphviz (DOT)・draw.io の図の変更を、before-after のアニメ (GIF とシークバー付きの HTML) にし、素の書き出しと並べて確かめる (Nix が要る) |
+| `/pjp:diagram-motion` | HTML の図に、雛形から動きを付ける (線に沿って流れる点・変わった所の点滅・タブと自動再生で案を切り替える・箱の詳細のポップアップ)。README に置く動く SVG も作る |
+| `/pjp:cc-page` | 長い答え・比較・調べた結果を、ローカルの web ビューア cc-pages のページに書き出し、ターミナルには短い要点とリンクだけを残す (`cc-pages` が要る) |
 | `/pjp:nix-flake` | repo や script が要る道具を Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる |
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
@@ -63,9 +66,15 @@ claude plugin install pjp@pollenjp-agent-skills
 
 ## 要る道具
 
-- **Nix** (`d3js`・`drawio`・`plantuml`): 書き出しの script は、flake の使える [Nix](https://nixos.org/) が要る (たとえば
-  [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer))。script は skill ごとの devShell に自分で
-  入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Node.js・フォント) を取ってくる
+- **Nix** (`d3js`・`drawio`・`plantuml`・`diagram-diff-anim`): script は、flake の使える [Nix](https://nixos.org/) が要る
+  (たとえば [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer))。script は skill ごとの devShell に
+  自分で入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Graphviz・Node.js・ffmpeg・フォント) を
+  取ってくる
+- **cc-pages** (`cc-page`): [`cc-pages`](https://github.com/pollenjp/cc-pages) のコマンドが `PATH` にあり、ページを読むには
+  そのサーバ (`cc-pages serve`) が動いていること。コマンドが無ければ skill は何もせず、Claude はターミナルで答える。cc-pages の
+  repo にも、同じ役目の `cc-page` skill を持つ plugin がある。どちらか 1 つだけを入れる
+- **headless の Chrome か Chromium** (と、確かめの script の Node.js 22 以降) (`diagram-motion`): 作ったページを確かめるのに、
+  あれば使う。雛形そのものは何も要らない
 - **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`・`release`)
 - **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
 - **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。python3 が
