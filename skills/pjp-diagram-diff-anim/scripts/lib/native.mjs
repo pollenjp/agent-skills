@@ -16,7 +16,8 @@ import { fileURLToPath } from "node:url";
 /**
  * pjp-drawio の drawio-export.sh を探す。
  * pjp-drawio は公開の agent-skills (pollenjp/agent-skills) にあり、dotfiles は scripts/ を写さずに clone の正本を指して配る。
- * 同一クローン内の隣スキル → agent-skills-dir の state ファイル → ghq の既定の agent-skills の clone →
+ * 同一クローン内の隣スキル (agent-skills の Claude Code plugin は skill の名前から pjp- を外して置くので、drawio/ も見る) →
+ * agent-skills-dir の state ファイル → ghq の既定の agent-skills の clone →
  * レガシー ~/.claude/skills/ (dotfiles が store から配っていた頃の写し。setup を流し直すまで残る) の順に調べる。
  */
 export function findDrawioExport({
@@ -26,7 +27,10 @@ export function findDrawioExport({
   readFile = (p) => readFileSync(p, "utf8"),
 } = {}) {
   const rel = "skills/pjp-drawio/scripts/drawio-export.sh";
-  const candidates = [resolve(here, "../../../pjp-drawio/scripts/drawio-export.sh")];
+  const candidates = [
+    resolve(here, "../../../pjp-drawio/scripts/drawio-export.sh"),
+    resolve(here, "../../../drawio/scripts/drawio-export.sh"),
+  ];
   const sf = join(home, ".local/state/dotfiles/agent-skills-dir");
   if (exists(sf)) {
     try {

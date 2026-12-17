@@ -1201,3 +1201,25 @@ test("findDrawioExport: 同一クローン内の隣スキル → agent-skills-di
   assert.equal(findDrawioExport({ here, home: "/h", exists: (p) => p === legacy }), legacy);
   assert.equal(findDrawioExport({ here, home: "/h", exists: () => false }), null);
 });
+
+test("findDrawioExport: plugin の配置 (pjp- を外した skills/diagram-diff-anim/) では隣の skills/drawio/ を見つける", () => {
+  const here = "/plugin/skills/diagram-diff-anim/scripts/lib";
+  const sibling = "/plugin/skills/drawio/scripts/drawio-export.sh";
+  const fromGhq = "/h/ghq/github.com/pollenjp/agent-skills/skills/pjp-drawio/scripts/drawio-export.sh";
+
+  assert.equal(
+    findDrawioExport({ here, home: "/h", exists: (p) => p === sibling || p === fromGhq }),
+    sibling,
+  );
+  // 正本の名前の隣 (pjp-drawio/) があれば、そちらを先に見る
+  const both = "/repo/skills/pjp-drawio/scripts/drawio-export.sh";
+  const stripped = "/repo/skills/drawio/scripts/drawio-export.sh";
+  assert.equal(
+    findDrawioExport({
+      here: "/repo/skills/pjp-diagram-diff-anim/scripts/lib",
+      home: "/h",
+      exists: (p) => p === both || p === stripped,
+    }),
+    both,
+  );
+});
