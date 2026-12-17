@@ -1,40 +1,84 @@
 ---
 name: nix-flake
-description: repo や script が手元に無い外部ツールを要求するときの用意の仕方と、
-  `flake.lock` の更新の作法。「この repo に nix flake を用意して」「devShell を作って」
-  「依存ツールを入れて」「mise から flake へ移したい」と言われたとき、script を足して
-  それが未インストールのコマンドを使うとき、`pip install` / `npm install -g` /
-  `apt install` / `brew install` を打ちたくなったとき、そして
-  **`nix flake update` で版を上げる・`flake.lock` を更新する**とき、
-  `nix develop`・script の入り直し・nix-direnv で /nix/store に repo の写しがたまるとき、
-  lazy-trees (Determinate Nix) や Nix 2.35 で何が写るかを確かめるときに読む。
-  flake / mise / system の選択順、flake を置く場所 (flake だけのディレクトリを `path:` で
-  読む。素のパスは Nix 2.34 までの nix などで git の repo 全体を写す)、`flake.nix` の骨組み、script から devShell へ
-  自動で入り直すパターン、`flake.lock` を必ず commit する理由、**出たばかりの
-  revision を pin しない遅延 (minimumReleaseAge 相当)** と、セキュリティパッチ
-  (openssl など) のために猶予より新しい nixpkgs を入れる期間付きの例外
-  (flake の隣の `release-age.nix`。CI の lock-age が猶予で落ちるときも)、
-  `.env` の読み込みや git 追跡まわりのハマりどころを含む。
+description: >-
+  repo や script が手元に無い外部ツールを要求するとき、その依存を mise・nix flake・system の
+  どれで用意するかを選び、書くときに読む。script を足してそれが未インストールのコマンド
+  (node・python・go・npm や pipx の道具など) を使うとき、「依存ツールを入れて」「この repo に
+  mise.toml を用意して」「nix flake を用意して」「devShell を作って」と言われたとき、
+  `pip install` / `npm install -g` / `apt install` / `brew install` を打ちたくなったとき、
+  Windows でも動く用意の仕方を選ぶときに使う。既定は mise (`mise.toml` の `[tools]` に全部の桁まで
+  固定し、`mise.lock` と minimum_release_age の猶予を効かせる) で、nix flake は mise で用意できない
+  もの (共有ライブラリ・フォント・Chromium のように system の library に依るもの・nixpkgs にしか
+  無い道具) を Linux で用意するときに使う。mise の書き方 (固定・lock・trust・script から起こす形) と、
+  flake の作法 (flake を置く場所 (flake だけのディレクトリを `path:` で読む。素のパスは
+  Nix 2.34 までの nix などで git の repo 全体を写す)、`flake.nix` の骨組み、script から devShell へ
+  自動で入り直すパターン、`flake.lock` を必ず commit する理由、`nix flake update` で版を上げる・
+  `flake.lock` を更新するときの出たばかりの revision を pin しない遅延 (minimumReleaseAge 相当) と、
+  セキュリティパッチのために猶予より新しい nixpkgs を入れる期間付きの例外 (flake の隣の
+  `release-age.nix`。CI の lock-age が猶予で落ちるときも)、`nix develop`・nix-direnv で /nix/store に
+  repo の写しがたまるとき、lazy-trees (Determinate Nix) や Nix 2.35 で何が写るか、`.env` の読み込みや
+  git 追跡まわりのハマりどころ) を含む。
 ---
 
-# pjp:nix-flake
+# pjp:nix-flake (依存ツールの用意: mise → nix flake → system)
 
-script や repo が、手元に無い外部ツールを要求するときの用意の仕方。
+script や repo が、手元に無い外部ツールを要求するときの用意の仕方。既定は mise で、nix flake は
+mise で用意できないものを Linux で用意するときに使う (skill の名前は前からのまま)。
 
 ## 選択順
 
-1. **nix flake** — その skill / repo に `flake.nix` と `flake.lock` を置き（repo では flake だけの
-   ディレクトリ。下の「flake を置く場所」）、devShell に入れる
-2. **mise** — flake が過剰なとき。`mise.toml` の `[tools]` に書く
+1. **mise** — `mise.toml` の `[tools]` に全部の桁まで固定して書く（Linux も Windows も。node・python・go・
+   npm や pipx・aqua の道具など、mise で入るものはこれ）。`mise.lock` と minimum_release_age の猶予が効く
+   （下の「mise で書くときの形」）
+2. **nix flake** — mise で用意できないもの（共有ライブラリ・フォント・Chromium のように system の library に
+   依るもの・nixpkgs にしか無い道具）を Linux で用意するとき。Windows では使えない。その skill / repo に
+   `flake.nix` と `flake.lock` を置き（repo では flake だけのディレクトリ。下の「flake を置く場所」）、
+   devShell に入れる
 3. **system へ直接入れる** — 1 も 2 も不可能なときだけ
 
 **`pip install` / `npm install -g` / `sudo apt install` / `brew install` は実行しない。**
 3 を選ぶ場合は、1 と 2 が不可能な理由を述べて**確認を取ってから**にする。
 
+- 1 つの repo で両方を使ってよい（node は mise、Chromium とフォントは flake など）。Windows でも動かす
+  script は、mise の道具だけで動く形にする
+- 前に flake で用意した repo・skill（node や uv を devShell に入れている）を、それだけのために mise へ
+  移さなくてよい。道具を足す・Windows でも動かすときに mise へ寄せる
+
 ここで決めているのは **その script / repo に閉じた依存**。自分のグローバル環境に
 何を入れるか（グローバル CLI・言語ランタイム）は別の話で、この skill は決めない（その環境の決まりに従う）。
 
-## 使い方
+## mise で書くときの形
+
+```toml
+# mise.toml (repo の root か、script のディレクトリ)
+[tools]
+node = "24.11.1"            # 全部の桁まで書く ("24"・"lts"・"latest" にしない)
+python = "3.13.9"
+"npm:prettier" = "3.6.2"    # npm の道具
+"aqua:cli/cli" = "2.83.0"   # aqua の registry にある道具
+
+[settings]
+lockfile = true                 # mise.lock を書く
+minimum_release_age = "7d"      # 出たばかりの版を選ばない (版を上げるとき)
+```
+
+```sh
+mise lock                    # mise.lock を作る・書き直す (版・checksum・URL。使う OS は --platform で足す)
+mise install                 # 入れる (CI は --locked で lock の URL だけを使う)
+mise exec -- node --version  # 道具を PATH に置いて 1 コマンド流す
+mise upgrade --bump node     # 版を上げる (mise.toml と mise.lock を書き直す)
+```
+
+- `mise.toml` と `mise.lock` を commit する
+- script は `mise exec -C <mise.toml のディレクトリ> -- <cmd>` で道具を起こす（shell の activate を前提にしない）
+- `[settings]`・`[env]` を書いた `mise.toml` は trust されるまで読まれない（猶予も効かない）。`mise exec`・`mise install` は
+  （paranoid でなければ）自動で trust する。素の `[tools]` だけなら trust は要らない
+- node は mise の core の node（nodejs.org の公式の配布物）で、flake の devShell の node と同じ版を入れられる
+- 詳しい形（script の雛形・trust・版の上げ方・Windows）→ `references/mise.md`
+
+## nix flake の使い方
+
+ここから下は 2 番目の nix flake の作法。
 
 道具の flake は `flake.nix` と `flake.lock` だけのディレクトリ（例: repo の `nix/`）に置き、
 `path:` で読む（下の「flake を置く場所」）。
@@ -283,8 +327,10 @@ error: access to absolute path '/nix/store/...' is forbidden in pure evaluation 
 
 ## その他
 
+mise の細部（script の雛形・trust・版の上げ方・Windows・flake との使い分け）→ `references/mise.md`
+
 `.env` の読み込み、git 追跡まわりの罠（素のパスと `path:` で写るもの。nix の版・lazy-trees ごとの表と
-確かめ方）、たまった写しの片付け方、差分ビルドが無いこと、mise からの移行 → `references/gotchas.md`
+確かめ方）、たまった写しの片付け方、差分ビルドが無いこと、mise から flake へ移すとき → `references/gotchas.md`
 
 pin の遅延の根拠、新規リポジトリへの入れ方、猶予の例外 (release-age.nix)、効かない範囲
 → `references/lock-age.md`
