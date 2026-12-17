@@ -20,6 +20,7 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:diagram-diff-anim` | Turn a change to a PlantUML, Graphviz (DOT) or draw.io diagram into a before-after animation (a GIF and an HTML page with a seek bar), and check it side by side with the plain export (needs Nix) |
 | `/pjp:diagram-motion` | Add motion to HTML diagrams (dots flowing along lines, flashing what changed, switching options with tabs and autoplay, details in a popup) from templates, and make animated SVGs for READMEs |
 | `/pjp:cc-page` | Write long answers, comparisons and findings as pages of the local web viewer cc-pages, leaving a short summary and the link in the terminal (needs `cc-pages`) |
+| `/pjp:cc-pages-tracker` | Track conversation status, decisions, investigation notes, design memos and related links (PRs, issues, sessions) in `cc-pages` when no external task tracker is configured (needs `cc-pages`) |
 | `/pjp:nix-flake` | Provide the tools a repository or a script needs with a Nix flake, and update `flake.lock` with a minimum release age |
 | `/pjp:dep-release-age` | Use only package versions published at least 7 days ago when adding or updating dependencies |
 | `/pjp:gh-repo-create` | Turn on two pull request settings right after creating a GitHub repository |
@@ -71,9 +72,10 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
   (for example the [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer)). Each script enters the
   skill's own devShell by itself, so nothing is installed system-wide. The first run downloads the tools (PlantUML, draw.io,
   Graphviz, Node.js, ffmpeg and fonts)
-- **cc-pages** for `cc-page`: the [`cc-pages`](https://github.com/pollenjp/cc-pages) command on `PATH`, and its server
-  (`cc-pages serve`) to read the pages. Without the command, the skill does nothing and Claude answers in the terminal. The
-  cc-pages repository has its own plugin with a `cc-page` skill for the same job: install only one of them
+- **cc-pages** for `cc-page` and `cc-pages-tracker`: the [`cc-pages`](https://github.com/pollenjp/cc-pages) command on
+  `PATH`, and its server (`cc-pages serve`) to read the pages. Without the command (or when `CC_PAGES_DISABLE` is set), the
+  skills stay inactive and the agent works normally in the terminal. The cc-pages repository has its own plugin with a
+  `cc-page` skill for the same job: install only one of them
 - **A headless Chrome or Chromium** (and Node.js 22 or later for its check script) for `diagram-motion` to check the pages
   it makes, if you have them. The templates themselves need nothing
 - **GitHub CLI** (`gh`) for `gh-repo-create`, `gh-pr-create`, `merge-pr` and `release`

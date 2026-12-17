@@ -20,6 +20,7 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:diagram-diff-anim` | PlantUML・Graphviz (DOT)・draw.io の図の変更を、before-after のアニメ (GIF とシークバー付きの HTML) にし、素の書き出しと並べて確かめる (Nix が要る) |
 | `/pjp:diagram-motion` | HTML の図に、雛形から動きを付ける (線に沿って流れる点・変わった所の点滅・タブと自動再生で案を切り替える・箱の詳細のポップアップ)。README に置く動く SVG も作る |
 | `/pjp:cc-page` | 長い答え・比較・調べた結果を、ローカルの web ビューア cc-pages のページに書き出し、ターミナルには短い要点とリンクだけを残す (`cc-pages` が要る) |
+| `/pjp:cc-pages-tracker` | 外部のタスク管理が無い環境で、会話の進捗・決定事項・調査結果・設計メモ・関連リンク (PR・issue・セッション) を `cc-pages` に残して管理する (`cc-pages` が要る) |
 | `/pjp:nix-flake` | repo や script が要る道具を Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる |
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
@@ -70,9 +71,10 @@ claude plugin install pjp@pollenjp-agent-skills
   (たとえば [Determinate Nix installer](https://github.com/DeterminateSystems/nix-installer))。script は skill ごとの devShell に
   自分で入り直すので、system には何も入れない。初めて流すときに道具 (PlantUML・draw.io・Graphviz・Node.js・ffmpeg・フォント) を
   取ってくる
-- **cc-pages** (`cc-page`): [`cc-pages`](https://github.com/pollenjp/cc-pages) のコマンドが `PATH` にあり、ページを読むには
-  そのサーバ (`cc-pages serve`) が動いていること。コマンドが無ければ skill は何もせず、Claude はターミナルで答える。cc-pages の
-  repo にも、同じ役目の `cc-page` skill を持つ plugin がある。どちらか 1 つだけを入れる
+- **cc-pages** (`cc-page`・`cc-pages-tracker`): [`cc-pages`](https://github.com/pollenjp/cc-pages) のコマンドが `PATH` にあり、
+  ページを読むにはそのサーバ (`cc-pages serve`) が動いていること。コマンドが無い (または `CC_PAGES_DISABLE` が設定されている)
+  ときは skill は何もせず、通常どおりターミナルで進める。cc-pages の repo にも、同じ役目の `cc-page` skill を持つ plugin が
+  ある。どちらか 1 つだけを入れる
 - **headless の Chrome か Chromium** (と、確かめの script の Node.js 22 以降) (`diagram-motion`): 作ったページを確かめるのに、
   あれば使う。雛形そのものは何も要らない
 - **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`・`release`)
