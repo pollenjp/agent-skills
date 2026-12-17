@@ -148,7 +148,8 @@ repo の root で `nix develop path:./nix` (素の `nix develop` は repo 全体
    - `tests/` は plugin に写さないので、`SKILL.md`・`references/` から `@SKILL_DIR@/tests/…` を指さない。試験の場所は repo の
      パス (`skills/pjp-<名前>/tests/…`) で書く (`check-plugin.sh` が、plugin に無いパスを指す所を落とす)
 4. **skill どうしの参照**: `pjp-<名前>` と書く。plugin では render が、plugin に入る skill の名前だけを `pjp:<名前>` に替える
-   (前後が名前やパスの続きのもの `skills/pjp-drawio/`・`pjp-drawio-export` と、plugin に入らない skill の名前は替えない)
+   (前後が名前やパスの続きのもの `skills/pjp-drawio/`・`%LOCALAPPDATA%\pjp-drawio\`・`pjp-drawio-export` と、plugin に入らない
+   skill の名前は替えない)
 
 ### plugin での形
 
