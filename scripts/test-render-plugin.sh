@@ -15,8 +15,9 @@
 #     - frontmatter の name から pjp- を外す
 #     - SKILL.md と references/**/*.md の条件ブロックを claude の側だけ残し、@SKILL_DIR@ を ${CLAUDE_SKILL_DIR} の字にする
 #     - @host は条件を全部 off で、@private は public の側で決め、@include は中身を入れる (入れた中身の名前も pjp: にする)
-#     - plugin に入る skill の名前 pjp-<名前> を pjp:<名前> にし、パスの一部 (skills/pjp-beta/)・続きのある名前
-#       (pjp-beta-extra・pjp-betax・pjp-beta.md)・plugin に入らない skill の名前 (pjp-gamma) は替えない
+#     - plugin に入る skill の名前 pjp-<名前> を pjp:<名前> にし、パスの一部 (skills/pjp-beta/・Windows の
+#       %LOCALAPPDATA%\pjp-beta\)・続きのある名前 (pjp-beta-extra・pjp-betax・pjp-beta.md)・plugin に入らない skill の名前
+#       (pjp-gamma) は替えない
 #     - references/ の md に ${CLAUDE_SKILL_DIR} が残る skill の SKILL.md にだけ、読み替えの 1 行を足す
 #     - scripts/・assets/・flake.nix・.npmrc を写し、実行の bit を残す。tests/ と result は写さない
 #     - 前に render した出力先は消して作り直し、前に render したものでない空でないディレクトリには出さない
@@ -122,6 +123,7 @@ public な写しの文。
 
 `pjp-beta` skill と「pjp-beta」を読む。pjp-gamma は plugin に入らない。
 パス skills/pjp-beta/SKILL.md・pjp-beta-extra・pjp-betax・pjp-beta.md は替えない。文の終わりの pjp-beta.
+Windows のパス %LOCALAPPDATA%\pjp-beta\<id>.json・\\wsl.localhost\x\.cache\pjp-beta\…・C:\tools\pjp-beta・相対の pjp-beta\data.json も替えない。
 
 ```sh
 @SKILL_DIR@/scripts/run.sh --help
@@ -226,6 +228,7 @@ expect "plugin に入る skill の名前を pjp: にする" has "${a}/SKILL.md" 
 expect "plugin に入らない skill の名前は替えない" has "${a}/SKILL.md" "pjp-gamma は plugin に入らない"
 expect "パスの一部・続きのある名前は替えない" has "${a}/SKILL.md" "パス skills/pjp-beta/SKILL.md・pjp-beta-extra・pjp-betax・pjp-beta.md は替えない"
 expect "文の終わりの . の前の名前は替える" has "${a}/SKILL.md" "文の終わりの pjp:beta."
+expect "Windows の \\ で区切ったパスの一部は替えない" has "${a}/SKILL.md" 'Windows のパス %LOCALAPPDATA%\pjp-beta\<id>.json・\\wsl.localhost\x\.cache\pjp-beta\…・C:\tools\pjp-beta・相対の pjp-beta\data.json も替えない'
 expect "references の @SKILL_DIR@ も \${CLAUDE_SKILL_DIR} にする" has "${a}/references/guide.md" '`${CLAUDE_SKILL_DIR}/assets/a.txt` を開く'
 expect "references の条件ブロックも展開する" lacks "${a}/references/guide.md" "agy だけの文。"
 expect "references の名前も pjp: にする" has "${a}/references/guide.md" "pjp:beta を見る"
