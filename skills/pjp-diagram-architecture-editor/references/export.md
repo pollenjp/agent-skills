@@ -36,7 +36,7 @@ git clone https://github.com/pollenjp/arch-diagram-editor "${OSS_DIR}"
 ```sh
 "${OSS_DIR}/scripts/export.sh" \
   [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] \
-  [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--lang ja|en] \
+  [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--legend|--no-legend] [--lang ja|en] \
   <図>.json...
 ```
 
@@ -52,6 +52,7 @@ git clone https://github.com/pollenjp/arch-diagram-editor "${OSS_DIR}"
 | `--hidden dim\|hide` | 非表示対象の見せ方 (`dim` = 薄く表示 [既定]、`hide` = SVG から除外)。`hide` では隠した物が画像の範囲 (`frame` の無い図・`--align`) を広げず、`--layers` が 1 つならそのレイヤーの配置に枠の無いグループを見えている箱に合わせて縮める |
 | `--route` | 書き出す見え方でエディタの「配線を整える」と同じ処理をかけてから描く (`--align` の枠も整えた後で測る)。自動配置 (`lr`・`tb`・`tree`) の図は関節を持たないので、付けないと箱を直に結ぶ線になる |
 | `--write-json` | `--route` と組む。整えた関節を元の JSON に書き戻す (下の「書き戻し」) |
+| `--legend` / `--no-legend` | 画像の下に凡例 (境界・箱・線の種類、色のあるレイヤー、変更の印) を右寄せで描く・描かない。どちらも無ければ図の `legend` に従い、`legend` の無い図は線の種類か境界の種類を使うときだけ描く (`json-format.md` の「凡例」)。画像は凡例の分だけ広がる (`frame` は図の枠のまま)。見比べる画像 (`--align`・`--compare`・`--gif`) には `--legend` が無ければ描かない (枠の大きさをそろえるため) |
 | `--lang ja\|en` | UI ラベル (端点タグ等) の言語 |
 
 ### 書き戻し (`--route --write-json`)
@@ -72,12 +73,12 @@ $OssDir = Join-Path (ghq root) 'github.com\pollenjp\arch-diagram-editor'   # ghq
 # ghq が無ければ: git clone https://github.com/pollenjp/arch-diagram-editor "$HOME\src\arch-diagram-editor"; $OssDir = "$HOME\src\arch-diagram-editor"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" `
   [-Out <dir>] [-Scale <n>] [-Align] [-Compare] `
-  [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Lang ja|en] `
+  [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Legend|-NoLegend] [-Lang ja|en] `
   [-Browser <path>] [-TimeoutSec <n>] <図>.json...
 ```
 
 - `export.sh` と同一バイト列を出力 (`-Gif` のみ未対応。GIF が要るときは WSL で `export.sh --gif` を使う)
-- flag の名前の対応: `--route` → `-Route`、`--write-json` → `-WriteJson`、`--no-base` → `-NoBase`、`--hidden` → `-Hidden`
+- flag の名前の対応: `--route` → `-Route`、`--write-json` → `-WriteJson`、`--no-base` → `-NoBase`、`--hidden` → `-Hidden`、`--legend` → `-Legend`、`--no-legend` → `-NoLegend`
 - ブラウザは `-Browser` → `ARCH_DIAGRAM_BROWSER` → `PJP_ARCH_EDITOR_BROWSER` → Edge → Chrome の順に探索する
 
 ## 1 ファイル HTML ビルド (`scripts/build.sh`・`build.ps1`)
