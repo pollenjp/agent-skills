@@ -25,7 +25,7 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:nix-flake` | Provide the tools a repository or a script needs, with mise first (exact versions in `mise.toml`, `mise.lock`) and a Nix flake for what mise cannot provide, and update `flake.lock` with a minimum release age |
 | `/pjp:dep-release-age` | Use only package versions published at least 7 days ago when adding or updating dependencies |
 | `/pjp:gh-repo-create` | Turn on two pull request settings right after creating a GitHub repository |
-| `/pjp:gh-pr-create` | Assign yourself to the pull requests you create with `gh` |
+| `/pjp:gh-pr-create` | Assign the default user (`PJP_PR_ASSIGNEE`, or yourself via `@me` when unset) to the pull requests you create with `gh` |
 | `/pjp:merge-pr` | Type it to have a GitHub pull request or a GitLab merge request merged, after checking CI, conflicts and required reviews. In a repository that makes releases, it then asks separately whether to go on to a release. Replies stay in the language of the conversation (only runs when you type it) |
 | `/pjp:release` | Make a release after a merge (version, changelog, tag, GitHub Release) the way the repository does it, checking the commit to tag, tag protection, the release workflow's permissions and secrets and the dependencies' release age before publishing, and the assets and their SHA-256 after |
 | `/pjp:repo-multi-agent` | Prepare a repository for Claude Code, Antigravity and Codex CLI (AGENTS.md, skills, rules, hooks) |
