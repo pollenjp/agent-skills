@@ -10,7 +10,9 @@ description: >-
   「## 構成図の変更案」で始まる文や arch-diagram-editor / pjp-arch-editor の JSON を貼ってきたとき、
   読む順・処理の順に沿って構成図を 1 つずつ辿らせたいとき (steps・URL の #step=N・open.sh --step)、
   構成図を SVG・PNG に書き出したいとき、before と after を同じ箱が同じ画素に重なる画像にしたいとき
-  (export.sh・export.ps1・frame)、作った JSON を読み込んだ状態のエディタでブラウザに開くとき (open.sh・open.ps1・
+  (export.sh・export.ps1・frame)、AWS・Google Cloud・Azure などクラウドの構成 (アカウント・VPC・サブネットの入れ子の境界) や
+  IAM の権限・policy (許可・拒否・AssumeRole の信頼・暗号化や公開の印) を図にするとき、公式のクラウドのアイコン
+  (AWS Architecture Icons など) を図に使うとき、作った JSON を読み込んだ状態のエディタでブラウザに開くとき (open.sh・open.ps1・
   URL の #load= / #file=)、GitHub の public な repo に push 済みの構成図 JSON を URL (#gh=) で開く・その URL を
   README や PR に貼って渡すとき、エディタ本体 (pollenjp/arch-diagram-editor) を直すときにも読む。
   repo の docs の構成図・compose.yaml・deploy の設定・main.go などから箱・グループ・線を起こす
@@ -35,8 +37,15 @@ metadata:
 - `id` (ブラウザの `localStorage` 保存キー `arch-diagram-editor:<id>` になる。図ごとに別にする)・`title`・`source` (repo・commit・読んだファイル。「変更点を出す」の見出しに出る)
 - 箱に `group` を書けば座標は要らない。並べ方 (`layout`) は図の種類で選び、**必ず書く** (下の「並べ方を選ぶ」。省くとどの図も左 → 右の `lr` になる)
 - 種類 (`kind`) は既定の 8 種 (`actor`・`entry`・`service`・`job`・`db`・`ai`・`unused`・`ext`)。合わなければ `kinds` で丸ごと差し替える
-- 箱ごとの詳しい説明 (役割・持つデータ・手順書の URL など) は `detail` に書く (既定はテキスト、`"detailFormat": "html"` で HTML。HTML のリンクは新しいタブで開く。外の画像やフォントは効かず、スクリプトは見る人が「スクリプトを実行する」を押したときだけ動く。JSON では許可できない)。見る人が 📄 の箱を押したときだけ開く
+- 箱や線ごとの詳しい説明 (役割・持つデータ・手順書の URL・ポリシーの JSON など) は `detail` に書く (既定はテキスト、`"detailFormat": "html"` で HTML、`"code"` でコード (JSON は整形して色分け)。HTML のリンクは新しいタブで開く。外の画像やフォントは効かず、スクリプトは見る人が「スクリプトを実行する」を押したときだけ動く。JSON では許可できない)。見る人が 📄 の箱か線を押したときだけ開く
 - 複数の観点 (権限・データの流れ・API 呼び出しなど) を重ねて切り替えたいときは、トップレベルの `layers` と各箱・線の `layers` 配列を使う (未指定は共通扱い)
+- **AWS などクラウドの構成・IAM の権限を描くとき** (雛形は見本 `aws-iam`。欄の形は `references/json-format.md`):
+  - 境界 (アカウント › リージョン › VPC › AZ › サブネット) は入れ子のグループ (`groups[].parent`) にし、境界の種類を `groupKinds` に定めてグループの `kind` で選ぶ (枠の色・線種・塗り・アイコン)
+  - 許可・拒否 (明示的な Deny)・信頼 (AssumeRole)・ポリシーの付与は、線の種類 `edgeKinds` (色・線種・両端の印。拒否は ✕ の `cross`) に定めて線の `kind` で選ぶ。通信の線と権限の線を観点で切り替えたいなら、さらにレイヤーに分ける
+  - ポリシーの JSON (アイデンティティベース・信頼ポリシー・バケットポリシー・SCP) は、許可の線か role・bucket の箱の `detail` に `"detailFormat": "code"` で持たせる (Effect の Allow / Deny を色分けする)。AssumeRole から読み取りまでのような辿る順は `steps`
+  - 暗号化 (SSE-KMS)・公開・MFA・バージョニングのような、ひと目で見せたい性質は箱の `badges`
+  - 線の種類か境界の種類を使えば凡例が既定で出る (`legend`)。読み手が色と印を読めるよう、消さない
+  - 公式のアイコン (AWS・Google Cloud・Azure・Kubernetes) を箱や枠に出すときは `references/icons.md` (使う前に読む)。エディタはアイコンを同梱せず、外の URL も読まないので、配布ページから落とした SVG を `data:` の URI で `kinds[].icon`・`groupKinds` の `icon`・`nodes[].icon` に埋める
 - 読む順・処理の順 (リクエストが届くまで・1 件の処理の流れなど) を見せたいときは、トップレベルの `steps` に手順を並べる (手順ごとに `title`・`text` と、その手順の箱 `nodes`・線 `edges` の `id`)。エディタは手順のバーで 1 つずつ送り、今の手順の箱と線を強めてほかを薄くし、本文を図の横に出す。**順は線のラベルの丸数字 (①②…) やレイヤーで代用せず `steps` で持つ** (レイヤーは観点のための仕組みで、順や章を載せると観点と取り合う)。手順で指す線には `id` を書く
 
 #### 並べ方 (`layout`) を選ぶ (JSON を書く前に必ず)
@@ -47,6 +56,7 @@ metadata:
 | --- | --- | --- | --- | --- |
 | 流れ (利用者から奥へ、処理やデータが渡っていく) | Web アプリの構成・データの流れ・リクエストの経路・パイプライン | `lr` | `groups` を流れの順に (1 グループが 1 列) | `webapp` (ページに入っている既定) |
 | 層をまたぐ (上が画面の側・下が深い側の層を積む) | 画面 → API → DB の層・レイヤードアーキテクチャ・基盤の積み上げ | `tb` | `groups` を上の層から順に (1 グループが 1 行) | `webapp` を `tb` にする |
+| 流れ + 境界の入れ子 (アカウント › VPC › サブネットの中を処理や権限が渡る) | AWS などクラウドの構成・IAM の権限 | `lr` | `groups` に `parent` で入れ子を、外の境界から順に | `aws-iam` |
 | 包含・分岐 (1 つの親から下へ枝分かれ) | ネットワーク (上流 → ゲートウェイ → スイッチ → 機器)・組織図・呼び出しの木・依存の木 | `tree` | `roots` と、線を親 (`from`) → 子 (`to`) の向きで | `network-site` |
 | 人が並べた配置を保つ・どれも合わない | 「JSON を出す」で貰った図・before / after の組 | `keep` | 全部の箱とグループに `x`・`y` | `webapp-before` / `webapp-after` |
 
@@ -142,6 +152,8 @@ git clone https://github.com/pollenjp/arch-diagram-editor "${OSS_DIR}"
 # レイヤーを 1 つだけ: そのレイヤーの配置 (layerPos) で描き、隠した物の分の余白を残さない
 "${OSS_DIR}/scripts/export.sh" --layers jobs --hidden hide --route --out <dir> <図>.json
 "${OSS_DIR}/scripts/export.sh" --align --compare --gif --out <dir> before.json after.json
+# 凡例を画像の下に入れる・入れない (どちらも無ければ図の legend に従う)
+"${OSS_DIR}/scripts/export.sh" --legend --out <dir> <図>.json
 ```
 
 ```powershell
@@ -153,7 +165,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" -Route -WriteJson -Out <dir> <図>.json
 ```
 
-引数・`frame` の位置揃え・レイヤー指定・`--route`・`--write-json`・`--hidden hide`・`compare.html` の詳細は `references/export.md` (使うときに読む)。
+引数・`frame` の位置揃え・レイヤー指定・`--route`・`--write-json`・`--hidden hide`・`--legend` / `--no-legend`・`compare.html` の詳細は `references/export.md` (使うときに読む)。
 
 ### (c) ユーザーに組み替えてもらう
 
@@ -161,7 +173,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1"
 
 - **箱・グループ**: 箱はドラッグで移動、空いた所のダブルクリックで追加。グループは上の帯をつかむと中の箱ごと動く (`G` で囲む)。**「左→右に並べ直す」**・**「上→下に並べ直す」**・**「木の形に並べ直す」** で画面の図を並べ直せる (`Ctrl+Z` で戻る)
 - **線・PCB 風自動配線**: **「線をつなぐ」** (`E` キー) → 元 → 先。端の丸をドラッグで付け替え、線の上のダブルクリックで関節を追加/削除。**「配線を整える」** で回路基板風の直交配線に一括整形でき、**「自動配線」** トグルを ON にすると編集のたびに自動で整う (`Ctrl+Z` で戻せる)。線のラベルは箱を避けて線の横に置かれる
-- **属性・レイヤー**: 箱や線を選ぶと右パネルで名前・種類・印 (新/変/消)・所属レイヤー・メモ・説明を編集できる。📄 の付いた箱を押すと図の右に説明が開く。レイヤーバー (「レイヤー」ボタンで開閉) で全表示・重ね表示・単独表示 (ダブルクリック / `Alt`+クリック)・共通 ON/OFF・薄く表示 (`dim`) / 完全に隠す (`hide`) を切り替えられ、表示中エッジの接続先は **「端点」** として自動強調される。レイヤーを 1 つだけ見ている間に動かした・並べ直した物は、そのレイヤーの配置 (`layerPos`) にだけ残る (**「全体の配置に戻す」** で消せる)
+- **属性・レイヤー**: 箱や線を選ぶと右パネルで名前・種類・印 (新/変/消)・所属レイヤー・メモ・説明を編集できる (線は図の `edgeKinds` から線の種類を、グループは `groupKinds` から境界の種類を選べ、箱には札を書ける)。📄 の付いた箱や線を押すと図の右に説明が開く。ツールバーの **「凡例」** で凡例を出し入れできる。レイヤーバー (「レイヤー」ボタンで開閉) で全表示・重ね表示・単独表示 (ダブルクリック / `Alt`+クリック)・共通 ON/OFF・薄く表示 (`dim`) / 完全に隠す (`hide`) を切り替えられ、表示中エッジの接続先は **「端点」** として自動強調される。レイヤーを 1 つだけ見ている間に動かした・並べ直した物は、そのレイヤーの配置 (`layerPos`) にだけ残る (**「全体の配置に戻す」** で消せる)
 - **手順** (`steps` のある図だけ): レイヤーバーの下の手順のバーの ◀ ▶・つまみ・`←` `→` キーで 1 つずつ送る。**積み上げ** (前の手順も見えたまま) と **今だけ** を切り替えられ、手順の本文は図の右に出る。レイヤーで隠した・薄くしたものは手順でも隠れたまま
 - **表示・自動保存**: 画面右上の **LANG** メニューで日英切替。編集状態はブラウザの `localStorage` に自動保存される
 - **成果物の取り出し**:
@@ -171,7 +183,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1"
 
 ### (d) 貼られた文や JSON で相談する
 
-「変更点を出す」の文は `## 構成図の変更案` で始まり、元の図 (`source`) と、追加・削除・印を付けた箱と線、変更した名前・置き場所・レイヤー、メモ、変更後のグループ構成、手順を足した・消した・変えたこと (本文は引かない) が並ぶ。メモはユーザーの意図・理由なので、そこから案の良し悪し・移行順・抜けを相談する。
+「変更点を出す」の文は `## 構成図の変更案` で始まり、元の図 (`source`) と、追加・削除・印を付けた箱と線、変更した名前・置き場所 (入れ子のある図はグループの道 `アカウント › リージョン › VPC` で)・レイヤー・線の種類・札・アイコン、メモ、変更後のグループ構成、手順を足した・消した・変えたこと (本文は引かない) が並ぶ。メモはユーザーの意図・理由なので、そこから案の良し悪し・移行順・抜けを相談する。
 
 - 相談で図を更新するときは手元の `<id>.json` を直し、(b) の script で開き直す。ユーザーの今の配置を次の元の図にするなら、貼ってもらった「JSON を出す」の JSON (`layout: "keep"` 付き。`tb`・`tree` の図なら `"direction": "tb"` も付くので消さない) をそのまま保存して使う
 - 貼ってもらえない (「今の図を見て」とだけ言われた) ときの控えの手: `references/recover-from-browser.md` (`@SKILL_DIR@/scripts/recover_from_chrome.py`)
