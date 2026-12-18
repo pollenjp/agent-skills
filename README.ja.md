@@ -25,7 +25,7 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:nix-flake` | repo や script が要る道具を、まず mise (`mise.toml` に版を固定し `mise.lock` を置く) で、mise で用意できないものは Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる |
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
-| `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に自分を付ける |
+| `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に既定のユーザー (環境変数 `PJP_PR_ASSIGNEE`、未設定なら自分 `@me`) を付ける |
 | `/pjp:merge-pr` | GitHub の PR・GitLab の MR を、CI・衝突・必須のレビューを確かめてから merge してもらうときに打つ。release の要る repo なら、merge の後に release まで進めるかを別に聞く。返答は会話の言語のまま (打ったときだけ動く) |
 | `/pjp:release` | merge の後の release (版・CHANGELOG・tag・GitHub の Release) を repo の形に合わせて進め、出す前に tag を打つ commit・tag の保護・workflow の権限と secret・依存の猶予を、出した後に成果物と sha256 を確かめる |
 | `/pjp:repo-multi-agent` | repo を Claude Code・Antigravity・Codex CLI の 3 つで使える形に整える (AGENTS.md・skill・rule・hook) |
