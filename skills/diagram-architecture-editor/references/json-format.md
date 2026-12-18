@@ -18,6 +18,7 @@
 | 名前 | `layout` | どんな図か・何の雛形か | 開く |
 | --- | --- | --- | --- |
 | `webapp` | `lr` | 架空の Web アプリの基本 (9 箱・3 グループ)。流れの図 (`lr`) と層の図 (`tb` にする) の雛形。**ページに入っている既定**で、図を渡さずに開くとこれが出る | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja) |
+| `aws-iam` | `lr` | 架空の AWS アカウント。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループ (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類 (`edgeKinds`) とレイヤー、ポリシーを `code` の形式の説明 (`detail`)、AssumeRole から S3 の読み取りまでを手順で持つ。凡例を出す (`legend`)。アイコンは自作の簡単な図形。**AWS などクラウドの構成・IAM の権限の図の雛形** | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/aws-iam.json) |
 | `network-site` | `tree` | 架空の拠点のネットワーク。`roots` に上流と VPN の出先、VLAN をグループ、ポートを線のラベル、アドレスを `detail`、物理の配線と VPN で届く先をレイヤーで分ける。**ネットワーク図・木の形の図の雛形** | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/network-site.json) |
 | `webapp-layers` | `lr` | 権限・データの流れ・API 呼び出しの 3 レイヤーを重ねた図。観点を切り替える図の雛形 | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/webapp-layers.json) |
 | `ecommerce-layers` | `lr` | EC プラットフォーム (13 箱・4 グループ・21 線・4 レイヤー)。`detail` のテキストと HTML (スクリプトつき) の例もある | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/ecommerce-layers.json) |
@@ -56,6 +57,8 @@
 }
 ```
 
+入れ子のグループ・線の種類・札・アイコン・コードの説明・凡例を全部使った形は、見本 `aws-iam` を読む (上の表)。
+
 ## トップレベルの欄
 
 | 欄 | 要否 | 中身 |
@@ -64,7 +67,10 @@
 | `id` | 推奨 | ブラウザの保存キー `arch-diagram-editor:<id>` になる (GitHub Pages でも `file://` でも同一 origin 内で分離するため図ごとに別にする)。省くと `title`、それも無ければ `default` |
 | `title` | 推奨 | タブ・見出し・「変更点を出す」の「元の図:」に出る |
 | `source` | 推奨 | 元の図の出どころ。文字列か `{repo, commit, files, note}` (どれも任意)。「変更点を出す」の見出しに出る |
-| `kinds` | 任意 | 箱の種類。書けば既定の 8 種を丸ごと置き換える (下の「種類」) |
+| `kinds` | 任意 | 箱の種類。書けば既定の 8 種を丸ごと置き換える。種類ごとにアイコンも持てる (下の「種類」) |
+| `edgeKinds` | 任意 | 線の種類 (許可・拒否・信頼など)。色・線種・太さ・両端の印を持つ (下の「線の種類」) |
+| `groupKinds` | 任意 | グループの種類 (アカウント・リージョン・VPC・サブネットなどの境界)。枠の色・塗り・線種・アイコンを持つ (下の「境界の種類」) |
+| `legend` | 任意 | `true` か `false`。凡例を画面と書き出す画像に出すか。省くと、線の種類か境界の種類を使う図だけ出す (下の「凡例」) |
 | `layers` | 任意 | ノード・線を観点ごとに分けるレイヤー定義の配列 `[{"id", "label", "color"?}]` (下の「layers」) |
 | `steps` | 任意 | 図を 1 つずつ辿る手順の配列 `[{"id", "title"?, "text"?, "nodes"?, "edges"?}]` (下の「steps」) |
 | `frame` | 任意 | 画像に書き出す範囲 `{"x", "y", "w", "h"}` (`w > 0`・`h > 0`、整数推奨)。省くと中身 (箱・グループ・関節) の外接矩形 + 余白 30 を、線のラベルが切れる所だけ広げたもの |
@@ -100,6 +106,26 @@
 | `x`・`y`・`w`・`h` | `keep` のときに必須。`lr`・`tb`・`tree` では自動 |
 | `note` | メモ (変更点 Markdown に出力) |
 | `layerPos` | 任意。レイヤーを 1 つだけ見るときの置き場所 `{"<レイヤーの id>": {"x", "y", "w"?, "h"?}}` (下の「layerPos」) |
+| `parent` | 任意。このグループを入れる外のグループの `id` (下の「入れ子のグループ」) |
+| `kind` | 任意。`groupKinds` のキー。枠の見た目 (下の「境界の種類」) |
+
+### 入れ子のグループ (`parent`)
+
+AWS のアカウント › リージョン › VPC › AZ › サブネットのように、グループの中にグループを置く。正本は OSS repo の [`docs/json-format.ja.md` の「入れ子のグループ」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#入れ子のグループ)。
+
+```json
+"groups": [
+  { "id": "acct", "label": "example-prod (111122223333)", "kind": "account" },
+  { "id": "vpc", "label": "example-vpc", "kind": "vpc", "parent": "acct" },
+  { "id": "pub", "label": "public-a", "kind": "subnet", "parent": "vpc" }
+]
+```
+
+- `parent` はほかのグループを指し、たどっても元のグループに戻らないこと (輪は誤り)。箱は今までどおり `group` に一番内のグループを書く
+- `parent` は自動配置 (`lr`・`tb`・`tree`) のときにだけ読む。内側のグループから順に外へ並べる (`lr` は内側のグループを左から右へ列に、`tb` は上から下へ行に、`tree` はグループの中で小さな木の塊にする)。`parent` の無い図は前と同じに並ぶ
+- 「JSON を出す」は `parent` の代わりに座標を書く。`keep` の図では、枠が丸ごとほかの枠に入っていればその中にある (外のグループは、そのうち一番小さいもの)
+- エディタでは外のグループから先に描き、グループを帯で動かすと中のグループも一緒に動く。**G** は選んだ箱をみな持つ一番内のグループの中に囲む
+- 「変更点を出す」は、入れ子のある図では箱の置き場所をグループの道 (`アカウント › リージョン › VPC`) で書く
 
 ## nodes (箱)
 
@@ -117,7 +143,9 @@
 | `layers` | 任意。所属レイヤー `id` の配列 (複数指定可)。省くか空配列なら「共通」扱い |
 | `note` | メモ (したいこと・理由) |
 | `detail` | 任意。説明。箱を押したときに図の右の欄に開く (下の「説明」)。空か省くと説明なし |
-| `detailFormat` | `detail` の出し方: `"text"` (既定) か `"html"` |
+| `detailFormat` | `detail` の出し方: `"text"` (既定)・`"html"`・`"code"` |
+| `icon` | 任意。箱の左に出すアイコン。SVG のマークアップか `data:image/…` の URI (下の「アイコン」)。省くと種類のアイコン |
+| `badges` | 任意。箱の下端に並べる色つきの小さな札。文字列か `{"text", "color"}` の配列 (下の「札」) |
 
 ## layout (自動配置)
 
@@ -139,34 +167,43 @@
   - たどる線は、レイヤーの無い線が先、次に `layers` の順。重ねる観点 (VPN・監視など) の線は木の形を変えない
   - 子どうし・木どうしは `nodes` の順に並ぶ
   - グループは 1 つの塊として並び、中の箱はグループの中で小さな木になる。塊からぶら下がる物は塊の下に並ぶので、塊の間の線は上へ向かうこともある
+- **入れ子のグループ** (`parent`): どの並べ方も、内側のグループから順に外へ並べる (上の「入れ子のグループ」)
 - **関節**: 自動配置 (`lr`・`tb`・`tree`) は読むたびに線の関節 (`pts`) を消し、箱と箱を直に結ぶ。整えるのはエディタの「配線を整える」か `export.sh --route` で、`--route --write-json` は座標・関節・`layout: "keep"` (と `"direction": "tb"`) を JSON に書き戻す (`export.md`)。書き戻した図に箱を足して並べ直すなら、`layout` を元に戻す
 - **`direction: "tb"`** (`tb`・`tree` の既定): 「配線を整える」が線を箱の下から出して下の箱の上へ入れる。手では書かない
 
 ## edges (線)
 
-短縮配列 `[from, to, label?, dashed?]` またはオブジェクト `{id, from, to, label, dashed, status, layers, note, pts, layerPos}`:
+短縮配列 `[from, to, label?, dashed?]` またはオブジェクト `{id, from, to, label, dashed, kind, status, layers, note, detail, detailFormat, pts, layerPos}`:
 
 - `from`・`to`: `nodes` の `id` (無い箱を指すとエラー)
 - `id`: 省くと `e<番号>`。「変更点を出す」で元の線と比べるキーになり、`steps` から線を指すのにも使う (手順で指す線には必ず書く。下の「steps」)
 - `label`: 線の横に出す字。置き場所はエディタと画像の書き出しが箱・ほかのラベル・グループの題を避けて決める (置き場所は JSON に持たない。下の「線のラベルの置き場所」)
-- `dashed: true`: 破線 (間接・任意の流れ)
+- `dashed: true`: 破線 (間接・任意の流れ)。`kind` の種類の `line` より先に効く
+- `kind`: `edgeKinds` のキー。線の色・線種・太さ・両端の印を決める (下の「線の種類」)。省くと前と同じ見た目
+- `detail`・`detailFormat`: 線の説明。説明のある線はラベルの後ろに 📄 が付き、線かラベルを押すと箱と同じく図の右に開く (下の「説明」)。IAM のポリシーの JSON を許可・信頼の線に持たせるときは `"detailFormat": "code"`
 - `layers`: 所属レイヤー `id` の配列 (任意・複数可。省くか空配列で「共通」)
 - `pts`: 中間の関節座標 `[{x, y}, ...]`。自動配置 (`lr`・`tb`・`tree`) では外れる (「配線を整える」・`export.sh --route` で自動計算可)
 - `layerPos`: レイヤーを 1 つだけ見るときの関節 `{"<レイヤーの id>": {"pts": [...]}}` (`[]` は関節なし)
 
 ## 説明 (`detail`)
 
-箱に長めの説明 (役割・持つデータ・手順書の URL・表など) を持たせる。説明のある箱は左上に 📄 が付き、見る人が押したときだけ図の右の欄に開く (図そのものは混まない)。`sub` に収まらない話や、相談で箱ごとに確かめたいことを書く。
+箱と線に長めの説明 (役割・持つデータ・手順書の URL・表・ポリシーの JSON など) を持たせる。説明のある箱は左上に、説明のある線はラベルの後ろに 📄 が付き、見る人が押したときだけ図の右の欄に開く (図そのものは混まない)。`sub` に収まらない話や、相談で箱・線ごとに確かめたいことを書く。
 
 ```json
 "nodes": [
   { "id": "api", "label": "api", "kind": "service",
     "detail": "/v1/* を受け持つ。\n手順書: https://example.com/runbooks/api" },
   { "id": "db", "label": "database", "kind": "db", "detailFormat": "html",
-    "detail": "<h3>表</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul><p style=\"color:#b45309\">users は PII を含む</p>" }
+    "detail": "<h3>表</h3><ul><li><code>orders</code></li><li><code>users</code></li></ul><p style=\"color:#b45309\">users は PII を含む</p>" },
+  { "id": "role", "label": "app-role", "kind": "service", "detailFormat": "code",
+    "detail": "{\"Version\": \"2012-10-17\", \"Statement\": [{\"Effect\": \"Allow\", \"Action\": \"s3:GetObject\", \"Resource\": \"*\"}]}" }
+],
+"edges": [
+  { "from": "api", "to": "db", "label": "SQL", "detail": "集計には読み取り専用の複製を使う。" }
 ]
 ```
 
+- **`"code"`**: 等幅の文字で出す (HTML としては読まない)。JSON として読めれば 2 字下げで整形し、キー・文字列・数・`true` / `false` / `null` を色分けし、`"Effect"` の `"Allow"` と `"Deny"` (IAM のポリシーの文) を許可と拒否の色にする。ほか (YAML・シェルのコマンド・コメント入りの JSON など) は書いたまま出す。**IAM のポリシー・信頼ポリシー・バケットポリシー・SCP はこれ** (JSON は 1 行に詰めて書いてよい。エディタが整形する)
 - **`"text"` (既定)**: 文字のまま出す (改行 `\n` と空白は残る。HTML としては読まない)。`http://`・`https://` の URL は新しいタブで開くリンクになる (referrer を渡さない)。URL を並べるだけならこちらで足りる
 - **`"html"`**: 見出し・箇条書き・表・`<code>`・リンクの文字で整えたいときに使う。`allow-popups` (と `allow-popups-to-escape-sandbox`) だけを持つ sandbox の iframe + CSP の中だけに出す (エディタには触れない)
   - 見た目は `<style>` か `style` 属性で書く。画像は `data:` の URL か `<svg>` を埋め込む
@@ -250,11 +287,103 @@
 ```json
 "kinds": {
   "svc": { "name": "サービス", "color": "#e0eaff", "dark": "#1e3157" },
-  "store": { "name": "保管", "color": "#fbf3dc", "dark": "#3f3418", "round": true }
+  "store": { "name": "保管", "color": "#fbf3dc", "dark": "#3f3418", "round": true, "icon": "<svg viewBox=\"0 0 16 16\">…</svg>" }
 }
 ```
 
-既定の 8 種: `actor` 利用者・`entry` 入口・`service` サービス・`job` ジョブ/ワーカー・`db` データ (`round: true`)・`ai` 外部 API/検索・`unused` 未使用・`ext` 外部/その他。
+既定の 8 種: `actor` 利用者・`entry` 入口・`service` サービス・`job` ジョブ/ワーカー・`db` データ (`round: true`)・`ai` 外部 API/検索・`unused` 未使用・`ext` 外部/その他。種類の `icon` は、その種類の箱にみな出る (下の「アイコン」)。
+
+## 線の種類 (`edgeKinds`)
+
+線が何を表すか (アクセスの許可と拒否・信頼 (AssumeRole)・ポリシーの付与・双方向のつながり) を描き分ける。線は `kind` で種類を 1 つ選ぶ。正本は OSS repo の [`docs/json-format.ja.md` の「線の種類」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#線の種類-edgekinds)。
+
+```json
+"edgeKinds": {
+  "allow": { "name": "許可", "color": "#047857", "dark": "#34d399", "width": 2 },
+  "deny": { "name": "拒否", "color": "#be123c", "dark": "#fb7185", "line": "dashed", "end": "cross" },
+  "trust": { "name": "信頼 (AssumeRole)", "color": "#7c3aed", "line": "dashed", "end": "open" },
+  "attach": { "name": "ポリシーの付与", "color": "#64748b", "line": "dotted", "end": "circle" },
+  "peer": { "name": "双方向", "start": "arrow", "end": "arrow" }
+},
+"edges": [
+  { "id": "e-read", "from": "role", "to": "bucket", "kind": "allow", "label": "s3:GetObject" }
+]
+```
+
+| 欄 | 中身 |
+| --- | --- |
+| `name` | 凡例と横の欄に出す名前 (省くとキー) |
+| `color`・`dark` | 線と印の CSS 色と、暗いテーマの色 (`dark` を省くと `color`。書き出す画像はいつも `color`) |
+| `line` | `"solid"` (既定)・`"dashed"`・`"dotted"` |
+| `width` | 太さ `0.5`〜`6` (既定 `1.5`) |
+| `start`・`end` | 元 (`from`) の側・先 (`to`) の側の印。`"arrow"` (塗った矢じり)・`"open"` (開いた矢じり)・`"cross"` (✕。拒否・遮断)・`"circle"`・`"diamond"`・`"bar"`・`"none"`。既定は `start` が `"none"`、`end` が `"arrow"` |
+
+- 既定の種類は無い。`edgeKinds` の無い図の線は前と同じに描き、`edgeKinds` に無い `kind` は誤り
+- 種類の色はレイヤーの色より先に効く。選んだ線・変更の印 (`new`・`change`・`remove`) の線は今までの色になり、種類の印は残る
+- 線を選ぶと、横の欄で図の `edgeKinds` から種類を選べる (種類そのものは JSON に書く)。「変更点を出す」は種類の付与と変更を書く
+
+## 境界の種類 (`groupKinds`)
+
+グループに、表す境界 (アカウント・リージョン・VPC・AZ・サブネット・オンプレミスなど) の見た目を持たせる。グループは `kind` で種類を選ぶ。正本は OSS repo の [`docs/json-format.ja.md` の「境界の種類」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#境界の種類-groupkinds)。
+
+```json
+"groupKinds": {
+  "account": { "name": "AWS アカウント", "color": "#be185d", "line": "solid", "icon": "<svg viewBox='0 0 16 16'>…</svg>" },
+  "vpc": { "name": "VPC", "color": "#7c3aed", "dark": "#a78bfa", "fill": "#faf5ff", "fillDark": "#1f1633", "line": "solid" },
+  "subnet": { "name": "サブネット", "color": "#15803d", "fill": "#f0fdf4", "line": "dotted" }
+}
+```
+
+| 欄 | 中身 |
+| --- | --- |
+| `name` | 凡例と横の欄に出す名前 (省くとキー) |
+| `color`・`dark` | 枠・帯・題の色と、暗い表示の色 |
+| `fill`・`fillDark` | 枠の中の塗りと、暗い表示の塗り (省くとグループの塗り) |
+| `line` | `"solid"`・`"dashed"` (既定。種類の無いグループと同じ)・`"dotted"` |
+| `icon` | 左上、題の左に出すアイコン。箱の `icon` と同じ形 (下の「アイコン」) |
+
+- 既定の種類は無く、種類の無いグループは前と同じに描く。グループの横の欄で種類を選べる (なしも選べる)
+- アイコンのある種類は、並べ方が題に残す幅を広げ、線のラベルはアイコンも避ける
+
+## 札 (`badges`)
+
+箱にひと目で見せたいこと (暗号化・公開・MFA・バージョニングなど) を色つきの小さな札で書く。
+
+```json
+{ "id": "bucket", "label": "bucket", "kind": "db",
+  "badges": ["SSE-KMS", { "text": "公開", "color": "#dc2626" }, { "text": "バージョニング", "color": "#fde68a" }] }
+```
+
+- 札は文字列か `{"text", "color"}` (色の既定は `#475569`)。文字の無い札は誤り
+- 箱の中の下端に書いた順に並び、入りきらなければ上の行へ折り返す。字は札の色と見分けやすい白か黒になる
+- 箱の横の欄で、札を `,` か `、` で区切った 1 行で書ける。「JSON を出す」「画像を出す」「変更点を出す」も札を残す・描く・書く
+
+## アイコン (`icon`)
+
+箱の左 (と境界の種類の題の左) に小さな絵を出す。`kinds` の種類に付ける (その種類の箱にみな出る) か、箱に付ける (種類のものより先に効く)。グループには `groupKinds` の種類に付ける。正本は OSS repo の [`docs/json-format.ja.md` の「アイコン」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#アイコン-icon)。
+
+```json
+"kinds": {
+  "store": { "name": "保管", "color": "#fbf3dc", "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
+},
+"nodes": [
+  { "id": "fn", "label": "resize", "kind": "service", "icon": "data:image/svg+xml;base64,PD94bWwg…" }
+]
+```
+
+- 値は `<svg` で始まり (前に XML 宣言とコメントがあってもよい) `</svg>` で終わる SVG のマークアップか、画像の `data:` の URI (`data:image/svg+xml`・`png`・`jpeg`・`gif`・`webp`)
+- **ほかは誤り**: ほかのサイトの URL (`https://…`) や相対パスは使えない。エディタはアイコンをどこからも読みに行かない
+- 画像 (`<image href="data:…">`) としてだけ描くので、スクリプトは動かず、SVG が指す外の画像・フォントも取りに行かない。箱の左に最大 28px で描き、字・札・📄 💬 はその右へ寄る
+- アイコンは JSON に書く (エディタでは直さない)。「JSON を出す」は残し、「画像を出す」は描き、「変更点を出す」は箱のアイコンを足した・外した・変えたことを書く
+- **エディタも見本も、どの会社のアイコンも持たない**。AWS・Google Cloud・Azure・Kubernetes の公式のアイコンを使うときは、公式の配布ページから落として埋める (`icons.md`。使う前に読む)
+
+## 凡例 (`legend`)
+
+図の境界・箱・線の種類、色のあるレイヤー、変更の印 (新・変・消) が何を表すかを、この順に並べる。誰も使わない種類と、レイヤーの絞り込みで隠したものは並べない。正本は OSS repo の [`docs/json-format.ja.md` の「凡例」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#凡例-legend)。
+
+- `"legend": true` なら既定で出し、`false` なら既定で隠す。省くと、線の種類か境界の種類を使う図だけ出す (色と印は凡例が無いと読めない)
+- 画面ではキャンバスの右下に重ね、ツールバーの **「凡例」** (と凡例の ✕) で出し入れできる (ブラウザが図ごとに覚える)
+- 画像では図の下に右寄せで足し、その分だけ画像が広がる (`frame` は図の枠のまま)。「画像を出す」の **「凡例を入れる」**、`export.sh --legend` / `--no-legend` (`export.ps1 -Legend` / `-NoLegend`) で入れる・入れないを決める。見比べる画像 (`--align`・`--compare`・`--gif`) には `--legend` が無ければ入れない (`export.md`)
 
 ## frame (画像の範囲)
 
@@ -267,6 +396,6 @@
 
 ## バリデーションと「JSON を出す」・ブラウザ保存
 
-- 読み込み時に検証され、誤り (JSON 構文エラー・`nodes` 欠落・重複 `id`・未定義の `kind` / `group` / `from` / `to` / `layers`・不正な `color` / `layout` / `frame`・`keep` の座標不足・`detail` が文字列でない・`detailFormat` が `text` / `html` でない・`steps` がオブジェクトの配列でない・手順の `id` が空か重複・`title` / `text` が文字列でない・`nodes` / `edges` が配列でないか知らない箱・線の `id` を指す) は画面内に一覧で表示される
-- **「JSON を出す」**: 先頭の `editor` (上の「editor」。エディタにこの変更が入った版から)・`layout: "keep"` (向きが `tb` なら続けて `"direction": "tb"`) と現在の座標・印・メモ・説明 (`detail`・`detailFormat`)・`layers`・`pts`・`layerPos`・`steps` (`edges` の後ろ) を含む JSON を出力する (コピーまたは `.json` ダウンロード)。そのまま次の元の図として読み込める
+- 読み込み時に検証され、誤り (JSON 構文エラー・`nodes` 欠落・重複 `id`・未定義の `kind` / `group` / `from` / `to` / `layers`・不正な `color` / `layout` / `frame`・`keep` の座標不足・`detail` が文字列でない・`detailFormat` が `text` / `html` / `code` でない・`edgeKinds` / `groupKinds` の形 (色・`line`・`width`・印) が違うか線・グループの `kind` がそのキーに無い・`badges` が空の札か色の読めない札を持つ・`icon` が SVG のマークアップでも `data:image/…` の URI でもない (外の URL もここ)・`legend` が真偽値でない・グループの `parent` が無いグループを指すか輪になる・`steps` がオブジェクトの配列でない・手順の `id` が空か重複・`title` / `text` が文字列でない・`nodes` / `edges` が配列でないか知らない箱・線の `id` を指す) は画面内に一覧で表示される
+- **「JSON を出す」**: 先頭の `editor` (上の「editor」。エディタにこの変更が入った版から)・`layout: "keep"` (向きが `tb` なら続けて `"direction": "tb"`) と現在の座標・印・メモ・説明 (`detail`・`detailFormat`)・線の種類 (`edgeKinds` と線の `kind`)・札・アイコン・`legend` (JSON にあれば)・`layers`・`pts`・`layerPos`・`steps` (`edges` の後ろ) を含む JSON を出力する (コピーまたは `.json` ダウンロード)。そのまま次の元の図として読み込める
 - **ブラウザ保存**: `localStorage` の `arch-diagram-editor:<id>` (旧キー `pjp-arch-editor:<id>` からフォールバック読込) に `{"v": 2, "base": "<元の図の指紋>", "saved": "<ISO 日時>", "state": {groups, nodes, edges, layers, steps}}` を保存。レイヤー表示状態は `:view`、言語設定は `arch-diagram-editor:lang` に別保存する
