@@ -9,10 +9,10 @@ SKILL.md の (b) から、困ったときに読む。script 本体は `@SKILL_DI
 
 | 形 | URL | 使うとき |
 | --- | --- | --- |
-| 本体 | `https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load=<payload>` | URL が上限以下 |
-| 保険 | `https://pollenjp.github.io/arch-diagram-editor/?lang=ja#file=<encodeURIComponent した絶対パス>` | URL が上限を超えた |
+| 本体 | `https://pollenjp.github.io/pjpd/?lang=ja#load=<payload>` | URL が上限以下 |
+| 保険 | `https://pollenjp.github.io/pjpd/?lang=ja#file=<encodeURIComponent した絶対パス>` | URL が上限を超えた |
 | 手順 | 上のどちらかの後ろに `&step=<N>` (`#load=<payload>&step=2`) | `--step N` / `-Step N` を渡した |
-| GitHub | `https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=<owner>/<repo>/<ref>/<path>` (`&step=<N>` も付く) | 図が public な GitHub の repo に push 済み。script は組まない (下の「#gh=」) |
+| GitHub | `https://pollenjp.github.io/pjpd/?lang=ja#gh=<owner>/<repo>/<ref>/<path>` (`&step=<N>` も付く) | 図が public な GitHub の repo に push 済み。script は組まない (下の「#gh=」) |
 
 - `<payload>` は JSON のファイルのバイト列をそのまま gzip し、base64url (RFC 4648 §5。`+` → `-`・`/` → `_`・`=` の詰め物なし) に
   したもの。エディタは `DecompressionStream('gzip')` で戻す
@@ -32,13 +32,13 @@ SKILL.md の (b) から、困ったときに読む。script 本体は `@SKILL_DI
   「受け取った図で開く」か「前の編集を続ける」かを聞かれたときは、その選択を待つ (前の編集を続けるなら、その編集にその手順が
   あるときだけ移る)。script は N が 0 から図の `steps` の数の外なら開かずに止まる (終了コード 2。エディタも範囲の外はエラーにする)。
   `&step=N` も URL の長さに数える
-- `#load=` の URL は図の写しで、元にならない。元の JSON は保存先 (`~/.cache/pjp-diagram-architecture-editor/<id>/<id>.json`、Windows は
-  `%LOCALAPPDATA%\pjp-diagram-architecture-editor\<id>\<id>.json`) にファイルで持つ。open.sh・open.ps1 は、保存先の外のファイル
+- `#load=` の URL は図の写しで、元にならない。元の JSON は保存先 (`~/.cache/pjp-diagram-pjpd/<id>/<id>.json`、Windows は
+  `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.json`) にファイルで持つ。open.sh・open.ps1 は、保存先の外のファイル
   (scratchpad など) を渡されると stderr に「注意: … は保存先 … の外にあります」と出す (止めはしない。open.ps1 は WSL から渡る
-  `\\wsl.localhost\…\.cache\pjp-diagram-architecture-editor\…` も保存先と見る)
+  `\\wsl.localhost\…\.cache\pjp-diagram-pjpd\…` も保存先と見る)
 - 図の JSON のトップに `editor` が無いと、open.sh・open.ps1 は stderr に「注意: … のトップに editor がありません。先頭に "editor": {…} を足してください」と
   出す (止めない・終了コードを変えない・ファイルを書き換えない。WSL では open.ps1 の側だけが出す)。足す形は `json-format.md` の「editor」
-- この形はエディタ (`pollenjp/arch-diagram-editor`) の側と揃えてある。変えるときは両方を一緒に直す
+- この形はエディタ (`pollenjp/pjpd`) の側と揃えてある。変えるときは両方を一緒に直す
 
 ## #gh= (public な GitHub の repo の図)
 
@@ -92,7 +92,7 @@ script は `#file=` で開くとき、写せればパスをクリップボード
 
 - `#load=` に収まれば URL を出して終了コード 0。ユーザーにその URL を渡す
 - `#file=` が要る大きさなら URL を出さずに終了コード 3。パスはそのマシンのもので、ほかのマシンのブラウザでは選べない。
-  ブラウザの動くマシンへ JSON を写して打ち直す (Windows なら `%LOCALAPPDATA%\pjp-diagram-architecture-editor\<id>\` へ写し、open.ps1 を打つ)
+  ブラウザの動くマシンへ JSON を写して打ち直す (Windows なら `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\` へ写し、open.ps1 を打つ)
 
 ## 終了コード
 
@@ -105,8 +105,8 @@ script は `#file=` で開くとき、写せればパスをクリップボード
 
 ## テスト
 
-この skill を置いた repo の root で `python3 -m unittest discover -s skills/pjp-diagram-architecture-editor/scripts` を打つと、
+この skill を置いた repo の root で `python3 -m unittest discover -s skills/pjp-diagram-pjpd/scripts` を打つと、
 `test_open.py` と `test_recover_from_chrome.py` が流れる (URL の組み立て・上限で `#file=` に替わる・`--print`・画面の無いマシン・偽の `xdg-open` と
 `xclip`・`--step` の `&step=N` と範囲の外・WSL で open.ps1 に `-Step` を渡す・python3 も jq も無いときの案内)。open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。
-nix があれば `nix shell nixpkgs#powershell --command python3 -m unittest discover -s skills/pjp-diagram-architecture-editor/scripts` で
+nix があれば `nix shell nixpkgs#powershell --command python3 -m unittest discover -s skills/pjp-diagram-pjpd/scripts` で
 open.ps1 の分も流せる。

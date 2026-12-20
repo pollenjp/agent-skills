@@ -2,7 +2,7 @@
 
 # 公式のクラウドのアイコンを図に埋める
 
-エディタ (`pollenjp/arch-diagram-editor`) も見本も、どの会社のアイコンも持たない (各社のアイコンの利用条件と商標が、エディタの MIT の
+エディタ (`pollenjp/pjpd`) も見本も、どの会社のアイコンも持たない (各社のアイコンの利用条件と商標が、エディタの MIT の
 repo に合わないため)。AWS・Google Cloud・Azure・Kubernetes の公式のアイコンを図に使うときは、図を作るときに各社の配布ページから
 落とし、使う SVG を図の JSON に `data:` の URI (か SVG の文字列) で埋める。アイコンの欄の形は `json-format.md` の「アイコン」。
 
@@ -30,8 +30,8 @@ zip の直リンクを覚えずに、**配布ページを開いて今の版の�
 
 | OS | 置き場所 |
 | --- | --- |
-| Linux・macOS・WSL | `~/.cache/pjp-diagram-architecture-editor/icons/<aws\|gcp\|azure\|k8s>/<版>/` |
-| Windows | `%LOCALAPPDATA%\pjp-diagram-architecture-editor\icons\<aws\|gcp\|azure\|k8s>\<版>\` |
+| Linux・macOS・WSL | `~/.cache/pjp-diagram-pjpd/icons/<aws\|gcp\|azure\|k8s>/<版>/` |
+| Windows | `%LOCALAPPDATA%\pjp-diagram-pjpd\icons\<aws\|gcp\|azure\|k8s>\<版>\` |
 
 - `<版>` は zip の名前の日付や版 (`07312026`・`V25` など)。同じ版がもうあれば落とし直さない
 - その下に zip と、展開先の空のディレクトリ (`x/`) を分けて置く

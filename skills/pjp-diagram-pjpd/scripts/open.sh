@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# 構成図の JSON を、読み込んだ状態の公開エディタ (pollenjp/arch-diagram-editor の GitHub Pages) でブラウザに開く。
+# 構成図の JSON を、読み込んだ状態の公開エディタ (pJPD / pollenjp/pjpd の GitHub Pages) でブラウザに開く。
 # Windows (PowerShell) は隣の open.ps1。WSL ではこの script が open.ps1 に開くところを任せる。
 #
 #   open.sh [--lang ja|en] [--step <N>] [--print] [--base-url <URL>] [--max-url <字数>] <図>.json
@@ -19,7 +19,7 @@
 #   --lang ja|en       エディタの表示の言語 (既定 ja)
 #   --step <N>         手順 N を開いた状態で開く (&step=N)。N は 0 から図の steps の数まで。範囲の外は開かずに止まる (2)
 #   --print            開かずに、URL だけを stdout に出す (どちらの形にしたかは stderr)
-#   --base-url <URL>   エディタの URL (既定 https://pollenjp.github.io/arch-diagram-editor/。手元で試すとき用)
+#   --base-url <URL>   エディタの URL (既定 https://pollenjp.github.io/pjpd/。手元で試すとき用)
 #   --max-url <字数>    #load= の URL の長さの上限。超えたら #file= にする (既定 32000)
 #
 # 開き方 (--print でないとき):
@@ -27,7 +27,7 @@
 #   macOS                 open
 #   Linux のデスクトップ   xdg-open (DISPLAY か WAYLAND_DISPLAY があるとき)
 #   画面の無いマシン       開かずに URL を出す。#file= が要る大きさなら、ブラウザの動くマシンにファイルを写して開き直すよう出す
-#   (テスト用: 環境変数 PJP_ARCH_EDITOR_OPENER=none|xdg|mac|wsl で開き方を決め打ちできる)
+#   (テスト用: 環境変数 PJPD_OPENER=none|xdg|mac|wsl で開き方を決め打ちできる。旧 PJP_ARCH_EDITOR_OPENER にもフォールバック)
 #
 # #file= で開くときは、写せればパスをクリップボードにも入れる (wl-copy・xclip・xsel・pbcopy)。
 # 図の JSON のトップに editor が無ければ、stderr に注意を 1 行出す (開くのは止めない)。
@@ -45,7 +45,7 @@ here=$(cd -- "$(dirname -- "$0")" &>/dev/null && pwd -P)
 # devShell へ入り直すときに渡し直す (引数を読むと shift で消える)
 orig_args=("$@")
 
-default_base_url='https://pollenjp.github.io/arch-diagram-editor/'
+default_base_url='https://pollenjp.github.io/pjpd/'
 default_max_url=32000
 url_head_len=100
 
@@ -106,8 +106,9 @@ is_wsl() {
 }
 
 detect_opener() {
-  if [[ -n ${PJP_ARCH_EDITOR_OPENER:-} ]]; then
-    printf '%s\n' "${PJP_ARCH_EDITOR_OPENER}"
+  local override=${PJPD_OPENER:-${PJP_ARCH_EDITOR_OPENER:-}}
+  if [[ -n ${override} ]]; then
+    printf '%s\n' "${override}"
   elif is_wsl && have powershell.exe && have wslpath; then
     echo wsl
   elif [[ $(uname -s) == Darwin ]]; then
@@ -245,11 +246,12 @@ if ! have python3 && ! have jq; then
     # cd を && でつなぐ (; でつなぐと、cd が落ちたときに今のディレクトリを flake として読む)
     flake_dir=$(cd -- "${here}/../../../nix" &>/dev/null && pwd -P) || flake_dir=""
   fi
-  if [[ -n ${flake_dir} && -z ${PJP_ARCH_EDITOR_OPEN_REEXEC:-} ]] && have nix; then
-    export PJP_ARCH_EDITOR_OPEN_REEXEC=1
+  reexec=${PJPD_OPEN_REEXEC:-${PJP_ARCH_EDITOR_OPEN_REEXEC:-}}
+  if [[ -n ${flake_dir} && -z ${reexec} ]] && have nix; then
+    export PJPD_OPEN_REEXEC=1
     exec nix develop "path:${flake_dir}" --command "$0" "${orig_args[@]}"
   fi
-  if [[ -n ${flake_dir} && -z ${PJP_ARCH_EDITOR_OPEN_REEXEC:-} ]]; then
+  if [[ -n ${flake_dir} && -z ${reexec} ]]; then
     echo "open.sh: JSON を確かめる python3 も jq も見つかりません。python3 か jq を入れてください (nix があれば ${flake_dir} の devShell へ入り直します)" >&2
   else
     echo "open.sh: JSON を確かめる python3 も jq も見つかりません。python3 か jq を入れてください" >&2
@@ -331,12 +333,12 @@ else
 fi
 if [[ ${has_editor} -eq 0 ]]; then
   json_format_md=$(cd -- "${here}/../references" &>/dev/null && pwd -P)/json-format.md
-  echo "open.sh: 注意: ${abs_path} のトップに editor がありません。先頭に \"editor\": {\"name\": \"arch-diagram-editor\", \"url\": \"https://github.com/pollenjp/arch-diagram-editor\", \"license\": \"MIT\"} を足してください (${json_format_md} の「editor」)" >&2
+  echo "open.sh: 注意: ${abs_path} のトップに editor がありません。先頭に \"editor\": {\"name\": \"pJPD\", \"url\": \"https://github.com/pollenjp/pjpd\", \"license\": \"MIT\"} を足してください (${json_format_md} の「editor」)" >&2
 fi
 
 # 元の JSON は保存先にファイルで持つ (SKILL.md の (a))。URL はブラウザの履歴にしか残らず、相談で図を直すときも、
 # ユーザーが何日も後に同じ図に戻るときも、元のファイルが要る。外のファイル (scratchpad など) でも止めはせず、注意だけ出す
-save_root="${HOME}/.cache/pjp-diagram-architecture-editor"
+save_root="${HOME}/.cache/pjp-diagram-pjpd"
 save_root_real=$(cd -- "${save_root}" &>/dev/null && pwd -P) || save_root_real=${save_root}
 case ${abs_path} in
   "${save_root}"/* | "${save_root_real}"/*) ;;
@@ -418,7 +420,7 @@ case ${opener} in
     open "${url}"
     ;;
   *)
-    echo "open.sh: 知らない開き方です (PJP_ARCH_EDITOR_OPENER): ${opener}" >&2
+    echo "open.sh: 知らない開き方です (PJPD_OPENER): ${opener}" >&2
     exit 2
     ;;
 esac

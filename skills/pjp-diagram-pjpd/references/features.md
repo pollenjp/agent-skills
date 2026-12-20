@@ -2,9 +2,9 @@
 
 # エディタでできること (ユーザー案内用チートシート)
 
-全機能と最新仕様の正本は OSS repo **`pollenjp/arch-diagram-editor`** の
-[`README.ja.md`](https://github.com/pollenjp/arch-diagram-editor/blob/main/README.ja.md)
-(公開サイト: `https://pollenjp.github.io/arch-diagram-editor/`)。
+全機能と最新仕様の正本は OSS repo **`pollenjp/pjpd`** (pJPD) の
+[`README.ja.md`](https://github.com/pollenjp/pjpd/blob/main/README.ja.md)
+(公開サイト: `https://pollenjp.github.io/pjpd/`)。
 
 ## JSON の読み込み・保存
 
@@ -20,7 +20,7 @@
   - ほかは選んだときに `raw.githubusercontent.com` から読む (公開サイトはそのページを出した commit、clone した `index.html` を `file://` で開いたときは `main`)。読む間は「見本を読み込み中…」と出て、届くまで画面の図はそのまま。一度読んだ見本は読み込み直すまでネット無しで開ける。ネットに届かなければ誤りを出し、図はそのまま
   - `build.sh`・`build.ps1` で組んだ 1 ファイル HTML は見本を全部持ち、ネットに出ない
 - **LANG メニュー**: 画面右上の `LANG: JA ▾` で日英 UI を切替 (`?lang=ja` / `?lang=en` クエリも可)。隣の緑の **🔒 LOCAL ONLY** は、ブラウザの外へ図を送らないことの説明 (外へつなぐのは GitHub から開くときと、ページに入っていない見本を選んだときだけで、そのときもファイルを取ってくるだけ、とも書いてある)
-- **自動保存**: ブラウザの `localStorage` (`arch-diagram-editor:<id>`) に自動保存。元の図を更新して再読み込みすると差分を帯で知らせる
+- **自動保存**: ブラウザの `localStorage` (`pjpd:<id>`。旧キー `arch-diagram-editor:<id>`・`pjp-arch-editor:<id>` からフォールバック読込) に自動保存。元の図を更新して再読み込みすると差分を帯で知らせる
 
 ## 箱・グループ・複数選択
 

@@ -5,7 +5,7 @@
 #
 #   scripts/test.sh            render・検査の試験と、軽い skill の試験 (drawio-export.sh・pjp-ref-review-builder の雛形の
 #                              script と、その文書が雛形と合っているか・pjp-release と pjp-merge-pr が互いの節を指す字・
-#                              pjp-diagram-architecture-editor の写しの unittest と、open.sh が nix/ の devShell に入り直すこと)
+#                              pjp-diagram-pjpd の写しの unittest と、open.sh が nix/ の devShell に入り直すこと)
 #   scripts/test.sh --d3js     それに加えて skills/pjp-d3js/tests/run.sh (初回は node_modules・resvg・フォントを
 #                              取るので数分かかる。CI は別の job で流す)
 #   scripts/test.sh --diff-anim
@@ -50,7 +50,7 @@ run "publish-dist.sh" bash scripts/test-publish-dist.sh
 run "pjp-drawio の drawio-export.sh" bash skills/pjp-drawio/tests/drawio-export.test.sh
 run "pjp-ref-review-builder の雛形の script と文書" bash skills/pjp-ref-review-builder/tests/run.sh
 run "pjp-release と pjp-merge-pr の節の参照" bash skills/pjp-release/tests/test_docs.sh
-run "pjp-diagram-architecture-editor の open.sh・recover_from_chrome.py" skills/pjp-diagram-architecture-editor/tests/run.sh
+run "pjp-diagram-pjpd の open.sh・recover_from_chrome.py" skills/pjp-diagram-pjpd/tests/run.sh
 if ((with_d3js)); then
   run "pjp-d3js の d3js-export.sh・d3js-vendor.sh" skills/pjp-d3js/tests/run.sh
 fi

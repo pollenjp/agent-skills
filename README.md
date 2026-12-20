@@ -19,7 +19,7 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:plantuml` | Draw diagrams with PlantUML, and export them to SVG / PNG (needs Nix) |
 | `/pjp:diagram-diff-anim` | Turn a change to a PlantUML, Graphviz (DOT) or draw.io diagram into a before-after animation (a GIF and an HTML page with a seek bar), and check it side by side with the plain export (needs Nix) |
 | `/pjp:diagram-motion` | Add motion to HTML diagrams (dots flowing along lines, flashing what changed, switching options with tabs and autoplay, details in a popup) from templates, and make animated SVGs for READMEs |
-| `/pjp:diagram-architecture-editor` | Write an architecture diagram as JSON and open it in the browser editor arch-diagram-editor for you to rearrange with the mouse, then plan the next design from the changes you paste back. It also draws cloud accounts and networks as nested boundaries and IAM permissions and policies, can embed the official cloud icons downloaded from the vendors' pages, and exports SVG / PNG, with before and after images that line up |
+| `/pjp:diagram-pjpd` | Write an architecture diagram as JSON and open it in the browser editor pJPD (pollenJP Diagram) for you to rearrange with the mouse, then plan the next design from the changes you paste back. It also draws cloud accounts and networks as nested boundaries and IAM permissions and policies, can embed the official cloud icons downloaded from the vendors' pages, and exports SVG / PNG, with before and after images that line up |
 | `/pjp:cc-page` | Write long answers, comparisons and findings as pages of the local web viewer cc-pages, leaving a short summary and the link in the terminal (needs `cc-pages`) |
 | `/pjp:cc-pages-tracker` | Track conversation status, decisions, investigation notes, design memos and related links (PRs, issues, sessions) in `cc-pages` when no external task tracker is configured (needs `cc-pages`) |
 | `/pjp:nix-flake` | Provide the tools a repository or a script needs, with mise first (exact versions in `mise.toml`, `mise.lock`) and a Nix flake for what mise cannot provide, and update `flake.lock` with a minimum release age |
@@ -79,12 +79,12 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
   `cc-page` skill for the same job: install only one of them
 - **A headless Chrome or Chromium** (and Node.js 22 or later for its check script) for `diagram-motion` to check the pages
   it makes, if you have them. The templates themselves need nothing
-- **A web browser** and **python3 or jq** for `diagram-architecture-editor`: its `open.sh` (Linux, macOS, WSL) checks the
+- **A web browser** and **python3 or jq** for `diagram-pjpd`: its `open.sh` (Linux, macOS, WSL) checks the
   diagram's JSON with python3 or jq, then opens the public editor
-  [arch-diagram-editor](https://github.com/pollenjp/arch-diagram-editor) (GitHub Pages) with the diagram loaded. With
+  [pJPD](https://github.com/pollenjp/pjpd) (GitHub Pages) with the diagram loaded. With
   neither, it enters the Nix devShell in this repository's `nix/`, which a clone of this repository (dotfiles) has but the
   plugin does not. `open.ps1` on Windows needs only PowerShell 5.1 or 7, and `recover_from_chrome.py` needs python3. SVG /
-  PNG exports and offline builds use the scripts in a clone of arch-diagram-editor
+  PNG exports and offline builds use the scripts in a clone of pJPD
 - **GitHub CLI** (`gh`) for `gh-repo-create`, `gh-pr-create`, `merge-pr` and `release`
 - **GitLab CLI** (`glab`) for `merge-pr` on GitLab merge requests
 - **python3** (3.8 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to
