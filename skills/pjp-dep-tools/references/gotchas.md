@@ -145,12 +145,13 @@ mise の `sources` / `outputs = { auto = true }` に相当するものは無く�
 ## mise から flake へ移す
 
 選択順の 1 番目は mise。flake へ移すのは、mise で用意できないもの（共有ライブラリ・フォント・Chromium の
-ように system の library に依るもの・nixpkgs にしか無い道具）を Linux で用意するときだけにする
-（`references/mise.md` の「mise と nix flake の使い分け」）。移すときの対応は次のとおり。
+ように system の library に依るもの・nixpkgs にしか無い道具）を Linux で用意するときだけにし、単体のランタイム・CLI は
+mise に残す（SKILL.md の「推奨の形」、`references/mise.md` の「mise と nix flake の使い分け」）。逆向き（flake に置いた
+単体のランタイム・CLI を mise へ）は `references/mise.md` の「flake から移す」。移すときの対応は次のとおり。
 
 | 旧 (`mise.toml`) | 新 (flake) |
 | --- | --- |
-| `[tools]` の言語ランタイム | `devShells.default` の `packages` |
+| `[tools]` と task で用意していた、system の library に依る道具（PlantUML の jar と java など） | `devShells.default` の `packages`（nixpkgs の package は要るランタイムを中に持つ。ほかの道具が使う言語ランタイムは `[tools]` に残す） |
 | `[env]` の直書き | `mkShellNoCC` の `shellHook` で `export` |
 | `[env] _.file = { path = ".env" }` | `shellHook` で `set -a; . ./.env; set +a`（上記） |
 | `[tasks]` | script として `scripts/` へ切り出し、devShell へ入り直させる |
@@ -159,3 +160,18 @@ mise の `sources` / `outputs = { auto = true }` に相当するものは無く�
 
 ツール固有の移行（PlantUML / drawio）は、それぞれの skill の
 `references/from-mise.md` に対応表がある。
+
+## mise と flake の境目
+
+推奨の形（SKILL.md の「推奨の形」）で、mise の道具と極小の flake の道具を 1 つのコマンドで使うときの罠。
+
+- **入れ子は `nix develop` を外、`mise exec` を内にする**（`nix develop path:./nix --command mise exec -- <cmd>`）。
+  どちらも PATH の前に足すので、内側の道具が勝つ。逆にすると、devShell に同じ名前の道具が残っていたときに、mise の版ではなく
+  nixpkgs の版が動く
+- **Playwright の版を揃える。** `@playwright/test`（pnpm などの lock）は mise の node の側、ブラウザを nixpkgs の
+  `playwright-driver.browsers` から取るなら（devShell で `PLAYWRIGHT_BROWSERS_PATH` にそれを渡す）flake の側に分かれる。
+  Playwright は版ごとに決まったブラウザの revision を探すので、`@playwright/test` の版は nixpkgs の `playwright-driver` の
+  版に合わせる（ずれると、ブラウザが見つからずに起動しない）。`@playwright/test` を上げるときは、`flake.lock` の nixpkgs の
+  `playwright-driver` の版を見る
+- **NixOS では mise の prebuilt に nix-ld が要る**（`references/mise.md` の「node を mise で入れる」）。CI の self-hosted の
+  NixOS の runner も同じ

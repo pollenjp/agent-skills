@@ -65,5 +65,6 @@ pnpm view <pkg> time --json | jq  # 各版の公開日時を見る
   導入時は lockfile を作り直す
 - **npm**: 除外設定が無いので、緊急時は一時的に `min-release-age=0` にして
   戻すしかない (これもユーザー確認案件)
-- **ツール自体も同じ原則**: pnpm や node 本体を mise / nix で入れるときも
-  出たての major (.0 直後) を避けて 1 つ前の系列を pin する
+- **ツール自体も同じ原則**: pnpm や node 本体 (単体のランタイム・CLI は nix flake でなく
+  mise に置く。pjp-dep-tools の「推奨の形」) も、出たての major (.0 直後) を避けて
+  1 つ前の系列を pin する
