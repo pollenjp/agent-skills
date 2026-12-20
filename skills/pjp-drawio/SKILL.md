@@ -122,7 +122,7 @@ git add skills/pjp-drawio/flake.lock
 をプロジェクトの `drawio/` へコピーして、`nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update ./drawio`
 で lock を作ればよい（`nix run path:./drawio#drawio`
 が使える。素のパス（`./drawio#drawio`）は git の repo 全体を `/nix/store` へ写す）。手順は
-`references/from-mise.md` の「CI で生成していた場合」、遅延の理由は `pjp-nix-flake` skill の
+`references/from-mise.md` の「CI で生成していた場合」、遅延の理由は `pjp-dep-tools` skill の
 `references/lock-age.md`。
 
 ## その他

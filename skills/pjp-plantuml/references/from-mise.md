@@ -75,7 +75,7 @@ hash は `nix store prefetch-file <url>` で取る。
 
 `mise` の代わりにプロジェクトの flake から呼ぶ。この skill の `flake.nix` を
 `plantuml/` へコピーして lock を作り、両方 commit する。**`nix flake lock` は使わない**
-（先端へ pin される。`pjp-nix-flake` skill の `references/lock-age.md`）。
+（先端へ pin される。`pjp-dep-tools` skill の `references/lock-age.md`）。
 
 ```sh
 cp @SKILL_DIR@/flake.nix plantuml/
@@ -88,7 +88,7 @@ git add plantuml/flake.lock
 `nix run path:./plantuml#plantuml -- ...` が使える。素のパス（`./plantuml`）で読むと、git の repo の
 中では repo 全体を `/nix/store` へ写す（作業ツリーが変わるたびに別の写し）。`path:` は `plantuml/` の
 中身（`.puml` と `out/` を含む。git で外したファイルも）を写すので、大きいものや秘密を置かない
-（`pjp-nix-flake` skill の「flake を置く場所」）。スクリプトそのものを CI で使いたい
+（`pjp-dep-tools` skill の「flake を置く場所」）。スクリプトそのものを CI で使いたい
 場合は `@SKILL_DIR@/scripts/plantuml-export.sh` もコピーする（skill 側の `flake.lock` と
 プロジェクト側の `flake.lock` は別管理になる）。
 

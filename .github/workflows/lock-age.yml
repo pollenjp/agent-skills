@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       # 下限日数を一時的に下げる逃げ道。緊急で先端の CVE 修正を入れた commit を通したいときに 0 で流し直す
-      # (先に flake の隣の release-age.nix に期限つきの例外を書くことを考える。skill pjp-nix-flake の references/lock-age.md)。
+      # (先に flake の隣の release-age.nix に期限つきの例外を書くことを考える。skill pjp-dep-tools の references/lock-age.md)。
       # 空なら flake-lock-age の既定 (7 日。flake の隣に release-age.nix があればその値)
       min_release_age_days:
         description: "flake.lock の pin の下限日数 (空なら既定)"
