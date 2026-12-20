@@ -24,8 +24,9 @@
 #   9. repo の review の skill (.claude/skills/pjp-agent-skills-ref-review/)
 #      - scripts/ の pr_gate.py・check_ifchange.py が、雛形 (skills/pjp-ref-review-builder/assets/review-skill/scripts/) と
 #        同じ字 (雛形を直したら写し直す)
-#      - .claude/settings.json の hook の matcher が Bash に当たり、gh pr create を止め、REF_REVIEW_SKIP='…' を付けたものを
-#        通す (pr_gate.py check-hook)
+#      - .claude/settings.json (Claude Code)・.agents/hooks.json (Antigravity)・.codex/hooks.json (Codex CLI) の hook の matcher が
+#        コマンドのツールに当たり、gh pr create を止め、REF_REVIEW_SKIP='…' を付けたものを通す (pr_gate.py check-hook)
+#      - .agents/skills.json の entries に .claude/skills がある (Antigravity が repo の skill を読む)
 #      - AGENTS.md が 24,000 bytes 以下 (Antigravity はそこまでしか読まず、超えた分を黙って切る。どこを探すかの表を置いている)
 #      - 印 (<name>.LINT.IfChange / ThenChange) の書き方 (check_ifchange.py)。環境変数 AGENT_SKILLS_IFCHANGE_BASE に ref が
 #        あれば (CI の PR では origin/<base の branch>。手元では AGENT_SKILLS_IFCHANGE_BASE=origin/main で流す)、
@@ -187,7 +188,7 @@ step "docs/ を置かない (作り手の文書は private な repo の docs/)"
 mapfile -d '' -t doc_files < <(tracked 'docs/*')
 if ((${#doc_files[@]} > 0)); then
   printf '   %s\n' "${doc_files[@]}" >&2
-  fail "docs/ は置かない。spec・ADR・実装計画などの作り手の文書は private な repo の docs/ に、repo を直す人の手順は AGENTS.md に書く (AGENTS.md の「この repo に置く文書」)"
+  fail "docs/ は置かない。spec・ADR・実装計画などの作り手の文書は private な repo の docs/ に、repo を直す人の手順は AGENTS.md と CONTRIBUTING.md に書く (AGENTS.md の「この repo に置く文書」)"
 fi
 
 ######################################
@@ -213,8 +214,15 @@ for f in pr_gate.py check_ifchange.py; do
     fail "${review_skill}/scripts/${f} が、雛形 ${review_template}/scripts/${f} と同じ字ではありません (雛形を直したら写し直す)"
   fi
 done
-if ! python3 "${review_skill}/scripts/pr_gate.py" check-hook --agent claude --settings .claude/settings.json; then
-  fail ".claude/settings.json の hook が狙いどおりに動きません (python3 ${review_skill}/scripts/pr_gate.py hook-config --agent claude --write .claude/settings.json で書き直す)"
+for hook_settings in claude:.claude/settings.json agy:.agents/hooks.json codex:.codex/hooks.json; do
+  agent=${hook_settings%%:*}
+  settings=${hook_settings#*:}
+  if ! python3 "${review_skill}/scripts/pr_gate.py" check-hook --agent "${agent}" --settings "${settings}"; then
+    fail "${settings} の hook が狙いどおりに動きません (python3 ${review_skill}/scripts/pr_gate.py hook-config --agent ${agent} --write ${settings} で書き直す)"
+  fi
+done
+if ! jq -e '[.entries[]?.path] | index(".claude/skills")' .agents/skills.json >/dev/null; then
+  fail ".agents/skills.json の entries に .claude/skills がありません (Antigravity は .claude/skills/ を探さず、repo の skill を読めない)"
 fi
 agents_md_bytes=$(wc -c <AGENTS.md)
 if ((agents_md_bytes > 24000)); then

@@ -1,0 +1,16 @@
+{
+  "pjp-agent-skills-ref-review": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=../.claude/skills/pjp-agent-skills-ref-review/scripts/pr_gate.py; [ -f \"$f\" ] || { echo '{\"decision\":\"allow\"}'; exit 0; }; python3 -c '' </dev/null >/dev/null 2>&1 || { echo '{\"decision\":\"allow\"}'; exit 0; }; python3 \"$f\" hook --agent agy || echo '{\"decision\":\"allow\"}'",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

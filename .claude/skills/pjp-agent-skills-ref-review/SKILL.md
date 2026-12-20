@@ -82,8 +82,8 @@ repo の root で流す。比べる起点は、毎回 `origin/main` と書く (s
 
 - 印は `pr_gate.py mark` が、git の中 (`git rev-parse --git-common-dir` の下の `ref-review/pjp-agent-skills-ref-review/`) に
   HEAD の SHA ごとに書く。repo には入らない。今の HEAD に印があるかは `pr_gate.py status` で見る
-- 印の無い HEAD で `gh pr create`・`gh pr new`・`gh pr ready` を打つと、hook (`.claude/settings.json`) が止める
-  (`--head <branch>`・`gh pr ready <branch>` は、その branch の commit の印を見る)
+- 印の無い HEAD で `gh pr create`・`gh pr new`・`gh pr ready` を打つと、hook (`.claude/settings.json`・
+  `.agents/hooks.json`・`.codex/hooks.json`) が止める (`--head <branch>`・`gh pr ready <branch>` は、その branch の commit の印を見る)
 - 確かめの要らない PR (文書だけ・生成物だけなど) は、コマンドの頭に `REF_REVIEW_SKIP='<わけ>'` を付けて打ち、わけを PR の
   本文にも書く
 - `scripts/` の 2 つは雛形 (`skills/pjp-ref-review-builder/assets/review-skill/scripts/`) の写しで、lint が同じ字かを見る。
