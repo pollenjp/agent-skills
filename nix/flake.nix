@@ -2,7 +2,7 @@
 #
 # git の repo の中の flake を素のパス (nix develop・nix develop "${repo_root}") で読むと、nix によっては repo 全体
 # (commit していない変更も) を /nix/store へ写し、作業ツリーが変わるたびに写しが増える。path: で読むと写るのは
-# このディレクトリだけで、中身が同じなら写しは増えない (skill pjp-nix-flake の「flake を置く場所」)。
+# このディレクトリだけで、中身が同じなら写しは増えない (skill pjp-dep-tools の「flake を置く場所」)。
 # path: は git を見ずにディレクトリの中身を全部写すので、ここには flake.nix と flake.lock のほかを置かない。
 #
 # flake.lock は素の nix flake update で上げない (公開から 7 日以上たった nixpkgs に限る。AGENTS.md の「依存の版を上げる」)。

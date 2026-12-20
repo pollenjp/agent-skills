@@ -39,7 +39,7 @@ git diff --stat out/            # 出力が変わっていないか確認する
 
 `mise` の代わりにプロジェクトの flake から呼ぶ。この skill の `flake.nix` を
 `drawio/` へコピーして lock を作り、両方 commit する。**`nix flake lock` は使わない**
-（先端へ pin される。`pjp-nix-flake` skill の `references/lock-age.md`）。
+（先端へ pin される。`pjp-dep-tools` skill の `references/lock-age.md`）。
 
 ```sh
 cp @SKILL_DIR@/flake.nix drawio/
@@ -51,7 +51,7 @@ git add drawio/flake.lock
 以降は `nix develop path:./drawio --command drawio ...` や `nix run path:./drawio#drawio` が使える。
 素のパス（`./drawio`）で読むと、git の repo の中では repo 全体を `/nix/store` へ写す（作業ツリーが
 変わるたびに別の写し）。`path:` は `drawio/` の中身（図と書き出しを含む。git で外したファイルも）を
-写すので、大きいものや秘密を置かない（`pjp-nix-flake` skill の「flake を置く場所」）。
+写すので、大きいものや秘密を置かない（`pjp-dep-tools` skill の「flake を置く場所」）。
 スクリプトそのものを CI で使いたい場合は `@SKILL_DIR@/scripts/drawio-export.sh` もコピーする
 （skill 側の `flake.lock` とプロジェクト側の `flake.lock` は別管理になる）。
 

@@ -1,5 +1,5 @@
 ---
-name: pjp-nix-flake
+name: pjp-dep-tools
 description: >-
   repo や script が手元に無い外部ツールを要求するとき、その依存を mise・nix flake・system の
   どれで用意するかを選び、書くときに読む。script を足してそれが未インストールのコマンド
@@ -20,10 +20,10 @@ description: >-
   git 追跡まわりのハマりどころ) を含む。
 ---
 
-# pjp-nix-flake (依存ツールの用意: mise → nix flake → system)
+# pjp-dep-tools (依存ツールの用意: mise → nix flake → system)
 
 script や repo が、手元に無い外部ツールを要求するときの用意の仕方。既定は mise で、nix flake は
-mise で用意できないものを Linux で用意するときに使う (skill の名前は前からのまま)。
+mise で用意できないものを Linux で用意するときに使う。
 
 ## 選択順
 
