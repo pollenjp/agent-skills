@@ -46,7 +46,7 @@ repo の root で流す。比べる起点は、毎回 `{{BASE_REF}}` と書く (
    書いた文書 (翻訳の対・md と HTML 版)) があれば、1 つの源から生成 > 両方を読む test (見本の fixture) > 印 のどれかで守ったかを
    見る。守っていなければ「直すべき所」に入れる。
    印は `<name>.LINT.IfChange(<塊の名前>)` と `<name>.LINT.ThenChange(<パス>:<塊の名前>, …)` で、組の塊は互いを指す。`<name>` は
-   `{{SKILLS_DIR}}/{{SKILL}}/scripts/check_ifchange.py` の `NAME` (空なら、この skill の名前)。文の中では `<name>` の置き字のまま書く
+   `{{SKILLS_DIR}}/{{SKILL}}/scripts/cmd/check_ifchange/main.go` の `Name` (空なら、この skill の名前)。文の中では `<name>` の置き字のまま書く
 7. **機械で確かめる。**
 
    ```sh
@@ -57,7 +57,7 @@ repo の root で流す。比べる起点は、毎回 `{{BASE_REF}}` と書く (
 9. **印を付ける。** 直すべき所が無ければ付ける。直したら commit し、その HEAD で 1. から流し直してから付ける
 
    ```sh
-   python3 {{SKILLS_DIR}}/{{SKILL}}/scripts/pr_gate.py mark --note "<確かめた結果を 1 行>"
+   go -C {{SKILLS_DIR}}/{{SKILL}}/scripts tool pr_gate mark --note "<確かめた結果を 1 行>"
    ```
 
 ## 出す形
@@ -65,16 +65,16 @@ repo の root で流す。比べる起点は、毎回 `{{BASE_REF}}` と書く (
 | 変えた名前 | 種類 | 参照元 (引き方) | 同じ diff で | メモ |
 | --- | --- | --- | --- | --- |
 | `parse_order` | 関数の引数 | `src/a.rs:10`・`tests/b.rs:22` (rg・LSP) | 直した | |
-| 記録の `kind` の値 `stop` | 記録の欄 | `scripts/read.py:40` (rg `'"stop"'`) | 直していない | 読む側の表に無い |
+| 記録の `kind` の値 `stop` | 記録の欄 | `cmd/read/main.go:40` (rg `'"stop"'`) | 直していない | 読む側の表に無い |
 
 直すべき所:
 
-- `scripts/read.py:40`: `stop` を読む枝が無い
+- `cmd/read/main.go:40`: `stop` を読む枝が無い
 
 ## 印と hook
 
-- 印は `pr_gate.py mark` が、git の中 (`git rev-parse --git-common-dir` の下の `ref-review/{{SKILL}}/`) に HEAD の SHA ごとに
-  書く。repo には入らない。今の HEAD に印があるかは `pr_gate.py status` で見る
+- 印は `pr_gate mark` が、git の中 (`git rev-parse --git-common-dir` の下の `ref-review/{{SKILL}}/`) に HEAD の SHA ごとに
+  書く。repo には入らない。今の HEAD に印があるかは `pr_gate status` で見る
 - 印の無い HEAD で `gh pr create`・`gh pr new`・`gh pr ready` を打つと、hook が止める (`--head <branch>`・`gh pr ready <branch>`
   は、その branch の commit の印を見る)
 - 確かめの要らない PR (文書だけ・生成物だけなど) は、コマンドの頭に `REF_REVIEW_SKIP='<わけ>'` を付けて打ち、わけを PR の

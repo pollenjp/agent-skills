@@ -13,10 +13,10 @@
 
 md・html では `<!-- <name>.LINT.IfChange(<塊の名前>) -->` のように書く。
 
-- `<name>`: 印の頭の名前。`check_ifchange.py` の `NAME` で決め、空なら skill のディレクトリの名前 (`<skill>`)。repo の中で決めるのは
-  この 1 か所で、文書には書き写さない (書くなら「`NAME` の値」と指す)
+- `<name>`: 印の頭の名前。`cmd/check_ifchange/main.go` の `Name` で決め、空なら skill のディレクトリの名前 (`<skill>`)。repo の中で決めるのは
+  この 1 か所で、文書には書き写さない (書くなら「`Name` の値」と指す)
 - 数えるのは `<name>` の付いた印だけ。ほかの名前の印と、頭の名前の無い `LINT.IfChange` (取り込んだ他所のコードなど) は見ない
-- 書く所: 行の頭のコメントに、印だけを書く。読むコメントの形は `check_ifchange.py` の `COMMENT_STYLES`
+- 書く所: 行の頭のコメントに、印だけを書く。読むコメントの形は `cmd/check_ifchange/main.go` の `CommentStyles`
   (`//`・`#`・`--`・`;`・`/* … */`・`<!-- … -->`)。その repo の言語に合わせて足し引きする。md・html も読む先に入る
 - 塊の名前: 必ず付ける。空白・括弧・`,`・`:` を含まない字で書く (日本語でもよい)。1 つのファイルの中で重ねない
 - ThenChange の相手: repo の root からの相対パス (`/` で区切る) と塊の名前を `:` でつなぎ、`,` で並べる。在る塊を指し、自分を指さない
@@ -38,12 +38,12 @@ md・html では `<!-- <name>.LINT.IfChange(<塊の名前>) -->` のように書
 決まりを説明する文書・skill・AGENTS.md・コメントの例では、頭の名前を `<name>` の置き字のまま書く。検査は、本当の名前の後ろに
 `.LINT.` が続く所を全部印として読み、行の頭のコメントの印の形でなければ落とす (行の途中に書いた印が黙って効かない、を防ぐ)。
 
-## 検査 (`check_ifchange.py`)
+## 検査 (`check_ifchange`)
 
 ```sh
-python3 <skills>/<skill>/scripts/check_ifchange.py                     # 印の書き方 (作業ツリー。追っていない新しいファイルも)
-python3 <skills>/<skill>/scripts/check_ifchange.py --list              # 塊と相手を並べる
-python3 <skills>/<skill>/scripts/check_ifchange.py --base origin/main  # それに加えて、分かれ目から HEAD までの片方だけの変更
+go -C <skills>/<skill>/scripts tool check_ifchange                     # 印の書き方 (作業ツリー。追っていない新しいファイルも)
+go -C <skills>/<skill>/scripts tool check_ifchange --list              # 塊と相手を並べる
+go -C <skills>/<skill>/scripts tool check_ifchange --base origin/main  # それに加えて、分かれ目から HEAD までの片方だけの変更
 ```
 
 - 落とすもの: 塊の名前が無い・ThenChange で閉じていない・対の無い ThenChange・入れ子・名前の重なり・相手のファイルや塊が無い・
@@ -61,7 +61,7 @@ python3 <skills>/<skill>/scripts/check_ifchange.py --base origin/main  # それ�
 - 逃がす: 片方だけでよいわけがあれば、分かれ目から HEAD までのどれかの commit の message に、行の頭から `NO_IFTTT=<わけ>` と書く
   (行の途中のものは数えない)。片方だけの変更の検査を飛ばし、飛ばしたものとわけを出す
 - 読まないもの: 中身に NUL を含むファイル (binary)。`-diff` の属性を付けた字のファイルは読む
-- 終了コード: 0 通る・1 直すところがある・2 使い方の誤り・git やファイルを読めない。python3 (3.8 以降) の標準ライブラリと git で動く
+- 終了コード: 0 通る・1 直すところがある・2 使い方の誤り・git やファイルを読めない。純 Go (標準ライブラリのみ) と git で動く
 
 ## CI
 
@@ -82,12 +82,12 @@ PR で `--base` に base の branch (`origin/<base>`) を付けて流す。分�
           BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: |
           if [ -n "${BASE_REF}" ]; then
-            python3 <skills>/<skill>/scripts/check_ifchange.py --base "${BASE_REF}"
+            go -C <skills>/<skill>/scripts tool check_ifchange --base "${BASE_REF}"
           elif [ "${GITHUB_EVENT_NAME}" = pull_request ]; then
             echo "PR なのに BASE_REF が空です" >&2
             exit 1
           else
-            python3 <skills>/<skill>/scripts/check_ifchange.py
+            go -C <skills>/<skill>/scripts tool check_ifchange
           fi
 ```
 
@@ -113,6 +113,6 @@ PR で `--base` に base の branch (`origin/<base>`) を付けて流す。分�
 2. 塊ごとに名前を付けて移す: `LINT.IfChange` → `<name>.LINT.IfChange(<塊の名前>)`、`LINT.ThenChange(//a/b.cc)` →
    `<name>.LINT.ThenChange(a/b.cc:<相手の塊の名前>)`。Google の形はファイルを丸ごと指せるが、ここでは相手のファイルにも塊を作り、
    互いを指させる (片方向だった組は、両方向になる)
-3. 前の検査を `check_ifchange.py` に替える (2 つ並べない)
-4. `check_ifchange.py --list` で、全部の塊が対になったことを見る。移しただけの PR は印の行だけの変更なので、`--base` も通る
+3. 前の検査を `check_ifchange` に替える (2 つ並べない)
+4. `go -C <skills>/<skill>/scripts tool check_ifchange --list` で、全部の塊が対になったことを見る。移しただけの PR は印の行だけの変更なので、`--base` も通る
    (相手のファイルに新しく作った塊は、中身が前からあった行なら、中を足したことにならない)
