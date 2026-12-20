@@ -29,7 +29,7 @@
 #       (文書・雛形・README.md) を落とす
 #     - 置き字の <name> で書いた印の例は落とさない
 #   scripts/lib/common.sh の marker_line_re
-#     - check_ifchange.py (pjp-ref-review-builder の雛形) の COMMENT_STYLES の、どの開きで書いた印の行にも当たる
+#     - cmd/check_ifchange/main.go (pjp-ref-review-builder の雛形) の CommentStyles の、どの開きで書いた印の行にも当たる
 #
 # 作り物は一時ディレクトリに作り、repo は汚さない。dotfiles の agent-render.sh は scripts/dotfiles-rev の commit のものを使う。
 
@@ -38,7 +38,7 @@ set -eu -o pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
-reexec_in_devshell git jq yq python3 -- "$@"
+reexec_in_devshell git jq yq -- "$@"
 
 render=${repo_root}/scripts/render-plugin.sh
 check=${repo_root}/scripts/check-plugin.sh
@@ -323,20 +323,17 @@ else
   ng "置き字の <name> で書いた印の例は落とさない"
 fi
 
-# marker_line_re は、印を数える check_ifchange.py の COMMENT_STYLES (開きの並び) と同じ開きを読む。開きを足したのに
+# marker_line_re は、印を数える cmd/check_ifchange/main.go の CommentStyles (開きの並び) と同じ開きを読む。開きを足したのに
 # marker_line_re を直し忘れると、その形の印が plugin に残っても check-plugin.sh が見逃すので、両方を読んで比べる
-checker=${repo_root}/skills/pjp-ref-review-builder/assets/review-skill/scripts/check_ifchange.py
+checker=${repo_root}/skills/pjp-ref-review-builder/assets/review-skill/scripts/cmd/check_ifchange/main.go
 mapfile -t openers < <(
-  python3 -I - "${checker}" <<'PY'
-import ast
-import sys
-
-tree = ast.parse(open(sys.argv[1], encoding="utf-8").read())
-for node in tree.body:
-    if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "COMMENT_STYLES" for t in node.targets):
-        for start, _end in ast.literal_eval(node.value):
-            print(start)
-PY
+  awk '
+    /^var CommentStyles =/ { in_block = 1; next }
+    in_block && /^\}/ { exit }
+    in_block && match($0, /\{"[^"]+"/) {
+      print substr($0, RSTART + 2, RLENGTH - 3)
+    }
+  ' "${checker}"
 )
 missed=()
 for opener in ${openers[@]+"${openers[@]}"}; do
@@ -345,9 +342,9 @@ for opener in ${openers[@]+"${openers[@]}"}; do
   done
 done
 if ((${#openers[@]} > 0 && ${#missed[@]} == 0)); then
-  ok "marker_line_re は COMMENT_STYLES のどの開き (${openers[*]}) で書いた印の行にも当たる"
+  ok "marker_line_re は CommentStyles のどの開き (${openers[*]}) で書いた印の行にも当たる"
 else
-  ng "marker_line_re は COMMENT_STYLES のどの開きで書いた印の行にも当たる" "開き: ${openers[*]:-(読めない)} / 当たらない行: ${missed[*]:-}"
+  ng "marker_line_re は CommentStyles のどの開きで書いた印の行にも当たる" "開き: ${openers[*]:-(読めない)} / 当たらない行: ${missed[*]:-}"
 fi
 
 echo "${passed} passed, ${failed} failed"

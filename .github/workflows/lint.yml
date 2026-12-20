@@ -32,6 +32,13 @@ jobs:
 
       - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
 
+      - name: mise (Go・静的解析ツール)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          nix develop path:./nix --command mise trust
+          nix develop path:./nix --command mise install --locked
+
       # lint.sh は道具が無ければ自分で devShell に入り直すが、何が使われるかを明示したいので外から入る。
       # 道具の flake は flake.nix と flake.lock だけの nix/ を path: で読む (素のパスは repo 全体を /nix/store へ写す)
       - name: lint

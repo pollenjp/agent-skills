@@ -86,8 +86,8 @@ claude plugin install pjp@pollenjp-agent-skills
   clone の script を使う
 - **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`・`release`)
 - **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
-- **python3** (3.8 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。python3 が
-  動かないホスト (Python を入れていない Windows など) では、hook は止めずに黙って通す
+- **Go** (1.24 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。`go` が
+  動かないホストでは、hook は止めずに黙って通す
 - ほかの skill は、道具を足さなくてよい
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:requirements) -->

@@ -3,9 +3,9 @@
 #
 # この repo の試験をまとめて流す。CI (.github/workflows/test.yml) と同じものを手元で流す。
 #
-#   scripts/test.sh            render・検査の試験と、軽い skill の試験 (drawio-export.sh・pjp-ref-review-builder の雛形の
-#                              script と、その文書が雛形と合っているか・pjp-release と pjp-merge-pr が互いの節を指す字・
-#                              pjp-diagram-pjpd の写しの unittest と、open.sh が nix/ の devShell に入り直すこと)
+#   scripts/test.sh            render・検査の試験、各独立 Go モジュールの単体テスト (go test ./...)、軽い skill の試験
+#                              (drawio-export.sh・pjp-ref-review-builder の雛形の script と文書・pjp-release と pjp-merge-pr の
+#                              節の参照・pjp-diagram-pjpd の写しの unittest と open.sh が nix/ の devShell に入り直すこと)
 #   scripts/test.sh --d3js     それに加えて skills/pjp-d3js/tests/run.sh (初回は node_modules・resvg・フォントを
 #                              取るので数分かかる。CI は別の job で流す)
 #   scripts/test.sh --diff-anim
@@ -19,6 +19,7 @@ set -eu -o pipefail
 # shellcheck source=lib/common.sh
 source "$(dirname -- "${BASH_SOURCE[0]}")/lib/common.sh"
 
+orig_args=("$@")
 with_d3js=0
 with_diff_anim=0
 for arg in "$@"; do
@@ -33,6 +34,21 @@ for arg in "$@"; do
   esac
 done
 
+reexec_in_devshell git jq yq python3 -- ${orig_args[@]+"${orig_args[@]}"}
+
+if [[ -z ${AGENT_SKILLS_TEST_MISE_REEXEC:-} ]] && have mise; then
+  export AGENT_SKILLS_TEST_MISE_REEXEC=1
+  exec mise exec -C "${repo_root}" -- "$0" ${orig_args[@]+"${orig_args[@]}"}
+fi
+if ! have go; then
+  reexec_in_devshell mise -- ${orig_args[@]+"${orig_args[@]}"}
+  if [[ -z ${AGENT_SKILLS_TEST_MISE_REEXEC:-} ]] && have mise; then
+    export AGENT_SKILLS_TEST_MISE_REEXEC=1
+    exec mise exec -C "${repo_root}" -- "$0" ${orig_args[@]+"${orig_args[@]}"}
+  fi
+  die "!! go が見つかりません (mise install を流してください)。"
+fi
+
 cd -- "${repo_root}"
 
 failed=()
@@ -45,12 +61,26 @@ run() {
   fi
 }
 
+run_all_go_mod_tests() {
+  local gomod mod_dir rc=0
+  mapfile -d '' -t gomods < <(git ls-files -z --cached --others --exclude-standard -- 'go.mod' '**/go.mod' | sort -z)
+  for gomod in ${gomods[@]+"${gomods[@]}"}; do
+    mod_dir=$(dirname -- "${gomod}")
+    printf '  -- go test %s\n' "${mod_dir}"
+    if ! CGO_ENABLED=0 go -C "${mod_dir}" test ./...; then
+      rc=1
+    fi
+  done
+  return "${rc}"
+}
+
 run "render-plugin.sh・check-plugin.sh" bash scripts/test-render-plugin.sh
 run "publish-dist.sh" bash scripts/test-publish-dist.sh
 run "pjp-drawio の drawio-export.sh" bash skills/pjp-drawio/tests/drawio-export.test.sh
 run "pjp-ref-review-builder の雛形の script と文書" bash skills/pjp-ref-review-builder/tests/run.sh
 run "pjp-release と pjp-merge-pr の節の参照" bash skills/pjp-release/tests/test_docs.sh
 run "pjp-diagram-pjpd の open.sh・recover_from_chrome.py" skills/pjp-diagram-pjpd/tests/run.sh
+run "全独立 Go モジュールの go test ./..." run_all_go_mod_tests
 if ((with_d3js)); then
   run "pjp-d3js の d3js-export.sh・d3js-vendor.sh" skills/pjp-d3js/tests/run.sh
 fi

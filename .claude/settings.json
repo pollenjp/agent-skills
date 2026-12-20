@@ -2,14 +2,14 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell",
         "hooks": [
           {
-            "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/skills/pjp-agent-skills-ref-review/scripts/pr_gate.py; [ -f \"$f\" ] || exit 0; python3 -c '' </dev/null >/dev/null 2>&1 || exit 0; python3 \"$f\" hook --agent claude || exit 1",
-            "timeout": 30
+            "command": "d=\"$CLAUDE_PROJECT_DIR\"/.claude/skills/pjp-agent-skills-ref-review/scripts; [ -f \"$d/cmd/pr_gate/main.go\" ] || exit 0; go version </dev/null >/dev/null 2>&1 || exit 0; go -C \"$d\" tool pr_gate hook --agent claude || exit 1",
+            "timeout": 30,
+            "type": "command"
           }
-        ]
+        ],
+        "matcher": "Bash|PowerShell"
       }
     ]
   }
