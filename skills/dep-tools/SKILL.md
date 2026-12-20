@@ -1,29 +1,28 @@
 ---
-name: nix-flake
+name: dep-tools
 description: >-
   repo や script が手元に無い外部ツールを要求するとき、その依存を mise・nix flake・system の
-  どれで用意するかを選び、書くときに読む。script を足してそれが未インストールのコマンド
-  (node・python・go・npm や pipx の道具など) を使うとき、「依存ツールを入れて」「この repo に
-  mise.toml を用意して」「nix flake を用意して」「devShell を作って」と言われたとき、
+  どれで用意するかを選び、書くときに読む (旧名 pjp-nix-flake)。script を足してそれが未インストールの
+  コマンド (node・python・go・pnpm・npm や pipx の道具など) を使うとき、「依存ツールを入れて」
+  「この repo に mise.toml を用意して」「nix flake を用意して」「devShell を作って」と言われたとき、
   `pip install` / `npm install -g` / `apt install` / `brew install` を打ちたくなったとき、
-  Windows でも動く用意の仕方を選ぶときに使う。既定は mise (`mise.toml` の `[tools]` に全部の桁まで
-  固定し、`mise.lock` と minimum_release_age の猶予を効かせる) で、nix flake は mise で用意できない
-  もの (共有ライブラリ・フォント・Chromium のように system の library に依るもの・nixpkgs にしか
-  無い道具) を Linux で用意するときに使う。mise の書き方 (固定・lock・trust・script から起こす形) と、
-  flake の作法 (flake を置く場所 (flake だけのディレクトリを `path:` で読む。素のパスは
-  Nix 2.34 までの nix などで git の repo 全体を写す)、`flake.nix` の骨組み、script から devShell へ
-  自動で入り直すパターン、`flake.lock` を必ず commit する理由、`nix flake update` で版を上げる・
-  `flake.lock` を更新するときの出たばかりの revision を pin しない遅延 (minimumReleaseAge 相当) と、
-  セキュリティパッチのために猶予より新しい nixpkgs を入れる期間付きの例外 (flake の隣の
-  `release-age.nix`。CI の lock-age が猶予で落ちるときも)、`nix develop`・nix-direnv で /nix/store に
-  repo の写しがたまるとき、lazy-trees (Determinate Nix) や Nix 2.35 で何が写るか、`.env` の読み込みや
-  git 追跡まわりのハマりどころ) を含む。
+  Windows でも動く用意の仕方を選ぶとき、CI で道具を入れる形を決めるとき、flake に入れたランタイム・CLI の
+  CVE の直しを nixpkgs を待たずに入れたいとき・mise へ移すかを決めるときに使う。推奨は mise + 極小の
+  nix flake の役割分離で、単体のランタイム・CLI は mise (`mise.toml` に全部の桁まで固定し、`mise.lock` と
+  minimum_release_age の猶予を効かせる)、nix flake は mise で用意できないもの (共有ライブラリ・フォント・
+  Chromium のように system の library に依るもの・nixpkgs にしか無い道具) だけにする。mise の書き方
+  (lock・trust・CI・script から起こす形)、flake の作法 (flake だけのディレクトリを `path:` で読む置き場所・
+  骨組み・devShell へ入り直す script・`flake.lock` を commit する理由)、`nix flake update` で `flake.lock` を
+  上げるときの 7 日の遅延と期間付きの例外 (`release-age.nix`。CI の lock-age が落ちるときも)、
+  `nix develop`・nix-direnv で /nix/store に repo の写しがたまるとき (lazy-trees・Nix 2.35)、`.env` の
+  読み込みなどのハマりどころを含む。
 ---
 
-# pjp:nix-flake (依存ツールの用意: mise → nix flake → system)
+# pjp:dep-tools (依存ツールの用意: mise → nix flake → system)
 
 script や repo が、手元に無い外部ツールを要求するときの用意の仕方。既定は mise で、nix flake は
-mise で用意できないものを Linux で用意するときに使う (skill の名前は前からのまま)。
+mise で用意できないものを Linux で用意するときに使う。推奨の形は、単体のランタイム・CLI を mise に、
+nix flake を mise で用意できないものだけに分ける「mise + 極小の nix flake」(下の「推奨の形」)。
 
 ## 選択順
 
@@ -39,13 +38,60 @@ mise で用意できないものを Linux で用意するときに使う (skill 
 **`pip install` / `npm install -g` / `sudo apt install` / `brew install` は実行しない。**
 3 を選ぶ場合は、1 と 2 が不可能な理由を述べて**確認を取ってから**にする。
 
-- 1 つの repo で両方を使ってよい（node は mise、Chromium とフォントは flake など）。Windows でも動かす
-  script は、mise の道具だけで動く形にする
-- 前に flake で用意した repo・skill（node や uv を devShell に入れている）を、それだけのために mise へ
-  移さなくてよい。道具を足す・Windows でも動かすときに mise へ寄せる
+- 1 つの repo で両方を使ってよい（node は mise、Chromium とフォントは flake など。下の「推奨の形」）。
+  Windows でも動かす script は、mise の道具だけで動く形にする
+- 前に flake で用意した repo・skill（node や uv を devShell に入れている）は、下の「既存の flake から mise へ移す」で
+  移すかを決める
 
 ここで決めているのは **その script / repo に閉じた依存**。自分のグローバル環境に
 何を入れるか（グローバル CLI・言語ランタイム）は別の話で、この skill は決めない（その環境の決まりに従う）。
+
+## 推奨の形
+
+単体のランタイム・CLI は mise に置き、nix flake には mise で用意できないものだけを置く。flake の devShell に
+node・pnpm・uv・linter などを並べない。
+
+| 置き場所 | 置くもの | 例 |
+| --- | --- | --- |
+| mise (`mise.toml` + `mise.lock`) | 単体のランタイム・CLI | node・pnpm・python・uv・go、npm や pipx の道具、GitHub の release の binary (cargo-audit・linter など) |
+| nix flake (`nix/flake.nix` + `flake.lock`) | system の library に依るもの・nixpkgs にしか無い道具 | Chromium・フォント・C のツールチェーン (cc・cmake・pkg-config)・共有ライブラリ |
+
+わけ:
+
+- **CVE の直しを、入れると決めたその日に入れられる（nixpkgs と Hydra を待たない）。** flake の道具は、上流の直しが
+  nixpkgs に入り、Hydra が組んで channel が進むのを待ち、さらに猶予の 7 日（下の「新しすぎる revision を pin しない」）を
+  待つ。猶予の例外（`release-age.nix`）を書いても、nixpkgs の channel にまだ無い直しは入らない。mise は上流の release を
+  直に取る。ふだんは公開から 7 日たってから `mise upgrade --bump <tool>` で上げ、急ぐときは直した版を全部の桁まで書けば
+  猶予に止められずに入る（猶予を外すのはユーザーに確かめてから。pjp:dep-release-age）
+- **1 つ上げるのに全体を巻き込まない。** flake の道具は `flake.lock` の nixpkgs の 1 点の pin で決まるので、CLI を 1 つ
+  上げたいだけでも、Chromium やツールチェーンを含む閉包が全部動く（猶予の例外も nixpkgs ごと新しくする）。mise は道具ごとに
+  版を持ち、上げた道具だけが変わる
+- **Dockerfile と版を揃えられる。** 本番のコンテナを公式の image の版（`node:24.11.1-…` など）で組んでいても、nixpkgs が
+  出せるのは pin した revision にある版だけ。mise は patch の版まで選べるので、開発と CI を本番と同じ版にできる
+
+形:
+
+- flake は極小に保つ。道具の flake は `nix/` に置き（下の「flake を置く場所」）、devShell には mise で用意できないものだけを
+  並べる（下の「`flake.nix` の骨組み」）。flake に置くものが無くなったら、flake ごと消す
+- CI は mise で道具を入れ、nix は極小の devShell が要る job だけで使う。mise の無い runner（self-hosted の NixOS など）では、
+  極小の flake の mise だけの devShell から mise を起こす → `references/mise.md` の「CI」
+
+## 既存の flake から mise へ移す
+
+flake の devShell に単体のランタイム・CLI を並べている repo・skill は、mise へ移す（上の「推奨の形」）。
+
+| flake の中のもの | どうするか |
+| --- | --- |
+| 単体のランタイム・CLI を devShell の `packages` に並べただけ | mise へ移す |
+| nix の derivation の材料（`importNpmLock`・`buildNpmPackage` で組む、`makeWrapper` で包む、`${pkgs.nodejs}` を書いている） | 残す（移すと、組み立てを nix の外で書き直すことになる） |
+| mise で用意できないもの | 残す（極小の flake の役） |
+
+- **いつ移すか:** その道具に CVE が出た・Dockerfile と版がずれた・その道具だけを上げたいのに nixpkgs ごと動く、のどれかに
+  当たったら、その PR で移す。当たらなくても、次にその flake か道具を触る PR（版を上げる・道具を足す・CI を作る）で移す
+- **残してよいとき:** Nix だけを要るものとして配っている script（使う人に mise を求めていない skill など）が、Chromium や
+  フォントのためにどのみち devShell に入るとき（移すと、使う人に mise も求めることになる）。その道具に CVE が出たら、
+  移すかを考え直す
+- 移し方（版を変えずに移す・script と CI の直し・flake が空になったとき）→ `references/mise.md` の「flake から移す」
 
 ## mise で書くときの形
 
@@ -73,8 +119,9 @@ mise upgrade --bump node     # 版を上げる (mise.toml と mise.lock を書�
 - script は `mise exec -C <mise.toml のディレクトリ> -- <cmd>` で道具を起こす（shell の activate を前提にしない）
 - `[settings]`・`[env]` を書いた `mise.toml` は trust されるまで読まれない（猶予も効かない）。`mise exec`・`mise install` は
   （paranoid でなければ）自動で trust する。素の `[tools]` だけなら trust は要らない
-- node は mise の core の node（nodejs.org の公式の配布物）で、flake の devShell の node と同じ版を入れられる
-- 詳しい形（script の雛形・trust・版の上げ方・Windows）→ `references/mise.md`
+- node は mise の core の node（nodejs.org の公式の配布物）で、本番の image や前に flake で入れていた node と同じ版を
+  入れられる
+- 詳しい形（script の雛形・trust・版の上げ方・CI・flake から移す・Windows）→ `references/mise.md`
 
 ## nix flake の使い方
 
@@ -133,12 +180,16 @@ Nix 2.34 までのホスト（NixOS 26.05 など）や nix-direnv で読むと�
 
 ## `flake.nix` の骨組み
 
+極小の flake は、mise で用意できないものだけを持つ（上の「推奨の形」）。下は Chromium と日本語のフォントだけを持つ形で、
+node・pnpm などは `mise.toml` に書く。
+
 `systems` は使う環境に合わせる。**`x86_64-darwin` は nixpkgs 26.11 でサポートが
-切れている**ので含めない。
+切れている**ので含めない。nixpkgs の Chromium は Linux だけなので、下の例は Linux だけを並べている（macOS も並べるなら、
+Linux だけのものを `lib.optionals pkgs.stdenv.hostPlatform.isLinux [ … ]` で分ける）。
 
 ```nix
 {
-  description = "<repo> の依存ツール";
+  description = "<repo> の、mise で用意できない道具 (Chromium・フォント)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -149,10 +200,10 @@ Nix 2.34 までのホスト（NixOS 26.05 など）や nix-direnv で読むと�
     let
       inherit (nixpkgs) lib;
 
+      # nixpkgs の Chromium は Linux だけ
       systems = [
         "x86_64-linux"
         "aarch64-linux"
-        "aarch64-darwin"
       ];
       forAllSystems = lib.genAttrs systems;
     in
@@ -165,17 +216,25 @@ Nix 2.34 までのホスト（NixOS 26.05 など）や nix-direnv で読むと�
           pkgs = nixpkgs.legacyPackages.${system};
         in
         {
+          # node・pnpm などの単体のランタイム・CLI は mise.toml に書き、ここに入れない
           default = pkgs.mkShellNoCC {
             packages = [
-              pkgs.nodejs_24
-              pkgs.uv
+              pkgs.chromium # system の library (GTK・NSS など) に依る
             ];
+            # store のフォントを fontconfig に足す (ホストのフォントは残る)。無いと日本語が豆腐 (□) になる
+            FONTCONFIG_FILE = pkgs.makeFontsConf {
+              fontDirectories = [ pkgs.noto-fonts-cjk-sans ];
+            };
           };
         }
       );
     };
 }
 ```
+
+- C のツールチェーンが要るなら、その devShell だけを `pkgs.mkShell`（cc 入り）にし、`pkgs.cmake`・`pkgs.pkg-config` などを
+  `packages` に足す。要る道具の違う job が並ぶなら、devShell を分けて `nix develop path:./nix#<名前>` で選ぶ
+- mise の無い runner のための mise だけの devShell → `references/mise.md` の「CI」
 
 ## 新しすぎる revision を pin しない
 
@@ -259,6 +318,9 @@ git add release-age.nix flake.lock
 - 時差の無い timestamp・今より先・暦に無い日付・空の `reason`・知らない欄は止まる
 - 消し時は `date` + 猶予の日数のあと。`update`・`check` の出力に `何もしない (… 消してよい)`
   と出たら PR で消す
+- 直したいのが flake に置いた単体のランタイム・CLI（node・pnpm など）なら、例外で nixpkgs ごと新しくする前に、その道具を
+  mise へ移す（上の「既存の flake から mise へ移す」）。例外は閉包の全部を動かし、直しが nixpkgs の channel に入るまでは
+  書いても効かない
 
 根拠・新規リポジトリへの入れ方・例外の細部・効かない範囲 → `references/lock-age.md`
 
@@ -327,10 +389,12 @@ error: access to absolute path '/nix/store/...' is forbidden in pure evaluation 
 
 ## その他
 
-mise の細部（script の雛形・trust・版の上げ方・Windows・flake との使い分け）→ `references/mise.md`
+mise の細部（script の雛形・trust・版の上げ方・CI（mise + 極小の nix）・flake から移す手順・Windows・
+flake との使い分け）→ `references/mise.md`
 
 `.env` の読み込み、git 追跡まわりの罠（素のパスと `path:` で写るもの。nix の版・lazy-trees ごとの表と
-確かめ方）、たまった写しの片付け方、差分ビルドが無いこと、mise から flake へ移すとき → `references/gotchas.md`
+確かめ方）、たまった写しの片付け方、差分ビルドが無いこと、mise から flake へ移すとき、mise と flake の境目の罠
+（Playwright の版・NixOS の nix-ld）→ `references/gotchas.md`
 
 pin の遅延の根拠、新規リポジトリへの入れ方、猶予の例外 (release-age.nix)、効かない範囲
 → `references/lock-age.md`

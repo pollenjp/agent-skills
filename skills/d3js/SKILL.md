@@ -190,7 +190,7 @@ cc-pages のページの CSP では **CDN が止まり、`d3.csvParse` も EvalE
 
 d3・Plot・linkedom の版は `package.json` と `package-lock.json` が、node・resvg・フォントの版は
 `flake.lock` が固定する。どちらも **公開から 7 日以上経ったものだけ**を使う
-（`pjp:dep-release-age` / `pjp:nix-flake` skill）。上げるのは、この skill を配る repo
+（`pjp:dep-release-age` / `pjp:dep-tools` skill）。上げるのは、この skill を配る repo
 （[pollenjp/agent-skills](https://github.com/pollenjp/agent-skills)）の clone の root で:
 
 ```sh
