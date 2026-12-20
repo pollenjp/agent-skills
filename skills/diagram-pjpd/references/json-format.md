@@ -2,37 +2,37 @@
 
 # 図の JSON の形 (エージェント用要約)
 
-詳細仕様の正本は OSS repo **`pollenjp/arch-diagram-editor`** の
-[`docs/json-format.ja.md`](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md)
+詳細仕様の正本は OSS repo **`pollenjp/pjpd`** (pJPD) の
+[`docs/json-format.ja.md`](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md)
 (英語版: `docs/json-format.md`)。この要約は、書くときに迷いやすい所と要点だけを持つ。
 
 ## 見本 (雛形)
 
 図を一から書かず、図の種類に近い見本を雛形にする (どの種類にどれかは SKILL.md の「並べ方を選ぶ」)。見本の正本は OSS repo の
-[`examples/`](https://github.com/pollenjp/arch-diagram-editor/tree/main/examples) で、この skill は写しを持たない (エディタの見本が増えても古くならないように)。
+[`examples/`](https://github.com/pollenjp/pjpd/tree/main/examples) で、この skill は写しを持たない (エディタの見本が増えても古くならないように)。
 
-- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/arch-diagram-editor/main/examples/<名前>.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.json` を読んでもよい
+- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/<名前>.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.json` を読んでもよい
 - **見せる**: 下の表の「開く」の URL (`#gh=`) を渡すと、その見本を読み込んだ公開エディタが開く。エディタの「見本を選ぶ…」でも同じ物が出る
 - 写したら先頭の `editor` (無ければ足す。下の「editor」) は残し、`id`・`title`・`source` を自分の図のものに替える (`id` が見本と同じだと、ブラウザの保存が見本の編集とぶつかる)。見本の箱・語は架空のものなので残さない
 
 | 名前 | `layout` | どんな図か・何の雛形か | 開く |
 | --- | --- | --- | --- |
-| `webapp` | `lr` | 架空の Web アプリの基本 (9 箱・3 グループ)。流れの図 (`lr`) と層の図 (`tb` にする) の雛形。**ページに入っている既定**で、図を渡さずに開くとこれが出る | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja) |
-| `aws-iam` | `lr` | 架空の AWS アカウント。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループ (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類 (`edgeKinds`) とレイヤー、ポリシーを `code` の形式の説明 (`detail`)、AssumeRole から S3 の読み取りまでを手順で持つ。凡例を出す (`legend`)。アイコンは自作の簡単な図形。**AWS などクラウドの構成・IAM の権限の図の雛形** | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/aws-iam.json) |
-| `network-site` | `tree` | 架空の拠点のネットワーク。`roots` に上流と VPN の出先、VLAN をグループ、ポートを線のラベル、アドレスを `detail`、物理の配線と VPN で届く先をレイヤーで分ける。**ネットワーク図・木の形の図の雛形** | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/network-site.json) |
-| `webapp-layers` | `lr` | 権限・データの流れ・API 呼び出しの 3 レイヤーを重ねた図。観点を切り替える図の雛形 | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/webapp-layers.json) |
-| `ecommerce-layers` | `lr` | EC プラットフォーム (13 箱・4 グループ・21 線・4 レイヤー)。`detail` のテキストと HTML (スクリプトつき) の例もある | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/ecommerce-layers.json) |
-| `webapp-steps` | `lr` | 写真を 1 枚上げる流れを 6 つの手順で辿る図。`steps` の雛形 | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/webapp-steps.json) |
-| `webapp-layer-pos` | `keep` | レイヤー「非同期の処理」だけを選ぶと、そのレイヤーの配置に並び替わる図。`layerPos` の雛形 | [開く](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/webapp-layer-pos.json) |
-| `webapp-before` / `webapp-after` | `keep` | 変更前・変更後の組 (共通の箱は同じ座標)。before / after を同じ画素に重ねる図の雛形 | [前](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/webapp-before.json)・[後](https://pollenjp.github.io/arch-diagram-editor/?lang=ja#gh=pollenjp/arch-diagram-editor/main/examples/webapp-after.json) |
+| `webapp` | `lr` | 架空の Web アプリの基本 (9 箱・3 グループ)。流れの図 (`lr`) と層の図 (`tb` にする) の雛形。**ページに入っている既定**で、図を渡さずに開くとこれが出る | [開く](https://pollenjp.github.io/pjpd/?lang=ja) |
+| `aws-iam` | `lr` | 架空の AWS アカウント。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループ (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類 (`edgeKinds`) とレイヤー、ポリシーを `code` の形式の説明 (`detail`)、AssumeRole から S3 の読み取りまでを手順で持つ。凡例を出す (`legend`)。アイコンは自作の簡単な図形。**AWS などクラウドの構成・IAM の権限の図の雛形** | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/aws-iam.json) |
+| `network-site` | `tree` | 架空の拠点のネットワーク。`roots` に上流と VPN の出先、VLAN をグループ、ポートを線のラベル、アドレスを `detail`、物理の配線と VPN で届く先をレイヤーで分ける。**ネットワーク図・木の形の図の雛形** | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/network-site.json) |
+| `webapp-layers` | `lr` | 権限・データの流れ・API 呼び出しの 3 レイヤーを重ねた図。観点を切り替える図の雛形 | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-layers.json) |
+| `ecommerce-layers` | `lr` | EC プラットフォーム (13 箱・4 グループ・21 線・4 レイヤー)。`detail` のテキストと HTML (スクリプトつき) の例もある | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/ecommerce-layers.json) |
+| `webapp-steps` | `lr` | 写真を 1 枚上げる流れを 6 つの手順で辿る図。`steps` の雛形 | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-steps.json) |
+| `webapp-layer-pos` | `keep` | レイヤー「非同期の処理」だけを選ぶと、そのレイヤーの配置に並び替わる図。`layerPos` の雛形 | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-layer-pos.json) |
+| `webapp-before` / `webapp-after` | `keep` | 変更前・変更後の組 (共通の箱は同じ座標)。before / after を同じ画素に重ねる図の雛形 | [前](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-before.json)・[後](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-after.json) |
 
 ## 形の例
 
 ```json
 {
   "editor": {
-    "name": "arch-diagram-editor",
-    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
     "license": "MIT"
   },
   "id": "example-webapp",
@@ -64,7 +64,7 @@
 | 欄 | 要否 | 中身 |
 | --- | --- | --- |
 | `editor` | 書く (先頭に) | この図を開くエディタの名前・repo・license `{"name", "url", "license"}`。中身は決まった値で、下の「editor」の形をそのまま写す |
-| `id` | 推奨 | ブラウザの保存キー `arch-diagram-editor:<id>` になる (GitHub Pages でも `file://` でも同一 origin 内で分離するため図ごとに別にする)。省くと `title`、それも無ければ `default` |
+| `id` | 推奨 | ブラウザの保存キー `pjpd:<id>` になる (GitHub Pages でも `file://` でも同一 origin 内で分離するため図ごとに別にする)。省くと `title`、それも無ければ `default` |
 | `title` | 推奨 | タブ・見出し・「変更点を出す」の「元の図:」に出る |
 | `source` | 推奨 | 元の図の出どころ。文字列か `{repo, commit, files, note}` (どれも任意)。「変更点を出す」の見出しに出る |
 | `kinds` | 任意 | 箱の種類。書けば既定の 8 種を丸ごと置き換える。種類ごとにアイコンも持てる (下の「種類」) |
@@ -86,13 +86,13 @@
 
 ```json
 "editor": {
-  "name": "arch-diagram-editor",
-  "url": "https://github.com/pollenjp/arch-diagram-editor",
+  "name": "pJPD",
+  "url": "https://github.com/pollenjp/pjpd",
   "license": "MIT"
 }
 ```
 
-- `license` は**エディタ (arch-diagram-editor) の license** で、図の中身の license ではない。図の中身をどう扱ってよいかは、図の持ち主が別に決める
+- `license` は**エディタ (pJPD) の license** で、図の中身の license ではない。図の中身をどう扱ってよいかは、図の持ち主が別に決める
 - 置き場所は JSON の先頭 (`id` より前)。開いた人が最初に目にする所に置く
 - エディタは「JSON を出す」で書き出すときに、先頭へ自動で入れる (エディタにこの変更が入った版から。前の版の公開エディタは書き出しで落とすので、貰った JSON に無ければ足してから保存する)
 - 読み込みは `editor` の有無・中身によらず通る (誤りにならない)。`open.sh`・`open.ps1` は、トップに `editor` が無いと stderr に注意を 1 行出す (開くのは止めない。ファイルも書き換えない)
@@ -111,7 +111,7 @@
 
 ### 入れ子のグループ (`parent`)
 
-AWS のアカウント › リージョン › VPC › AZ › サブネットのように、グループの中にグループを置く。正本は OSS repo の [`docs/json-format.ja.md` の「入れ子のグループ」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#入れ子のグループ)。
+AWS のアカウント › リージョン › VPC › AZ › サブネットのように、グループの中にグループを置く。正本は OSS repo の [`docs/json-format.ja.md` の「入れ子のグループ」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#入れ子のグループ)。
 
 ```json
 "groups": [
@@ -149,7 +149,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## layout (自動配置)
 
-座標を書かずに、図に合う並べ方を選ぶ (選び方は SKILL.md の「並べ方を選ぶ」)。正本は OSS repo の [`docs/json-format.ja.md` の「自動配置」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#自動配置-layout)。
+座標を書かずに、図に合う並べ方を選ぶ (選び方は SKILL.md の「並べ方を選ぶ」)。正本は OSS repo の [`docs/json-format.ja.md` の「自動配置」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#自動配置-layout)。
 
 | `layout` | 置き方 |
 | --- | --- |
@@ -240,7 +240,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## layerPos (レイヤーごとの配置)
 
-観点の違うレイヤー (リクエストの流れと非同期の処理など) を 1 つの図に重ね、レイヤーごとに並びを変えたいときに、箱・グループ・線の関節の置き場所をレイヤーごとに上書きする。正本は OSS repo の [`docs/json-format.ja.md` の「レイヤーごとの配置」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#レイヤーごとの配置-layerpos)、見本は `webapp-layer-pos.json`。
+観点の違うレイヤー (リクエストの流れと非同期の処理など) を 1 つの図に重ね、レイヤーごとに並びを変えたいときに、箱・グループ・線の関節の置き場所をレイヤーごとに上書きする。正本は OSS repo の [`docs/json-format.ja.md` の「レイヤーごとの配置」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#レイヤーごとの配置-layerpos)、見本は `webapp-layer-pos.json`。
 
 | 置く所 | 中身 |
 | --- | --- |
@@ -255,7 +255,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## steps (手順)
 
-読む順・処理の順に沿って、図を 1 つずつ辿らせる。手順ごとに書いた箱と線をエディタが強め、ほかを薄くし、手順の題と本文を図の右の説明の欄に出す。正本は OSS repo の [`docs/json-format.ja.md` の「手順」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#手順-steps) (画面の動きの細部はそちら)。
+読む順・処理の順に沿って、図を 1 つずつ辿らせる。手順ごとに書いた箱と線をエディタが強め、ほかを薄くし、手順の題と本文を図の右の説明の欄に出す。正本は OSS repo の [`docs/json-format.ja.md` の「手順」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#手順-steps) (画面の動きの細部はそちら)。
 
 ```json
 "steps": [
@@ -295,7 +295,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## 線の種類 (`edgeKinds`)
 
-線が何を表すか (アクセスの許可と拒否・信頼 (AssumeRole)・ポリシーの付与・双方向のつながり) を描き分ける。線は `kind` で種類を 1 つ選ぶ。正本は OSS repo の [`docs/json-format.ja.md` の「線の種類」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#線の種類-edgekinds)。
+線が何を表すか (アクセスの許可と拒否・信頼 (AssumeRole)・ポリシーの付与・双方向のつながり) を描き分ける。線は `kind` で種類を 1 つ選ぶ。正本は OSS repo の [`docs/json-format.ja.md` の「線の種類」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#線の種類-edgekinds)。
 
 ```json
 "edgeKinds": {
@@ -324,7 +324,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## 境界の種類 (`groupKinds`)
 
-グループに、表す境界 (アカウント・リージョン・VPC・AZ・サブネット・オンプレミスなど) の見た目を持たせる。グループは `kind` で種類を選ぶ。正本は OSS repo の [`docs/json-format.ja.md` の「境界の種類」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#境界の種類-groupkinds)。
+グループに、表す境界 (アカウント・リージョン・VPC・AZ・サブネット・オンプレミスなど) の見た目を持たせる。グループは `kind` で種類を選ぶ。正本は OSS repo の [`docs/json-format.ja.md` の「境界の種類」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#境界の種類-groupkinds)。
 
 ```json
 "groupKinds": {
@@ -360,7 +360,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## アイコン (`icon`)
 
-箱の左 (と境界の種類の題の左) に小さな絵を出す。`kinds` の種類に付ける (その種類の箱にみな出る) か、箱に付ける (種類のものより先に効く)。グループには `groupKinds` の種類に付ける。正本は OSS repo の [`docs/json-format.ja.md` の「アイコン」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#アイコン-icon)。
+箱の左 (と境界の種類の題の左) に小さな絵を出す。`kinds` の種類に付ける (その種類の箱にみな出る) か、箱に付ける (種類のものより先に効く)。グループには `groupKinds` の種類に付ける。正本は OSS repo の [`docs/json-format.ja.md` の「アイコン」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#アイコン-icon)。
 
 ```json
 "kinds": {
@@ -379,7 +379,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## 凡例 (`legend`)
 
-図の境界・箱・線の種類、色のあるレイヤー、変更の印 (新・変・消) が何を表すかを、この順に並べる。誰も使わない種類と、レイヤーの絞り込みで隠したものは並べない。正本は OSS repo の [`docs/json-format.ja.md` の「凡例」](https://github.com/pollenjp/arch-diagram-editor/blob/main/docs/json-format.ja.md#凡例-legend)。
+図の境界・箱・線の種類、色のあるレイヤー、変更の印 (新・変・消) が何を表すかを、この順に並べる。誰も使わない種類と、レイヤーの絞り込みで隠したものは並べない。正本は OSS repo の [`docs/json-format.ja.md` の「凡例」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#凡例-legend)。
 
 - `"legend": true` なら既定で出し、`false` なら既定で隠す。省くと、線の種類か境界の種類を使う図だけ出す (色と印は凡例が無いと読めない)
 - 画面ではキャンバスの右下に重ね、ツールバーの **「凡例」** (と凡例の ✕) で出し入れできる (ブラウザが図ごとに覚える)
@@ -398,4 +398,4 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 - 読み込み時に検証され、誤り (JSON 構文エラー・`nodes` 欠落・重複 `id`・未定義の `kind` / `group` / `from` / `to` / `layers`・不正な `color` / `layout` / `frame`・`keep` の座標不足・`detail` が文字列でない・`detailFormat` が `text` / `html` / `code` でない・`edgeKinds` / `groupKinds` の形 (色・`line`・`width`・印) が違うか線・グループの `kind` がそのキーに無い・`badges` が空の札か色の読めない札を持つ・`icon` が SVG のマークアップでも `data:image/…` の URI でもない (外の URL もここ)・`legend` が真偽値でない・グループの `parent` が無いグループを指すか輪になる・`steps` がオブジェクトの配列でない・手順の `id` が空か重複・`title` / `text` が文字列でない・`nodes` / `edges` が配列でないか知らない箱・線の `id` を指す) は画面内に一覧で表示される
 - **「JSON を出す」**: 先頭の `editor` (上の「editor」。エディタにこの変更が入った版から)・`layout: "keep"` (向きが `tb` なら続けて `"direction": "tb"`) と現在の座標・印・メモ・説明 (`detail`・`detailFormat`)・線の種類 (`edgeKinds` と線の `kind`)・札・アイコン・`legend` (JSON にあれば)・`layers`・`pts`・`layerPos`・`steps` (`edges` の後ろ) を含む JSON を出力する (コピーまたは `.json` ダウンロード)。そのまま次の元の図として読み込める
-- **ブラウザ保存**: `localStorage` の `arch-diagram-editor:<id>` (旧キー `pjp-arch-editor:<id>` からフォールバック読込) に `{"v": 2, "base": "<元の図の指紋>", "saved": "<ISO 日時>", "state": {groups, nodes, edges, layers, steps}}` を保存。レイヤー表示状態は `:view`、言語設定は `arch-diagram-editor:lang` に別保存する
+- **ブラウザ保存**: `localStorage` の `pjpd:<id>` (旧キー `arch-diagram-editor:<id>`・`pjp-arch-editor:<id>` からフォールバック読込) に `{"v": 2, "base": "<元の図の指紋>", "saved": "<ISO 日時>", "state": {groups, nodes, edges, layers, steps}}` を保存。レイヤー表示状態は `:view`、言語設定は `pjpd:lang` に別保存する

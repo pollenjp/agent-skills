@@ -4,16 +4,16 @@
 ユーザーに「変更点を出す」「JSON を出す」を貼ってもらえないときだけ使う。Chrome が書いている最中のファイルを
 直に読まないよう、leveldb のディレクトリを一時ディレクトリへ写してから読む。
 
-    recover_from_chrome.py <leveldb のディレクトリ> [--key <id|arch-diagram-editor:<id>|pjp-arch-editor:<id>>] [--list] [--state-only]
+    recover_from_chrome.py <leveldb のディレクトリ> [--key <id|pjpd:<id>|arch-diagram-editor:<id>|pjp-arch-editor:<id>>] [--list] [--state-only]
 
 - <leveldb のディレクトリ>: Windows の Chrome なら
   %LOCALAPPDATA%\\Google\\Chrome\\User Data\\Default\\Local Storage\\leveldb
   (WSL からは /mnt/c/Users/<名前>/AppData/Local/Google/Chrome/User Data/Default/Local Storage/leveldb)
-- 対象のキー: 新プレフィックス `arch-diagram-editor:<id>` (GitHub Pages `https://pollenjp.github.io`・`file://` 共用) と
-  旧プレフィックス `pjp-arch-editor:<id>` の両方 (`arch-diagram-editor:lang` と `*:view` の補助キーは除く)
+- 対象のキー: 新プレフィックス `pjpd:<id>` (GitHub Pages `https://pollenjp.github.io`・`file://` 共用) と
+  旧プレフィックス `arch-diagram-editor:<id>`・`pjp-arch-editor:<id>` (`*:lang`・`*:theme`・`*:toolbar`・`*:view` の補助キーは除く)
 - --list: 見つかった図のキーと、最後に書かれた日時を並べる
 - --key: そのキーの最後に書かれた値 (JSON) を出す。プレフィックス無しで `<id>` だけを渡したときは
-  `arch-diagram-editor:<id>` → `pjp-arch-editor:<id>` の順に探す。省くと、キーが 1 つだけならそれ
+  `pjpd:<id>` → `arch-diagram-editor:<id>` → `pjp-arch-editor:<id>` の順に探す。省くと、キーが 1 つだけならそれ
 - --state-only: 保存の包み ({v, base, saved, state}) を外し、state (groups・nodes・edges・layers・steps) だけを出す
 
 読めるのは .log (書いたばかりの分) だけ。古い書き込みは圧縮されて .ldb に移るので、見つからなければユーザーに
@@ -31,12 +31,12 @@ import tempfile
 from pathlib import Path
 
 BLOCK = 32768
-PREFIXES = ("arch-diagram-editor:", "pjp-arch-editor:")
-IGNORED_KEYS = frozenset({"arch-diagram-editor:lang"})
+PREFIXES = ("pjpd:", "arch-diagram-editor:", "pjp-arch-editor:")
+IGNORED_KEYS = frozenset(p + k for p in PREFIXES for k in ("lang", "theme", "toolbar"))
 
 
 def is_diagram_key(name: str) -> bool:
-    """エディタの図の状態キー (`arch-diagram-editor:<id>` または `pjp-arch-editor:<id>`) か判定する。"""
+    """エディタの図の状態キー (`pjpd:<id>`・`arch-diagram-editor:<id>`・`pjp-arch-editor:<id>`) か判定する。"""
     if not name.startswith(PREFIXES):
         return False
     if name in IGNORED_KEYS or name.endswith(":view"):
@@ -48,7 +48,7 @@ def resolve_key(raw_key: str, found: dict[str, str]) -> str | None:
     """`--key` の指定から `found` 内のキー名を解決する。
 
     プレフィックス付きなら完全一致のみ。プレフィックス無し (`<id>` のみ) なら
-    新プレフィックス `arch-diagram-editor:` → 旧プレフィックス `pjp-arch-editor:` の順に探す。
+    新プレフィックス `pjpd:` → 旧プレフィックス `arch-diagram-editor:` → `pjp-arch-editor:` の順に探す。
     """
     if raw_key.startswith(PREFIXES):
         return raw_key if raw_key in found else None
@@ -131,7 +131,7 @@ def decode(b: bytes) -> str | None:
 
 
 def scan(leveldb: Path) -> dict[str, str]:
-    """`arch-diagram-editor:` / `pjp-arch-editor:` の図キーごとに最後に書かれた値を返す (ファイル番号順、中は書いた順)。"""
+    """`pjpd:` / `arch-diagram-editor:` / `pjp-arch-editor:` の図キーごとに最後に書かれた値を返す (ファイル番号順、中は書いた順)。"""
     found: dict[str, str] = {}
     with tempfile.TemporaryDirectory() as tmp:
         for src in sorted(leveldb.glob("*.log")):

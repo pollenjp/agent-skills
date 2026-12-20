@@ -3,7 +3,7 @@
 --step (-Step) で付ける &step=N と、図の手順の外の N を止めること、図の JSON のトップに editor が無いときの注意を見る。
 
 open.ps1 は pwsh が PATH にあるときだけ流す (CI の devShell には無い。手元では repo の root で
-`nix shell nixpkgs#powershell --command python3 -m unittest discover -s skills/pjp-diagram-architecture-editor/scripts` で流せる)。
+`nix shell nixpkgs#powershell --command python3 -m unittest discover -s skills/pjp-diagram-pjpd/scripts` で流せる)。
 """
 
 from __future__ import annotations
@@ -24,12 +24,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OPEN_SH = HERE / "open.sh"
 OPEN_PS1 = HERE / "open.ps1"
-BASE = "https://pollenjp.github.io/arch-diagram-editor/"
+BASE = "https://pollenjp.github.io/pjpd/"
 
 # 図の JSON の先頭に書く editor (references/json-format.md の「editor」)
 EDITOR = {
-    "name": "arch-diagram-editor",
-    "url": "https://github.com/pollenjp/arch-diagram-editor",
+    "name": "pJPD",
+    "url": "https://github.com/pollenjp/pjpd",
     "license": "MIT",
 }
 
@@ -57,7 +57,7 @@ STEPS_DIAGRAM = {
 CLEAN_ENV = {
     k: v
     for k, v in os.environ.items()
-    if k not in ("DISPLAY", "WAYLAND_DISPLAY", "WSL_DISTRO_NAME", "PJP_ARCH_EDITOR_OPENER")
+    if k not in ("DISPLAY", "WAYLAND_DISPLAY", "WSL_DISTRO_NAME", "PJPD_OPENER", "PJP_ARCH_EDITOR_OPENER")
 }
 
 
@@ -226,7 +226,7 @@ class StepTest(Base):
         self.assertEqual(r.stdout.strip(), expected)
 
     def test_headless_prints_step_url(self):
-        r = self.run_sh("--step", "3", str(self.steps_path), env={"PJP_ARCH_EDITOR_OPENER": "none"})
+        r = self.run_sh("--step", "3", str(self.steps_path), env={"PJPD_OPENER": "none"})
         self.assertEqual(r.returncode, 0, r.stderr)
         url = r.stdout.strip().splitlines()[1]
         self.assertTrue(url.endswith("&step=3"), url)
@@ -240,7 +240,7 @@ class StepTest(Base):
         (bindir / "wslpath").write_text('#!/bin/sh\nprintf "W:%s\\n" "$2"\n')
         for f in bindir.iterdir():
             f.chmod(0o755)
-        env = {"PATH": f"{bindir}:{os.environ['PATH']}", "PJP_ARCH_EDITOR_OPENER": "wsl"}
+        env = {"PATH": f"{bindir}:{os.environ['PATH']}", "PJPD_OPENER": "wsl"}
         r = self.run_sh("--step", "2", str(self.steps_path), env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         args = log.read_text().splitlines()
@@ -288,7 +288,7 @@ class SaveRootWarningTest(Base):
 
     def saved_copy(self) -> tuple[Path, Path]:
         home = self.tmp / "home"
-        saved = home / ".cache" / "pjp-diagram-architecture-editor" / "test-open" / "test-open.json"
+        saved = home / ".cache" / "pjp-diagram-pjpd" / "test-open" / "test-open.json"
         saved.parent.mkdir(parents=True)
         saved.write_bytes(self.json_path.read_bytes())
         return home, saved
@@ -316,8 +316,8 @@ class SaveRootWarningTest(Base):
         out = subprocess.run([*cmd, str(self.json_path)], **common)
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("の外にあります", out.stderr)
-        # WSL から渡る ~/.cache/pjp-diagram-architecture-editor/… の形と、%LOCALAPPDATA% の下は保存先と見る
-        lad = self.tmp / "localappdata" / "pjp-diagram-architecture-editor" / "test-open" / "test-open.json"
+        # WSL から渡る ~/.cache/pjp-diagram-pjpd/… の形と、%LOCALAPPDATA% の下は保存先と見る
+        lad = self.tmp / "localappdata" / "pjp-diagram-pjpd" / "test-open" / "test-open.json"
         lad.parent.mkdir(parents=True)
         lad.write_bytes(self.json_path.read_bytes())
         for p in (saved, lad):
@@ -355,7 +355,7 @@ class EditorWarningTest(Base):
     def test_sh_warns_without_editor_when_opening(self):
         # --print でない開き方 (画面の無いマシン) でも出す
         before = self.write_without_editor()
-        self.assert_warned(self.run_sh(str(self.json_path), env={"PJP_ARCH_EDITOR_OPENER": "none"}), before)
+        self.assert_warned(self.run_sh(str(self.json_path), env={"PJPD_OPENER": "none"}), before)
 
     def test_sh_quiet_with_editor(self):
         r = self.run_sh("--print", str(self.json_path))
@@ -401,7 +401,7 @@ class NoJsonToolTest(Base):
 
     def run_copy(self, with_flake: bool) -> subprocess.CompletedProcess:
         root = self.tmp / "repo"
-        scripts = root / "skills" / "pjp-diagram-architecture-editor" / "scripts"
+        scripts = root / "skills" / "pjp-diagram-pjpd" / "scripts"
         scripts.mkdir(parents=True)
         shutil.copy(OPEN_SH, scripts / "open.sh")
         if with_flake:
@@ -475,6 +475,13 @@ class OpenShOpenerTest(Base):
         self.fail(f"{path} ができなかった")
 
     def test_headless_prints_load_url(self):
+        r = self.run_sh(str(self.json_path), env={"PJPD_OPENER": "none"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = r.stdout.strip().splitlines()
+        self.assertIn("画面の無いマシン", lines[0])
+        self.assertEqual(decode_payload(lines[1]), self.json_path.read_bytes())
+
+    def test_legacy_opener_env_fallback(self):
         r = self.run_sh(str(self.json_path), env={"PJP_ARCH_EDITOR_OPENER": "none"})
         self.assertEqual(r.returncode, 0, r.stderr)
         lines = r.stdout.strip().splitlines()
@@ -482,7 +489,7 @@ class OpenShOpenerTest(Base):
         self.assertEqual(decode_payload(lines[1]), self.json_path.read_bytes())
 
     def test_headless_file_mode_asks_to_copy(self):
-        r = self.run_sh("--max-url", "10", str(self.json_path), env={"PJP_ARCH_EDITOR_OPENER": "none"})
+        r = self.run_sh("--max-url", "10", str(self.json_path), env={"PJPD_OPENER": "none"})
         self.assertEqual(r.returncode, 3, r.stderr)
         self.assertNotIn("https://", r.stdout)
         self.assertIn("ファイルを写し", r.stdout)
@@ -518,7 +525,7 @@ class OpenShOpenerTest(Base):
 
     def test_mac_file_mode_steps(self):
         bindir, log = self.fake_bin()
-        env = {"PATH": f"{bindir}:{os.environ['PATH']}", "PJP_ARCH_EDITOR_OPENER": "mac"}
+        env = {"PATH": f"{bindir}:{os.environ['PATH']}", "PJPD_OPENER": "mac"}
         r = self.run_sh("--max-url", "10", str(self.json_path), env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("#file=", (log / "open").read_text())
@@ -576,10 +583,12 @@ class OpenPs1Test(Base):
         self.assertEqual(r.returncode, 2)
 
     def test_none_opener_prints_url(self):
-        r = self.run_ps1(str(self.json_path), env={"PJP_ARCH_EDITOR_OPENER": "none"})
-        self.assertEqual(r.returncode, 0, r.stderr)
-        lines = r.stdout.strip().splitlines()
-        self.assertEqual(decode_payload(lines[1]), self.json_path.read_bytes())
+        for var in ("PJPD_OPENER", "PJP_ARCH_EDITOR_OPENER"):
+            with self.subTest(var=var):
+                r = self.run_ps1(str(self.json_path), env={var: "none"})
+                self.assertEqual(r.returncode, 0, r.stderr)
+                lines = r.stdout.strip().splitlines()
+                self.assertEqual(decode_payload(lines[1]), self.json_path.read_bytes())
 
 
 if __name__ == "__main__":
