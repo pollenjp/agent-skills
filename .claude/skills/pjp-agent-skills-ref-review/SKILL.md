@@ -37,8 +37,8 @@ repo の root で流す。比べる起点は、毎回 `origin/main` と書く (s
    - 足しただけのものは 3. と 4. を飛ばし、6. (新しい結合) だけを見る
 3. **参照元を洗う。** 名前ごとに、次の 3 つで引く (どれか 1 つで済ませない)
    - rg: `rg -n --hidden -g '!.git' -F '<名前>'` (語の一部に当たりすぎるなら `-w`)
-   - LSP の参照 (find references・呼び出し階層): この repo は bash・python・md で、LSP の道具は前提にしない。関数・変数は
-     `rg -n -w` で定義と呼ぶ側の両方を引き、shellcheck (`./scripts/lint.sh`) と試験 (`./scripts/test.sh`) で確かめる。
+   - LSP の参照 (find references・呼び出し階層): この repo は bash・go・md で、LSP の道具は前提にしない。関数・変数は
+     `rg -n -w` で定義と呼ぶ側の両方を引き、shellcheck と Go の静的解析 (`./scripts/lint.sh`) および試験 (`./scripts/test.sh`) で確かめる。
      skill の名前は 3 つの形 (`pjp-<名前>`・plugin の `pjp:<名前>`・README の `/pjp:<名前>`) で引く
    - 文字で結ばれた所は、名前でなく書き出す文字で引く (「どこを探すか」の表の探し方)
 4. **同じ diff で直したかを見る。** 参照元ごとに「直した / 直さなくてよい (わけ) / 直していない」を付ける。直していないものは
@@ -49,7 +49,7 @@ repo の root で流す。比べる起点は、毎回 `origin/main` と書く (s
 6. **新しい結合が守られているかを見る。** この diff で新しく文字で結んだ所 (別の script・別の言語・別の文書が読む欄・キー・文、
    英語と日本語の対) があれば、1 つの源から生成 > 両方を読む test (見本の fixture) > 印 のどれかで守ったかを見る。守って
    いなければ「直すべき所」に入れる。印は `<name>.LINT.IfChange(<塊の名前>)` と `<name>.LINT.ThenChange(<パス>:<塊の名前>, …)`
-   で、組の塊は互いを指す。`<name>` は `.claude/skills/pjp-agent-skills-ref-review/scripts/check_ifchange.py` の `NAME`
+   で、組の塊は互いを指す。`<name>` は `.claude/skills/pjp-agent-skills-ref-review/scripts/cmd/check_ifchange/main.go` の `Name`
    (空なら、この skill の名前)。文の中では `<name>` の置き字のまま書く。`skills/` の配る文書と雛形には印を置かず、skill の
    `tests/` の試験で守る (AGENTS.md の「コメント」)
 7. **機械で確かめる。**
@@ -57,14 +57,14 @@ repo の root で流す。比べる起点は、毎回 `origin/main` と書く (s
    ```sh
    ./scripts/lint.sh   # 印の書き方・hook の登録・review の skill の script が雛形と同じ字かも見る
    ./scripts/test.sh   # scripts/・skill の script・試験を直したとき (pjp-d3js を直したら --d3js も)
-   python3 .claude/skills/pjp-agent-skills-ref-review/scripts/check_ifchange.py --base origin/main
+   mise exec -- go -C .claude/skills/pjp-agent-skills-ref-review/scripts tool check_ifchange --base origin/main
    ```
 
 8. **出す。** 下の形の表と、直すべき所を返す
 9. **印を付ける。** 直すべき所が無ければ付ける。直したら commit し、その HEAD で 1. から流し直してから付ける
 
    ```sh
-   python3 .claude/skills/pjp-agent-skills-ref-review/scripts/pr_gate.py mark --note "<確かめた結果を 1 行>"
+   mise exec -- go -C .claude/skills/pjp-agent-skills-ref-review/scripts tool pr_gate mark --note "<確かめた結果を 1 行>"
    ```
 
 ## 出す形
@@ -80,11 +80,12 @@ repo の root で流す。比べる起点は、毎回 `origin/main` と書く (s
 
 ## 印と hook
 
-- 印は `pr_gate.py mark` が、git の中 (`git rev-parse --git-common-dir` の下の `ref-review/pjp-agent-skills-ref-review/`) に
-  HEAD の SHA ごとに書く。repo には入らない。今の HEAD に印があるかは `pr_gate.py status` で見る
+- 印は `pr_gate mark` が、git の中 (`git rev-parse --git-common-dir` の下の `ref-review/pjp-agent-skills-ref-review/`) に
+  HEAD の SHA ごとに書く。repo には入らない。今の HEAD に印があるかは `pr_gate status` で見る
 - 印の無い HEAD で `gh pr create`・`gh pr new`・`gh pr ready` を打つと、hook (`.claude/settings.json`・
   `.agents/hooks.json`・`.codex/hooks.json`) が止める (`--head <branch>`・`gh pr ready <branch>` は、その branch の commit の印を見る)
 - 確かめの要らない PR (文書だけ・生成物だけなど) は、コマンドの頭に `REF_REVIEW_SKIP='<わけ>'` を付けて打ち、わけを PR の
   本文にも書く
-- `scripts/` の 2 つは雛形 (`skills/pjp-ref-review-builder/assets/review-skill/scripts/`) の写しで、lint が同じ字かを見る。
+- `scripts/` の Go モジュール (`go.mod`・`cmd/pr_gate/main.go`・`cmd/check_ifchange/main.go`) は雛形
+  (`skills/pjp-ref-review-builder/assets/review-skill/scripts/`) の写しで、lint が同じ字かを見る。
   雛形を直したら、同じ PR でここへ写し直す

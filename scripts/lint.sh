@@ -13,7 +13,8 @@
 #      その形を作り、skills/ と repo の .claude/skills/ (この repo の会話だけが読む skill) を指す
 #   2. skill の文書が、配り先に写さないディレクトリ (scripts/・assets/ など) を相対パスで指していないか
 #      dotfiles の nix/scripts/check-skill-dir-refs.sh を skills/ に流す
-#   3. *.sh の shfmt (.editorconfig の節に従う。flag は渡さない) と shellcheck、*.nix の nixfmt
+#   3. *.sh の shfmt (.editorconfig の節に従う。flag は渡さない) と shellcheck、*.nix の nixfmt、
+#      各独立 Go モジュール (go.mod) の gofmt・go vet・golangci-lint (v2)・govulncheck・Windows クロスビルド (CGO_ENABLED=0)
 #   4. .claude-plugin/marketplace.json と plugin/plugin.json の中身と、plugin/plugin.json の欄が marketplace.json の
 #      plugins[0] にも同じ値で書いてあること (plugin の説明を 2 か所に持つ)
 #   5. plugin を一時ディレクトリへ render して scripts/check-plugin.sh で確かめる
@@ -22,18 +23,17 @@
 #      private な repo の docs/ に置く。AGENTS.md の「この repo に置く文書」)
 #   8. claude (Claude Code) が PATH にあれば、claude plugin validate --strict で marketplace.json も確かめる
 #   9. repo の review の skill (.claude/skills/pjp-agent-skills-ref-review/)
-#      - scripts/ の pr_gate.py・check_ifchange.py が、雛形 (skills/pjp-ref-review-builder/assets/review-skill/scripts/) と
-#        同じ字 (雛形を直したら写し直す)
+#      - scripts/ の go.mod・cmd/pr_gate/main.go・cmd/check_ifchange/main.go が、雛形
+#        (skills/pjp-ref-review-builder/assets/review-skill/scripts/) と同じ字 (雛形を直したら写し直す)
 #      - .claude/settings.json (Claude Code)・.agents/hooks.json (Antigravity)・.codex/hooks.json (Codex CLI) の hook の matcher が
-#        コマンドのツールに当たり、gh pr create を止め、REF_REVIEW_SKIP='…' を付けたものを通す (pr_gate.py check-hook)
+#        コマンドのツールに当たり、gh pr create を止め、REF_REVIEW_SKIP='…' を付けたものを通す (pr_gate check-hook)
 #      - .agents/skills.json の entries に .claude/skills がある (Antigravity が repo の skill を読む)
 #      - AGENTS.md が 24,000 bytes 以下 (Antigravity はそこまでしか読まず、超えた分を黙って切る。どこを探すかの表を置いている)
-#      - 印 (<name>.LINT.IfChange / ThenChange) の書き方 (check_ifchange.py)。環境変数 AGENT_SKILLS_IFCHANGE_BASE に ref が
+#      - 印 (<name>.LINT.IfChange / ThenChange) の書き方 (check_ifchange)。環境変数 AGENT_SKILLS_IFCHANGE_BASE に ref が
 #        あれば (CI の PR では origin/<base の branch>。手元では AGENT_SKILLS_IFCHANGE_BASE=origin/main で流す)、
-#        そこからの片方だけの変更も見る (check_ifchange.py --base)。PR の CI (GITHUB_EVENT_NAME が pull_request) でそれが空なら落とす
+#        そこからの片方だけの変更も見る (check_ifchange --base)。PR の CI (GITHUB_EVENT_NAME が pull_request) でそれが空なら落とす
 #
-# 1 つ落ちても残りを流し、最後にまとめて exit 1。道具 (shfmt・shellcheck・nixfmt・yq・jq・git・python3) が PATH に無ければ、
-# nix/ の devShell に入り直す。
+# 1 つ落ちても残りを流し、最後にまとめて exit 1。道具が PATH に無ければ nix/ の devShell と mise.toml に入り直す。
 
 set -eu -o pipefail
 
@@ -45,7 +45,20 @@ if [[ ${1:-} == -h || ${1:-} == --help ]]; then
   exit 0
 fi
 
-reexec_in_devshell shfmt shellcheck nixfmt yq jq git python3 -- "$@"
+reexec_in_devshell shfmt shellcheck nixfmt yq jq git -- "$@"
+
+if [[ -z ${AGENT_SKILLS_LINT_MISE_REEXEC:-} ]] && have mise; then
+  export AGENT_SKILLS_LINT_MISE_REEXEC=1
+  exec mise exec -C "${repo_root}" -- "$0" "$@"
+fi
+if ! have go || ! have golangci-lint || ! have govulncheck; then
+  reexec_in_devshell mise -- "$@"
+  if [[ -z ${AGENT_SKILLS_LINT_MISE_REEXEC:-} ]] && have mise; then
+    export AGENT_SKILLS_LINT_MISE_REEXEC=1
+    exec mise exec -C "${repo_root}" -- "$0" "$@"
+  fi
+  die "!! Go 静的解析ツール (go・golangci-lint・govulncheck) が見つかりません (mise install を流してください)。"
+fi
 
 cd -- "${repo_root}"
 
@@ -95,9 +108,9 @@ if ! refs_log=$(bash "${dotfiles}/nix/scripts/check-skill-dir-refs.sh" "${repo_r
 fi
 printf '%s\n' "${refs_log//"${repo_root}/"/}"
 
-#######################
-# 3. shfmt・shellcheck・nixfmt #
-#######################
+############################################
+# 3. shfmt・shellcheck・nixfmt・Go 静的解析 #
+############################################
 
 mapfile -d '' -t sh_files < <(tracked '*.sh')
 step "shfmt・shellcheck (${#sh_files[@]} 本)"
@@ -111,6 +124,27 @@ step "nixfmt (${#nix_files[@]} 本)"
 if ((${#nix_files[@]} > 0)); then
   nixfmt --check "${nix_files[@]}" || fail "nixfmt の差分があります (nixfmt で直す)"
 fi
+
+mapfile -d '' -t go_files < <(tracked '*.go')
+step "gofmt (${#go_files[@]} 本)"
+if ((${#go_files[@]} > 0)); then
+  unformatted=$(gofmt -l "${go_files[@]}")
+  if [[ -n ${unformatted} ]]; then
+    printf '%s\n' "${unformatted}" >&2
+    fail "gofmt の差分があります (gofmt -w で直す)"
+  fi
+fi
+
+mapfile -d '' -t gomod_files < <(tracked 'go.mod' '**/go.mod')
+step "Go 静的解析・脆弱性検査・Windows クロスビルド (${#gomod_files[@]} モジュール)"
+for gomod in ${gomod_files[@]+"${gomod_files[@]}"}; do
+  mod_dir=$(dirname -- "${gomod}")
+  printf '  -- %s\n' "${mod_dir}"
+  CGO_ENABLED=0 go -C "${mod_dir}" vet ./... || fail "${mod_dir}: go vet の指摘があります"
+  (cd -- "${mod_dir}" && golangci-lint run --config "${repo_root}/.golangci.yml") || fail "${mod_dir}: golangci-lint の指摘があります"
+  (cd -- "${mod_dir}" && govulncheck ./...) || fail "${mod_dir}: govulncheck の指摘があります"
+  GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go -C "${mod_dir}" build ./... || fail "${mod_dir}: Windows クロスビルド (CGO_ENABLED=0) が通りません"
+done
 
 ##########################
 # 4. marketplace と plugin.json #
@@ -209,7 +243,7 @@ fi
 review_skill=.claude/skills/pjp-agent-skills-ref-review
 review_template=skills/pjp-ref-review-builder/assets/review-skill
 step "review の skill (${review_skill}): 雛形と同じ script・hook の登録・印"
-for f in pr_gate.py check_ifchange.py; do
+for f in go.mod cmd/pr_gate/main.go cmd/check_ifchange/main.go; do
   if ! cmp -s -- "${review_template}/scripts/${f}" "${review_skill}/scripts/${f}"; then
     fail "${review_skill}/scripts/${f} が、雛形 ${review_template}/scripts/${f} と同じ字ではありません (雛形を直したら写し直す)"
   fi
@@ -217,8 +251,8 @@ done
 for hook_settings in claude:.claude/settings.json agy:.agents/hooks.json codex:.codex/hooks.json; do
   agent=${hook_settings%%:*}
   settings=${hook_settings#*:}
-  if ! python3 "${review_skill}/scripts/pr_gate.py" check-hook --agent "${agent}" --settings "${settings}"; then
-    fail "${settings} の hook が狙いどおりに動きません (python3 ${review_skill}/scripts/pr_gate.py hook-config --agent ${agent} --write ${settings} で書き直す)"
+  if ! CGO_ENABLED=0 go -C "${review_skill}/scripts" tool pr_gate check-hook --agent "${agent}" --settings "${settings}"; then
+    fail "${settings} の hook が狙いどおりに動きません (mise exec -- go -C ${review_skill}/scripts tool pr_gate hook-config --agent ${agent} --write ${settings} で書き直す)"
   fi
 done
 if ! jq -e '[.entries[]?.path] | index(".claude/skills")' .agents/skills.json >/dev/null; then
@@ -235,7 +269,7 @@ elif [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
   # 渡し損ねる (lint.yml の env の名前を変えた・消した) と、片方だけの変更を見ずに黙って通るので、PR の CI では落とす
   fail "PR の CI なのに AGENT_SKILLS_IFCHANGE_BASE が空です (.github/workflows/lint.yml の env で、比べる起点 origin/<base の branch> を渡す)"
 fi
-if ! python3 "${review_skill}/scripts/check_ifchange.py" ${ifchange_args[@]+"${ifchange_args[@]}"}; then
+if ! CGO_ENABLED=0 go -C "${review_skill}/scripts" tool check_ifchange ${ifchange_args[@]+"${ifchange_args[@]}"}; then
   fail "印 (<name>.LINT.IfChange / ThenChange) に直すところがあります (AGENTS.md の「コメント」)"
 fi
 

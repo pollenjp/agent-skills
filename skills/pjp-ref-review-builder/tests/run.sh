@@ -1,26 +1,37 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# skill pjp-ref-review-builder の雛形の script (assets/review-skill/scripts/ の pr_gate.py・check_ifchange.py) を、一時的な
-# git の repo で確かめ、skill の文書 (SKILL.md・references/) が雛形と字で合っているかを見る (test_docs.py)。
+# skill pjp-ref-review-builder の雛形の script (assets/review-skill/scripts/ の cmd/pr_gate・cmd/check_ifchange) を、
+# 一時的な git の repo で確かめ、skill の文書 (SKILL.md・references/) が雛形と字で合っているかを見る (docs_test.go)。
 #
 #   bash skills/pjp-ref-review-builder/tests/run.sh [<雛形の review-skill のディレクトリ>]
 #
-# 試験は python3 の unittest (tests/test_*.py。標準ライブラリだけ) で、git を使う。雛形でないディレクトリ (SKILL.md.tmpl の
-# 無い、repo に写した skill) を渡すと、雛形と比べる試験は飛ばす。python3 か git が PATH に無く nix があれば、repo の nix/ の
-# devShell に path: で入り直す。
+# 試験は Go の単体テスト (tests/*_test.go。標準ライブラリだけ) で、git を使う。雛形でないディレクトリ (SKILL.md.tmpl の
+# 無い、repo に写した skill) を渡すと、雛形と比べる試験は飛ばす。go か git が PATH に無ければ、repo の mise.toml と
+# nix/ の devShell に 1 回だけ入り直す。
 
 set -eu -o pipefail
 
 here=$(cd -- "$(dirname -- "$0")" &>/dev/null && pwd -P)
 repo_root=$(cd -- "${here}/../../.." &>/dev/null && pwd -P)
 
-if ! command -v python3 &>/dev/null || ! command -v git &>/dev/null; then
-  if [[ -z ${REF_REVIEW_TEST_REEXEC:-} ]] && command -v nix &>/dev/null; then
-    export REF_REVIEW_TEST_REEXEC=1
+if ! command -v git &>/dev/null; then
+  if [[ -z ${REF_REVIEW_TEST_NIX_REEXEC:-} ]] && command -v nix &>/dev/null; then
+    export REF_REVIEW_TEST_NIX_REEXEC=1
     exec nix develop "path:${repo_root}/nix" --command bash "$0" "$@"
   fi
-  echo "python3 と git が要ります (nix があれば repo の nix/ の devShell に入り直します)" >&2
+fi
+
+if ! command -v go &>/dev/null; then
+  if [[ -z ${REF_REVIEW_TEST_MISE_REEXEC:-} ]] && command -v mise &>/dev/null; then
+    export REF_REVIEW_TEST_MISE_REEXEC=1
+    exec mise exec -C "${repo_root}" -- bash "$0" "$@"
+  fi
+  if [[ -z ${REF_REVIEW_TEST_NIX_REEXEC:-} ]] && command -v nix &>/dev/null; then
+    export REF_REVIEW_TEST_NIX_REEXEC=1
+    exec nix develop "path:${repo_root}/nix" --command bash "$0" "$@"
+  fi
+  echo "go と git が要ります (mise と nix があれば自動で入り直します)" >&2
   exit 1
 fi
 
@@ -31,8 +42,6 @@ skeleton=$(cd -- "${skeleton}" &>/dev/null && pwd -P) || {
   exit 1
 }
 export REF_REVIEW_SKELETON=${skeleton}
-# 試験のディレクトリに __pycache__ を作らない
-export PYTHONDONTWRITEBYTECODE=1
 
-python3 --version
-python3 -m unittest discover -s "${here}" -p 'test_*.py' -v
+go version
+CGO_ENABLED=0 go -C "${here}" test -v ./...
