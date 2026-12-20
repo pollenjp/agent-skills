@@ -9,23 +9,24 @@
 
 エディタはブラウザの `localStorage` に次のキーで保存している (GitHub Pages の `https://pollenjp.github.io` origin と、ローカルの `file://` origin の両方に対応):
 
-- 新プレフィックス (OSS 公開版 `pollenjp/arch-diagram-editor`): `arch-diagram-editor:<id>`
-- 旧プレフィックス (移行前のローカル HTML): `pjp-arch-editor:<id>`
+- 新プレフィックス (OSS 公開版 pJPD `pollenjp/pjpd`): `pjpd:<id>`
+- 旧プレフィックス: `arch-diagram-editor:<id>`・`pjp-arch-editor:<id>`
 
 Chrome は `localStorage` を leveldb に書き、書いたばかりの分は `.log` に平文で残る (古い分は圧縮されて `.ldb` に移る)。
-`@SKILL_DIR@/scripts/recover_from_chrome.py` が `.log` を一時ディレクトリへ写して読み、新旧両プレフィックスの図キーごとに最後に
-書かれた値を出す (`arch-diagram-editor:lang` と `*:view` の補助キーは自動で除外する)。
+`@SKILL_DIR@/scripts/recover_from_chrome.py` が `.log` を一時ディレクトリへ写して読み、新旧プレフィックスの図キーごとに最後に
+書かれた値を出す (`*:lang`・`*:theme`・`*:toolbar`・`*:view` の補助キーは自動で除外する)。
 
 ```sh
 # WSL から Windows の Chrome を読む (python3 が無ければ nix shell nixpkgs#python3 -c …)
 LDB="/mnt/c/Users/<Windows の名前>/AppData/Local/Google/Chrome/User Data/Default/Local Storage/leveldb"
 python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --list                                  # キーと保存した日時
 python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key <id> --state-only > state.json    # 新→旧プレフィックスの順で解決
+python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key pjpd:<id> --state-only > state.json
 python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key arch-diagram-editor:<id> --state-only > state.json
 python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key pjp-arch-editor:<id> --state-only > state.json
 ```
 
-- `--key` にプレフィックス無しの `<id>` を渡すと、`arch-diagram-editor:<id>` → `pjp-arch-editor:<id>` の順で探す。両方に同じ `<id>` が残っているときに旧側を取りたい場合は `pjp-arch-editor:<id>` と明示する
+- `--key` にプレフィックス無しの `<id>` を渡すと、`pjpd:<id>` → `arch-diagram-editor:<id>` → `pjp-arch-editor:<id>` の順で探す。複数に同じ `<id>` が残っているときに旧側を取りたい場合は `arch-diagram-editor:<id>` や `pjp-arch-editor:<id>` と明示する
 - Chrome のプロファイルが Default でなければ `Profile 1` などに読み替える (`chrome://version` の「プロフィール パス」)
 - Edge なら `.../Microsoft/Edge/User Data/Default/Local Storage/leveldb`
 - 見つからない (`.ldb` に移った) ときは、ユーザーに「JSON を出す」を貼ってもらう
@@ -34,7 +35,7 @@ python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key pjp-arch-editor:
 ## 取り出した図から「変更点を出す」の文を作る
 
 取り出した `state` は今の図。元の図との差分の文が要るなら、`state` を図の JSON として組むのではなく (それだと元の図が
-今の図になる)、OSS repo (`pollenjp/arch-diagram-editor`) の `scripts/build.sh` で元の図の HTML を組んでから、ヘッドレス Chromium で `diffText()` を呼ぶ:
+今の図になる)、OSS repo (`pollenjp/pjpd`) の `scripts/build.sh` で元の図の HTML を組んでから、ヘッドレス Chromium で `diffText()` を呼ぶ:
 
 1. 元の図の JSON から `build.sh` で組んだ HTML を写し、`</body>` の前に次の script を差し込む (`state.json` の中身を `STATE` に入れる。`<` はバックスラッシュ・`u003c` の 6 文字に逃がす)
 

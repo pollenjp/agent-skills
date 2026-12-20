@@ -2,18 +2,18 @@
 
 # オフライン HTML ビルドとヘッドレス書き出し (OSS repo の CLI)
 
-オフライン 1 ファイル HTML ビルド (`scripts/build.sh`・`build.ps1`) とヘッドレス書き出し (`scripts/export.sh`・`export.ps1`) の正本は OSS repo **`pollenjp/arch-diagram-editor`** にある。
+オフライン 1 ファイル HTML ビルド (`scripts/build.sh`・`build.ps1`) とヘッドレス書き出し (`scripts/export.sh`・`export.ps1`) の正本は OSS repo **`pollenjp/pjpd`** (pJPD) にある。
 
 手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。ghq は無くてよい:
 
 ```sh
 # ghq があれば (打ち直すと最新に更新する)
-ghq get -u https://github.com/pollenjp/arch-diagram-editor
-OSS_DIR="$(ghq root)/github.com/pollenjp/arch-diagram-editor"
+ghq get -u https://github.com/pollenjp/pjpd
+OSS_DIR="$(ghq root)/github.com/pollenjp/pjpd"
 
 # ghq が無ければ、好きな所に clone する (更新は git -C "${OSS_DIR}" pull)
-OSS_DIR="${HOME}/src/arch-diagram-editor"
-git clone https://github.com/pollenjp/arch-diagram-editor "${OSS_DIR}"
+OSS_DIR="${HOME}/src/pjpd"
+git clone https://github.com/pollenjp/pjpd "${OSS_DIR}"
 ```
 
 ## 2 つの画像書き出し手段
@@ -64,13 +64,13 @@ git clone https://github.com/pollenjp/arch-diagram-editor "${OSS_DIR}"
 - エージェントが `tb`・`tree` の図をユーザーに開く前に関節を入れる使い方は SKILL.md の「線を整えてから開く」。書き戻した図に箱を足して並べ直すなら `layout` を元に戻す
 
 - `PATH` に Chromium が無ければ OSS repo の `nix/` devShell (`nix develop path:${OSS_DIR}/nix`) へ自動で入り直す
-- 別のブラウザバイナリを指定する環境変数は `ARCH_DIAGRAM_BROWSER` (旧 `PJP_ARCH_EDITOR_BROWSER` にもフォールバック)
+- 別のブラウザバイナリを指定する環境変数は `PJPD_BROWSER` (旧 `ARCH_DIAGRAM_BROWSER`・`PJP_ARCH_EDITOR_BROWSER` にもフォールバック)
 
 ## `scripts/export.ps1` (Windows PowerShell 5.1 / 7)
 
 ```powershell
-$OssDir = Join-Path (ghq root) 'github.com\pollenjp\arch-diagram-editor'   # ghq があれば
-# ghq が無ければ: git clone https://github.com/pollenjp/arch-diagram-editor "$HOME\src\arch-diagram-editor"; $OssDir = "$HOME\src\arch-diagram-editor"
+$OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'   # ghq があれば
+# ghq が無ければ: git clone https://github.com/pollenjp/pjpd "$HOME\src\pjpd"; $OssDir = "$HOME\src\pjpd"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" `
   [-Out <dir>] [-Scale <n>] [-Align] [-Compare] `
   [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Legend|-NoLegend] [-Lang ja|en] `
@@ -79,7 +79,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1"
 
 - `export.sh` と同一バイト列を出力 (`-Gif` のみ未対応。GIF が要るときは WSL で `export.sh --gif` を使う)
 - flag の名前の対応: `--route` → `-Route`、`--write-json` → `-WriteJson`、`--no-base` → `-NoBase`、`--hidden` → `-Hidden`、`--legend` → `-Legend`、`--no-legend` → `-NoLegend`
-- ブラウザは `-Browser` → `ARCH_DIAGRAM_BROWSER` → `PJP_ARCH_EDITOR_BROWSER` → Edge → Chrome の順に探索する
+- ブラウザは `-Browser` → `PJPD_BROWSER` → `ARCH_DIAGRAM_BROWSER` → `PJP_ARCH_EDITOR_BROWSER` → Edge → Chrome の順に探索する
 
 ## 1 ファイル HTML ビルド (`scripts/build.sh`・`build.ps1`)
 
@@ -93,4 +93,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\build.ps1" <図>.json [<出力>.html]
 ```
 
-詳しくは OSS repo の [`README.ja.md`](https://github.com/pollenjp/arch-diagram-editor/blob/main/README.ja.md) と [`AGENTS.md`](https://github.com/pollenjp/arch-diagram-editor/blob/main/AGENTS.md) を参照。
+詳しくは OSS repo の [`README.ja.md`](https://github.com/pollenjp/pjpd/blob/main/README.ja.md) と [`AGENTS.md`](https://github.com/pollenjp/pjpd/blob/main/AGENTS.md) を参照。

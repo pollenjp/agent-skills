@@ -1,4 +1,4 @@
-﻿# 構成図の JSON を、読み込んだ状態の公開エディタ (pollenjp/arch-diagram-editor の GitHub Pages) でブラウザに開く (Windows)。
+﻿# 構成図の JSON を、読み込んだ状態の公開エディタ (pJPD / pollenjp/pjpd の GitHub Pages) でブラウザに開く (Windows)。
 # Linux・macOS・WSL は隣の open.sh (WSL では open.sh がこの script を powershell.exe で打つ)。URL の形と出す文は open.sh と同じ。
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File open.ps1 [-Lang ja|en] [-Step <N>] [-Print] [-BaseUrl <URL>] [-MaxUrl <字数>] <図>.json
@@ -15,7 +15,7 @@
 #   解けないとき (ストアのアプリなど)     Start-Process <URL> (ShellExecute)。ShellExecute は 2,048 字ほどで切ることがある
 #                                      (INTERNET_MAX_URL_LENGTH) ので、上限は 2,000
 #   -Print                             開かずに URL を stdout に出す (上限は 32,000)
-#   (テスト用: 環境変数 PJP_ARCH_EDITOR_OPENER=none で、開かずに URL を出す。Windows でない pwsh も none)
+#   (テスト用: 環境変数 PJPD_OPENER=none で、開かずに URL を出す。旧 PJP_ARCH_EDITOR_OPENER にもフォールバック。Windows でない pwsh も none)
 #
 # #file= で開くときは、パスを Set-Clipboard でクリップボードにも入れる。
 # 図の JSON のトップに editor が無ければ、stderr に注意を 1 行出す (開くのは止めない)。
@@ -28,7 +28,7 @@ param(
   # 文字で受けて自分で確かめる ([int] だと誤った値で param の束縛が落ち、終了コードが 2 にならない)
   [string]$Step = '',
   [switch]$Print,
-  [string]$BaseUrl = 'https://pollenjp.github.io/arch-diagram-editor/',
+  [string]$BaseUrl = 'https://pollenjp.github.io/pjpd/',
   [int]$MaxUrl = 0
 )
 $ErrorActionPreference = 'Stop'
@@ -113,19 +113,19 @@ if ($stepGiven) {
 # エディタは editor の有無によらず読むので、無くても止めず、終了コードも変えず、ファイルも書き換えない。注意だけ出す
 if (-not ($doc -is [Management.Automation.PSCustomObject] -and $doc.PSObject.Properties['editor'])) {
   $jsonFormatMd = Join-Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'references') 'json-format.md'
-  Write-Err "注意: $full のトップに editor がありません。先頭に `"editor`": {`"name`": `"arch-diagram-editor`", `"url`": `"https://github.com/pollenjp/arch-diagram-editor`", `"license`": `"MIT`"} を足してください ($jsonFormatMd の「editor」)"
+  Write-Err "注意: $full のトップに editor がありません。先頭に `"editor`": {`"name`": `"pJPD`", `"url`": `"https://github.com/pollenjp/pjpd`", `"license`": `"MIT`"} を足してください ($jsonFormatMd の「editor」)"
 }
 
 # 元の JSON は保存先にファイルで持つ (SKILL.md の (a))。URL はブラウザの履歴にしか残らず、相談で図を直すときも、
 # ユーザーが何日も後に同じ図に戻るときも、元のファイルが要る。外のファイル (scratchpad など) でも止めはせず、注意だけ出す。
-# WSL の open.sh から渡る \\wsl.localhost\…\.cache\pjp-diagram-architecture-editor\… も保存先と見る
-$saveRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'pjp-diagram-architecture-editor' } else { $null }
-$inSaveRoot = ($full -match '[\\/]\.cache[\\/]pjp-diagram-architecture-editor[\\/]')
+# WSL の open.sh から渡る \\wsl.localhost\…\.cache\pjp-diagram-pjpd\… も保存先と見る
+$saveRoot = if ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'pjp-diagram-pjpd' } else { $null }
+$inSaveRoot = ($full -match '[\\/]\.cache[\\/]pjp-diagram-pjpd[\\/]')
 if ($saveRoot -and $full.StartsWith($saveRoot.TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
   $inSaveRoot = $true
 }
 if (-not $inSaveRoot) {
-  $shown = if ($saveRoot) { "$saveRoot\<id>\<id>.json" } else { '%LOCALAPPDATA%\pjp-diagram-architecture-editor\<id>\<id>.json' }
+  $shown = if ($saveRoot) { "$saveRoot\<id>\<id>.json" } else { '%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.json' }
   Write-Err "注意: $full は保存先 ($shown) の外にあります。開いた後も、元の JSON を保存先に置いてください (URL はブラウザの履歴にしか残らない)"
 }
 
@@ -175,7 +175,7 @@ function Get-DefaultBrowser {
   return @{ Exe = $exe; ArgsTemplate = $rest; ProgId = $progId }
 }
 
-$opener = $env:PJP_ARCH_EDITOR_OPENER
+$opener = if ($env:PJPD_OPENER) { $env:PJPD_OPENER } else { $env:PJP_ARCH_EDITOR_OPENER }
 $onWindows = ($PSVersionTable.PSVersion.Major -le 5) -or $IsWindows
 $browser = $null
 if ($Print) {
@@ -189,7 +189,7 @@ if ($Print) {
   }
 }
 if ($opener -ne 'print' -and $opener -ne 'none' -and $opener -ne 'exe' -and $opener -ne 'shell') {
-  Write-Err "知らない開き方です (PJP_ARCH_EDITOR_OPENER): $opener"
+  Write-Err "知らない開き方です (PJPD_OPENER): $opener"
   exit 2
 }
 
@@ -234,11 +234,11 @@ if ($opener -eq 'none') {
 # handle を継がせずに CreateProcess で起こす。.NET の Process.Start (UseShellExecute = false) は handle を継がせるので、
 # ブラウザが初めて起きるときに呼んだ側 (Claude Code など) のパイプを握ったままになり、呼んだ側が返らなくなる
 function Start-Detached([string]$Exe, [string]$Arguments) {
-  if (-not ('PjpArchEditor.Launcher' -as [type])) {
+  if (-not ('Pjpd.Launcher' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-namespace PjpArchEditor {
+namespace Pjpd {
   public static class Launcher {
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct STARTUPINFO {
@@ -270,7 +270,7 @@ namespace PjpArchEditor {
 '@
   }
   $cmdLine = '"' + $Exe + '" ' + $Arguments
-  $rc = [PjpArchEditor.Launcher]::Start($Exe, $cmdLine)
+  $rc = [Pjpd.Launcher]::Start($Exe, $cmdLine)
   if ($rc -ne 0) { throw "CreateProcess が落ちた (Win32 エラー $rc): $Exe" }
 }
 

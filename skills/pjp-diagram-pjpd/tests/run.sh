@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# pjp-diagram-architecture-editor の試験。skill を書き出し直したとき・nix/ の devShell を直したときに流す。
+# pjp-diagram-pjpd の試験。skill を書き出し直したとき・nix/ の devShell を直したときに流す。
 #
-#   skills/pjp-diagram-architecture-editor/tests/run.sh
+#   skills/pjp-diagram-pjpd/tests/run.sh
 #
 # ## 確かめること
 #
@@ -30,8 +30,8 @@ repo_root=$(
 scripts_dir=${skill_dir}/scripts
 
 if ! command -v python3 &>/dev/null || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 8))' &>/dev/null </dev/null; then
-  if [[ -z ${DIAGRAM_ARCHITECTURE_EDITOR_TESTS_REEXEC:-} ]] && command -v nix &>/dev/null; then
-    export DIAGRAM_ARCHITECTURE_EDITOR_TESTS_REEXEC=1
+  if [[ -z ${DIAGRAM_PJPD_TESTS_REEXEC:-} ]] && command -v nix &>/dev/null; then
+    export DIAGRAM_PJPD_TESTS_REEXEC=1
     exec nix develop "path:${repo_root}/nix" --command bash "$0" "$@"
   fi
   echo "python3 (3.8 以降) が要ります (nix があれば repo の nix/ の devShell に入り直します)" >&2
@@ -82,9 +82,9 @@ open_sh_without_python3_or_jq() {
     ln -sf -- "${tool_path}" "${bin}/${tool}" || return 1
   done
   [[ ! -e ${bin}/python3 && ! -e ${bin}/jq ]] || return 1
-  # PJP_ARCH_EDITOR_OPEN_REEXEC は open.sh が入り直しを 1 回にする印。外から渡ると入り直さないので外す
+  # PJPD_OPEN_REEXEC (旧 PJP_ARCH_EDITOR_OPEN_REEXEC) は open.sh が入り直しを 1 回にする印。外から渡ると入り直さないので外す
   (
-    unset PJP_ARCH_EDITOR_OPEN_REEXEC
+    unset PJPD_OPEN_REEXEC PJP_ARCH_EDITOR_OPEN_REEXEC
     PATH=${bin} "${bin}/bash" "${scripts_dir}/open.sh" --print "${diagram}" >"${url_file}" 2>"${log}" </dev/null
   )
 }
@@ -96,7 +96,7 @@ url_carries() {
 import base64, gzip, sys, urllib.parse
 url = open(sys.argv[1], encoding="utf-8").read().strip()
 want = open(sys.argv[2], "rb").read()
-head = "https://pollenjp.github.io/arch-diagram-editor/?lang=ja#load="
+head = "https://pollenjp.github.io/pjpd/?lang=ja#load="
 if not url.startswith(head):
     sys.exit("URL が " + head + " で始まらない: " + url[:120])
 payload = urllib.parse.urlsplit(url).fragment[len("load="):]
@@ -117,7 +117,7 @@ if command -v nix &>/dev/null; then
   diagram=${work}/fallback-check.json
   cat >"${diagram}" <<'JSON'
 {
-  "editor": { "name": "arch-diagram-editor", "url": "https://github.com/pollenjp/arch-diagram-editor", "license": "MIT" },
+  "editor": { "name": "pJPD", "url": "https://github.com/pollenjp/pjpd", "license": "MIT" },
   "id": "fallback-check",
   "title": "架空の図",
   "nodes": [
