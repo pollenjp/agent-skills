@@ -25,7 +25,7 @@ metadata:
 
 構成図の JSON を作り、公開 OSS エディタ **[pJPD](https://pollenjp.github.io/pjpd/)** (pollenJP Diagram、`pollenjp/pjpd`) でユーザーにマウスで組み替えてもらい、組み替えた結果をもとに将来の構成を相談する。
 
-エディタ本体 (`index.html`)・見本 (`examples/`)・オフライン用 CLI (`scripts/build.sh`・`build.ps1`・`export.sh`・`export.ps1`)・テスト・Nix flake の**唯一の正本 (Single Source of Truth)** は公開 OSS repo **`pollenjp/pjpd`** にある。この skill にはエージェント用の手順・スキーマ要約と、図を読み込んだ状態のエディタを開く script (`${CLAUDE_SKILL_DIR}/scripts/open.sh`・`open.ps1`)・ブラウザの保存から取り出す補助スクリプト (`${CLAUDE_SKILL_DIR}/scripts/recover_from_chrome.py`) だけを置く。
+エディタ本体 (`index.html`)・見本 (`examples/`)・オフライン用 CLI (`scripts/build.sh`・`build.ps1`・`export.sh`・`export.ps1`)・テスト・Nix flake の**唯一の正本 (Single Source of Truth)** は公開 OSS repo **`pollenjp/pjpd`** にある。この skill にはエージェント用の手順・スキーマ要約と、図を読み込んだ状態のエディタを開く script (`${CLAUDE_SKILL_DIR}/scripts/open.sh`・`open.ps1`)・ブラウザの保存から取り出す補助ツール (`go -C ${CLAUDE_SKILL_DIR}/scripts tool recover_from_chrome`) だけを置く。
 
 ## 基本の流れ
 
@@ -186,12 +186,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1"
 「変更点を出す」の文は `## 構成図の変更案` で始まり、元の図 (`source`) と、追加・削除・印を付けた箱と線、変更した名前・置き場所 (入れ子のある図はグループの道 `アカウント › リージョン › VPC` で)・レイヤー・線の種類・札・アイコン、メモ、変更後のグループ構成、手順を足した・消した・変えたこと (本文は引かない) が並ぶ。メモはユーザーの意図・理由なので、そこから案の良し悪し・移行順・抜けを相談する。
 
 - 相談で図を更新するときは手元の `<id>.json` を直し、(b) の script で開き直す。ユーザーの今の配置を次の元の図にするなら、貼ってもらった「JSON を出す」の JSON (`layout: "keep"` 付き。`tb`・`tree` の図なら `"direction": "tb"` も付くので消さない) をそのまま保存して使う
-- 貼ってもらえない (「今の図を見て」とだけ言われた) ときの控えの手: `references/recover-from-browser.md` (`${CLAUDE_SKILL_DIR}/scripts/recover_from_chrome.py`)
+- 貼ってもらえない (「今の図を見て」とだけ言われた) ときの控えの手: `references/recover-from-browser.md` (`go -C ${CLAUDE_SKILL_DIR}/scripts tool recover_from_chrome`)
 
 ## エディタ本体・補助ツールを直すとき
 
 - **エディタ本体・CLI・見本・テストの正本**: public OSS repo **`pollenjp/pjpd`** (`https://github.com/pollenjp/pjpd`)。修正・機能追加・テスト実行はそちらの repo で行う (設計とテスト手順は向こうの `AGENTS.md` を参照)
 - **public repo の注意**: `pollenjp/pjpd` は public な repo。案件の機密情報・社名・個人環境固有の文脈・社内のチケットの ID や URL をコード・見本・文書・commit・PR に絶対に書かない (見本の図は架空の構成で作る)
-- **この skill の補助ツール (`open.sh`・`open.ps1`・`recover_from_chrome.py`) を直したとき**: この skill を置いた repo の root で `python3 -m unittest discover -s skills/pjp-diagram-pjpd/scripts` を流して通過を確かめる (open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。`references/open.md` の「テスト」)
+- **この skill の補助ツール (`open.sh`・`open.ps1`・`cmd/recover_from_chrome`・`cmd/check_json`) を直したとき**: この skill を置いた repo の root で `CGO_ENABLED=0 go -C skills/pjp-diagram-pjpd/scripts test ./...` を流して通過を確かめる (open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。`references/open.md` の「テスト」)
 
 > references/ の文書の中の変数 CLAUDE_SKILL_DIR (`$` と波括弧 `{}` で囲んだ形) は、この skill のディレクトリ `${CLAUDE_SKILL_DIR}` を指す (references/ の文書は置き換えずに配っている)。
