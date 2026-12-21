@@ -78,12 +78,12 @@ claude plugin install pjp@pollenjp-agent-skills
   ある。どちらか 1 つだけを入れる
 - **headless の Chrome か Chromium** (と、確かめの script の Node.js 22 以降) (`diagram-motion`): 作ったページを確かめるのに、
   あれば使う。雛形そのものは何も要らない
-- **ブラウザ** と **python3 か jq** (`diagram-pjpd`): `open.sh` (Linux・macOS・WSL) は図の JSON を python3 か jq で
-  確かめてから、図を読み込んだ公開のエディタ [pJPD](https://github.com/pollenjp/pjpd)
-  (GitHub Pages) を開く。どちらも無ければこの repo の `nix/` の Nix の devShell に入り直すが、それができるのは repo の clone から
-  入れたとき (dotfiles) だけで、plugin には `nix/` が無い。Windows の `open.ps1` は PowerShell 5.1 か 7 だけでよく、
-  `recover_from_chrome.py` は python3 が要る。SVG / PNG の書き出しとオフラインの 1 ファイルの HTML は、pJPD の
-  clone の script を使う
+- **ブラウザ** と **go か jq** (`diagram-pjpd`): `open.sh` (Linux・macOS・WSL) は図の JSON を `go` (同梱の `cmd/check_json`)
+  か `jq` で確かめてから、図を読み込んだ公開のエディタ [pJPD](https://github.com/pollenjp/pjpd)
+  (GitHub Pages) を開く。どちらも無ければこの repo の `mise.toml` か `nix/` の Nix の devShell に入り直すが、それができるのは
+  repo の clone から入れたとき (dotfiles) だけで、plugin には `mise.toml` も `nix/` も無い。Windows の `open.ps1` は
+  PowerShell 5.1 か 7 だけでよく、控えの `recover_from_chrome` は Go (1.24 以降) が要る。SVG / PNG の書き出しとオフラインの
+  1 ファイルの HTML は、pJPD の clone の script を使う
 - **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`・`release`)
 - **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
 - **Go** (1.24 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。`go` が

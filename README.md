@@ -79,12 +79,12 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
   `cc-page` skill for the same job: install only one of them
 - **A headless Chrome or Chromium** (and Node.js 22 or later for its check script) for `diagram-motion` to check the pages
   it makes, if you have them. The templates themselves need nothing
-- **A web browser** and **python3 or jq** for `diagram-pjpd`: its `open.sh` (Linux, macOS, WSL) checks the
-  diagram's JSON with python3 or jq, then opens the public editor
+- **A web browser** and **go or jq** for `diagram-pjpd`: its `open.sh` (Linux, macOS, WSL) checks the
+  diagram's JSON with `go` (its bundled `cmd/check_json`) or `jq`, then opens the public editor
   [pJPD](https://github.com/pollenjp/pjpd) (GitHub Pages) with the diagram loaded. With
-  neither, it enters the Nix devShell in this repository's `nix/`, which a clone of this repository (dotfiles) has but the
-  plugin does not. `open.ps1` on Windows needs only PowerShell 5.1 or 7, and `recover_from_chrome.py` needs python3. SVG /
-  PNG exports and offline builds use the scripts in a clone of pJPD
+  neither, it enters `mise.toml` or the Nix devShell in this repository's `nix/`, which a clone of this repository (dotfiles)
+  has but the plugin does not. `open.ps1` on Windows needs only PowerShell 5.1 or 7, and the fallback
+  `recover_from_chrome` tool needs Go (1.24 or later). SVG / PNG exports and offline builds use the scripts in a clone of pJPD
 - **GitHub CLI** (`gh`) for `gh-repo-create`, `gh-pr-create`, `merge-pr` and `release`
 - **GitLab CLI** (`glab`) for `merge-pr` on GitLab merge requests
 - **Go** (1.24 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to a

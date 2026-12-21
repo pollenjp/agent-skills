@@ -105,8 +105,8 @@ script は `#file=` で開くとき、写せればパスをクリップボード
 
 ## テスト
 
-この skill を置いた repo の root で `python3 -m unittest discover -s skills/pjp-diagram-pjpd/scripts` を打つと、
-`test_open.py` と `test_recover_from_chrome.py` が流れる (URL の組み立て・上限で `#file=` に替わる・`--print`・画面の無いマシン・偽の `xdg-open` と
-`xclip`・`--step` の `&step=N` と範囲の外・WSL で open.ps1 に `-Step` を渡す・python3 も jq も無いときの案内)。open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。
-nix があれば `nix shell nixpkgs#powershell --command python3 -m unittest discover -s skills/pjp-diagram-pjpd/scripts` で
+この skill を置いた repo の root で `CGO_ENABLED=0 go -C skills/pjp-diagram-pjpd/scripts test ./...` を打つと、
+`open_test.go`・`cmd/check_json`・`internal/recover` の単体テストが流れる (URL の組み立て・上限で `#file=` に替わる・`--print`・画面の無いマシン・偽の `xdg-open` と
+`xclip`・`--step` の `&step=N` と範囲の外・WSL で open.ps1 に `-Step` を渡す・go も jq も無いときの案内と `nix/` devShell への入り直し・CRLF 入力)。open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。
+nix があれば `nix shell nixpkgs#powershell --command go -C skills/pjp-diagram-pjpd/scripts test ./...` で
 open.ps1 の分も流せる。

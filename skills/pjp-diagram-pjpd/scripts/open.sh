@@ -237,10 +237,25 @@ if [[ ! -f ${json_path} ]]; then
   exit 1
 fi
 
-# JSON として読めるかを python3 か jq で見る。どちらも無ければ、この skill を置いた repo の道具の flake (scripts/ から
-# 3 つ上の nix/。skills/<名前>/scripts/ の形の repo の clone から打ったときだけある) へ入り直す。plugin などで別の所に
-# 配った skill には nix/ が無いので、入り直さずに python3 か jq を入れるよう出す
-if ! have python3 && ! have jq; then
+abs_dir=$(cd -- "$(dirname -- "${json_path}")" &>/dev/null && pwd -P)
+abs_path=${abs_dir}/$(basename -- "${json_path}")
+
+# JSON として読めるかとトップの editor・steps の長さを、隣の純 Go ツール (cmd/check_json) か jq で見る。
+# どちらも無ければ、この skill を置いた repo の mise.toml か道具の flake (scripts/ から 3 つ上の nix/。
+# skills/<名前>/scripts/ の形の repo の clone から打ったときだけある) へ入り直す。plugin などで別の所に
+# 配った skill には nix/ が無いので、入り直さずに go か jq を入れるよう出す
+have_go_check() {
+  have go && [[ -f ${here}/go.mod && -f ${here}/cmd/check_json/main.go ]]
+}
+
+if ! have_go_check && ! have jq; then
+  if [[ -f ${here}/go.mod && -f ${here}/../../../mise.toml && -z ${PJPD_OPEN_MISE_REEXEC:-} ]] && have mise; then
+    repo_dir=$(cd -- "${here}/../../.." &>/dev/null && pwd -P) || repo_dir=""
+    if [[ -n ${repo_dir} ]]; then
+      export PJPD_OPEN_MISE_REEXEC=1
+      exec mise exec -C "${repo_dir}" -- "$0" "${orig_args[@]}"
+    fi
+  fi
   flake_dir=""
   if [[ -f ${here}/../../../nix/flake.nix ]]; then
     # cd を && でつなぐ (; でつなぐと、cd が落ちたときに今のディレクトリを flake として読む)
@@ -252,33 +267,34 @@ if ! have python3 && ! have jq; then
     exec nix develop "path:${flake_dir}" --command "$0" "${orig_args[@]}"
   fi
   if [[ -n ${flake_dir} && -z ${reexec} ]]; then
-    echo "open.sh: JSON を確かめる python3 も jq も見つかりません。python3 か jq を入れてください (nix があれば ${flake_dir} の devShell へ入り直します)" >&2
+    echo "open.sh: JSON を確かめる go も jq も見つかりません。go か jq を入れてください (nix があれば ${flake_dir} の devShell へ入り直します)" >&2
   else
-    echo "open.sh: JSON を確かめる python3 も jq も見つかりません。python3 か jq を入れてください" >&2
+    echo "open.sh: JSON を確かめる go も jq も見つかりません。go か jq を入れてください" >&2
   fi
   exit 1
 fi
-if have python3; then
-  if ! err=$(python3 -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8-sig"))' "${json_path}" 2>&1); then
+
+has_editor=0
+n_steps=0
+if have_go_check; then
+  if ! check_out=$(CGO_ENABLED=0 go -C "${here}" tool check_json "${abs_path}" 2>&1); then
     echo "open.sh: JSON として読めないので開きません: ${json_path}" >&2
-    printf '%s\n' "${err}" | tail -n 1 >&2
+    printf '%s\n' "${check_out##*$'\n'}" >&2
     exit 1
   fi
-elif ! jq empty -- "${json_path}" >/dev/null; then
-  echo "open.sh: JSON として読めないので開きません: ${json_path}" >&2
-  exit 1
+  read -r has_editor n_steps <<<"${check_out}"
+else
+  # shellcheck disable=SC2016 # jq の式
+  jq_expr='[inputs] | if length != 1 then error("single JSON value required") else .[0] | "\(if type == "object" and has("editor") then 1 else 0 end) \(if type == "object" and (.steps | type) == "array" then (.steps | length) else 0 end)" end'
+  if ! check_out=$(jq -n -r "${jq_expr}" -- "${abs_path}" 2>/dev/null); then
+    echo "open.sh: JSON として読めないので開きません: ${json_path}" >&2
+    exit 1
+  fi
+  read -r has_editor n_steps <<<"${check_out}"
 fi
 
 # --step は図の手順の数 (steps の長さ。配列でなければ 0) までに限る。エディタも範囲の外はエラーにするので、開く前に止める
 if [[ -n ${step} ]]; then
-  if have python3; then
-    n_steps=$(python3 -c 'import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8-sig"))
-s = d.get("steps") if isinstance(d, dict) else None
-print(len(s) if isinstance(s, list) else 0)' "${json_path}")
-  else
-    n_steps=$(jq 'if type == "object" and (.steps | type) == "array" then .steps | length else 0 end' -- "${json_path}")
-  fi
   if ((step > n_steps)); then
     if ((n_steps == 0)); then
       die_usage "--step ${step} は使えません。この図には手順 (steps) がありません: ${json_path}"
@@ -286,9 +302,6 @@ print(len(s) if isinstance(s, list) else 0)' "${json_path}")
     die_usage "--step ${step} は使えません。0 (全体) から ${n_steps} (手順の数) までにしてください: ${json_path}"
   fi
 fi
-
-abs_dir=$(cd -- "$(dirname -- "${json_path}")" &>/dev/null && pwd -P)
-abs_path=${abs_dir}/$(basename -- "${json_path}")
 
 ################
 # URL を作る    #
@@ -322,15 +335,6 @@ fi
 # JSON だけを渡された人が、どのエディタで開くものかとエディタの license を辿れるようにするため。
 # エディタは editor の有無によらず読むので、無くても止めず、終了コードも変えず、ファイルも書き換えない。注意だけ出す
 # (WSL は上で open.ps1 に任せ、そちらが出す)
-if have python3; then
-  has_editor=0
-  python3 -c 'import json, sys
-d = json.load(open(sys.argv[1], encoding="utf-8-sig"))
-sys.exit(0 if isinstance(d, dict) and "editor" in d else 1)' "${abs_path}" && has_editor=1
-else
-  has_editor=0
-  jq -e 'type == "object" and has("editor")' -- "${abs_path}" >/dev/null && has_editor=1
-fi
 if [[ ${has_editor} -eq 0 ]]; then
   json_format_md=$(cd -- "${here}/../references" &>/dev/null && pwd -P)/json-format.md
   echo "open.sh: 注意: ${abs_path} のトップに editor がありません。先頭に \"editor\": {\"name\": \"pJPD\", \"url\": \"https://github.com/pollenjp/pjpd\", \"license\": \"MIT\"} を足してください (${json_format_md} の「editor」)" >&2
