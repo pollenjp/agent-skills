@@ -816,6 +816,12 @@ func TestEditorDocsAndOpenPs1Encoding(t *testing.T) {
 	if !strings.Contains(string(ps1Raw[3:]), "Alt+N (「ファイル名」の欄に移る) → Ctrl+V → Enter") {
 		t.Fatal("open.ps1 missing Alt+N instruction")
 	}
+	if strings.Contains(string(ps1Raw[3:]), "UserChoice") {
+		t.Fatal("open.ps1 must not read UserChoice registry directly; use AssocQueryStringW")
+	}
+	if !strings.Contains(string(ps1Raw[3:]), "AssocQueryStringW") || !strings.Contains(string(ps1Raw[3:]), "shlwapi.dll") {
+		t.Fatal("open.ps1 must query default browser via AssocQueryStringW in shlwapi.dll")
+	}
 
 	// SKILL.md and references/json-format.md carry the exact editor header
 	skillMD, err := os.ReadFile(filepath.Join(skillDir, "SKILL.md"))
@@ -902,5 +908,194 @@ func TestOpenPs1Parity(t *testing.T) {
 		if rNone.code != 0 || len(lines) < 2 || !bytes.Equal(decodePayload(t, lines[1]), wantBytes) {
 			t.Fatalf("open.ps1 %s=none failed: %v", envVar, rNone)
 		}
+	}
+}
+
+func runPowerShellFile(t *testing.T, shellPath string, env map[string]string, scriptPath string, args ...string) cmdResult {
+	t.Helper()
+	cmdArgs := append([]string{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath}, args...)
+	cmd := exec.Command(shellPath, cmdArgs...)
+	cmd.Env = cleanEnv(env)
+	var outBuf, errBuf bytes.Buffer
+	cmd.Stdout = &outBuf
+	cmd.Stderr = &errBuf
+	err := cmd.Run()
+	code := 0
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			code = exitErr.ExitCode()
+		} else {
+			t.Fatalf("exec %s: %v", shellPath, err)
+		}
+	}
+	return cmdResult{code: code, stdout: outBuf.String(), stderr: errBuf.String()}
+}
+
+func TestOpenPs1Windows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows 固有の open.ps1 テストは Windows でのみ実行する")
+	}
+	t.Parallel()
+
+	type shellEntry struct {
+		name string
+		path string
+	}
+	var shells []shellEntry
+	for _, name := range []string{"powershell.exe", "pwsh"} {
+		if p, err := exec.LookPath(name); err == nil {
+			shells = append(shells, shellEntry{name: name, path: p})
+		}
+	}
+	if len(shells) == 0 {
+		t.Skip("powershell.exe も pwsh も見つからない")
+	}
+
+	openPs1 := filepath.Join(scriptsDir(t), "open.ps1")
+
+	for _, sh := range shells {
+		sh := sh
+		t.Run(sh.name, func(t *testing.T) {
+			t.Parallel()
+			tmp := t.TempDir()
+			jsonPath := writeDefaultDiagram(t, tmp)
+			wantBytes, err := os.ReadFile(jsonPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			// 1. -Print / PJPD_OPENER=none はブラウザを起動せず正常終了する
+			rPrint := runPowerShellFile(t, sh.path, nil, openPs1, "-Print", "-Lang", "en", jsonPath)
+			if rPrint.code != 0 || !strings.HasPrefix(strings.TrimSpace(rPrint.stdout), baseEditorURL+"?lang=en#load=") {
+				t.Fatalf("%s -Print failed: %v", sh.name, rPrint)
+			}
+			if !bytes.Equal(decodePayload(t, rPrint.stdout), wantBytes) {
+				t.Fatalf("%s -Print payload mismatch", sh.name)
+			}
+
+			for _, envVar := range []string{"PJPD_OPENER", "PJP_ARCH_EDITOR_OPENER"} {
+				rNone := runPowerShellFile(t, sh.path, map[string]string{envVar: "none"}, openPs1, jsonPath)
+				lines := strings.Split(strings.TrimSpace(strings.ReplaceAll(rNone.stdout, "\r\n", "\n")), "\n")
+				if rNone.code != 0 || len(lines) < 2 || !bytes.Equal(decodePayload(t, lines[1]), wantBytes) {
+					t.Fatalf("%s %s=none failed: %v", sh.name, envVar, rNone)
+				}
+			}
+
+			// 2. AST から関数定義を抽出して単体テスト (スキーム抽出・コマンドパース・AssocQueryStringW 解決)
+			spacedDir := filepath.Join(tmp, "Program Files", "Dummy Browser")
+			if err := os.MkdirAll(spacedDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			spacedExe := filepath.Join(spacedDir, "browser.exe")
+			if err := os.WriteFile(spacedExe, []byte("MZ"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			plainDir := filepath.Join(tmp, "PlainBrowser")
+			if err := os.MkdirAll(plainDir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			plainExe := filepath.Join(plainDir, "app.exe")
+			if err := os.WriteFile(plainExe, []byte("MZ"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			batPath := filepath.Join(plainDir, "not-exe.bat")
+			if err := os.WriteFile(batPath, []byte("@echo off\r\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			psSingleQuote := func(s string) string {
+				return "'" + strings.ReplaceAll(s, "'", "''") + "'"
+			}
+			harness := filepath.Join(tmp, "test_helpers.ps1")
+			harnessBody := fmt.Sprintf(`$ErrorActionPreference = 'Stop'
+$tokens = $null
+$errors = $null
+$ast = [System.Management.Automation.Language.Parser]::ParseFile(%s, [ref]$tokens, [ref]$errors)
+if ($errors -and $errors.Count -gt 0) {
+  throw "Parse errors: $($errors | Out-String)"
+}
+$wanted = @('Get-UrlScheme', 'Initialize-PjpdLauncher', 'Resolve-BrowserCommand', 'Get-DefaultBrowser')
+$funcs = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and ($wanted -contains $n.Name) }, $true)
+if ($funcs.Count -ne $wanted.Count) {
+  throw "Expected $($wanted.Count) helper functions, found $($funcs.Count)"
+}
+foreach ($f in $funcs) {
+  . ([scriptblock]::Create($f.Extent.Text))
+}
+
+function Assert-Eq($Actual, $Expected, [string]$Label) {
+  if ($Actual -ne $Expected) {
+    throw "Assertion failed ($Label): got '$Actual', want '$Expected'"
+  }
+}
+
+# Get-UrlScheme
+Assert-Eq (Get-UrlScheme 'https://pollenjp.github.io/pjpd/') 'https' 'https url'
+Assert-Eq (Get-UrlScheme 'http://127.0.0.1:8000/index.html') 'http' 'http url'
+Assert-Eq (Get-UrlScheme 'HTTP://EXAMPLE.COM/path') 'http' 'uppercase http'
+Assert-Eq (Get-UrlScheme 'file:///C:/example.html') 'https' 'file fallback'
+Assert-Eq (Get-UrlScheme 'not-a-valid-url') 'https' 'invalid fallback'
+Assert-Eq (Get-UrlScheme '') 'https' 'empty fallback'
+
+# Resolve-BrowserCommand
+$spacedExe = %s
+$plainExe = %s
+$batPath = %s
+
+$r1 = Resolve-BrowserCommand ('"' + $spacedExe + '" --single-argument %%1')
+Assert-Eq $r1.Exe $spacedExe 'quoted exe'
+Assert-Eq $r1.ArgsTemplate '--single-argument %%1' 'quoted args'
+
+$r2 = Resolve-BrowserCommand ('"' + $spacedExe + '" --flag %%* %%L')
+Assert-Eq $r2.Exe $spacedExe 'replace %%* and %%L exe'
+Assert-Eq $r2.ArgsTemplate '--flag  %%1' 'replace %%* and %%L args'
+
+$r3 = Resolve-BrowserCommand ($plainExe + ' %%l')
+Assert-Eq $r3.Exe $plainExe 'unquoted exe'
+Assert-Eq $r3.ArgsTemplate '%%1' 'replace %%l'
+
+$r4 = Resolve-BrowserCommand $plainExe
+Assert-Eq $r4.Exe $plainExe 'no args exe'
+Assert-Eq $r4.ArgsTemplate '"%%1"' 'append %%1'
+
+$r5 = Resolve-BrowserCommand ('"%%PJPD_TEST_BROWSER_DIR%%\browser.exe" --new-window')
+Assert-Eq $r5.Exe $spacedExe 'env expanded exe'
+Assert-Eq $r5.ArgsTemplate '--new-window "%%1"' 'env expanded args'
+
+Assert-Eq (Resolve-BrowserCommand '') $null 'empty cmd'
+Assert-Eq (Resolve-BrowserCommand ('"' + $spacedExe)) $null 'unclosed quote'
+Assert-Eq (Resolve-BrowserCommand ('"' + $batPath + '" %%1')) $null 'non-exe rejected'
+Assert-Eq (Resolve-BrowserCommand '"C:\nonexistent\pjpd-missing-browser.exe" %%1') $null 'missing exe rejected'
+
+# AssocQueryStringW via Get-DefaultBrowser (ブラウザは起動しない)
+Assert-Eq (Get-DefaultBrowser 'nonexistent-scheme-pjpd-test') $null 'unknown scheme returns null'
+foreach ($scheme in @('http', 'https')) {
+  $b = Get-DefaultBrowser $scheme
+  if ($null -ne $b) {
+    if (-not $b.Exe.ToLowerInvariant().EndsWith('.exe')) {
+      throw "Resolved $scheme browser is not .exe: $($b.Exe)"
+    }
+    if (-not (Test-Path -LiteralPath $b.Exe -PathType Leaf)) {
+      throw "Resolved $scheme browser does not exist: $($b.Exe)"
+    }
+    if (-not $b.ArgsTemplate.Contains('%%1')) {
+      throw "Resolved $scheme browser missing %%1: $($b.ArgsTemplate)"
+    }
+  }
+}
+Write-Output 'OK'
+`, psSingleQuote(openPs1), psSingleQuote(spacedExe), psSingleQuote(plainExe), psSingleQuote(batPath))
+			// Write harness with UTF-8 BOM for Windows PowerShell 5.1
+			harnessBytes := append([]byte{0xEF, 0xBB, 0xBF}, []byte(harnessBody)...)
+			if err := os.WriteFile(harness, harnessBytes, 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			rHarness := runPowerShellFile(t, sh.path, map[string]string{"PJPD_TEST_BROWSER_DIR": spacedDir}, harness)
+			if rHarness.code != 0 || strings.TrimSpace(rHarness.stdout) != "OK" {
+				t.Fatalf("%s helper tests failed: code=%d out=%q err=%q", sh.name, rHarness.code, rHarness.stdout, rHarness.stderr)
+			}
+		})
 	}
 }

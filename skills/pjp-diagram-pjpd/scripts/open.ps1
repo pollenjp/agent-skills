@@ -148,17 +148,95 @@ $payload = [Convert]::ToBase64String($ms.ToArray()).TrimEnd([char]'=').Replace('
 # &step=N は #load= と #file= のどちらにも付け、URL の長さにも数える
 $loadUrl = "$pageUrl#load=$payload$stepPart"
 
-# 既定のブラウザの exe と引数の雛形 (%1 を URL に替える) を、https の関連付けから引く。引けなければ $null
-function Get-DefaultBrowser {
-  try {
-    $choice = 'HKCU:\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice'
-    $progId = (Get-ItemProperty -LiteralPath $choice -Name ProgId -ErrorAction Stop).ProgId
-    $cmd = (Get-ItemProperty -LiteralPath "Registry::HKEY_CLASSES_ROOT\$progId\shell\open\command" -ErrorAction Stop).'(default)'
-  } catch {
-    return $null
+# 既定のブラウザの exe と引数の雛形 (%1 を URL に替える) を、Windows Shell API (AssocQueryStringW) で
+# 指定スキーム (http / https) の関連付けから引く。引けなければ $null
+
+function Get-UrlScheme([string]$Url) {
+  $uri = $null
+  if ($Url -and [Uri]::TryCreate($Url, [UriKind]::Absolute, [ref]$uri)) {
+    $scheme = $uri.Scheme.ToLowerInvariant()
+    if ($scheme -eq 'http' -or $scheme -eq 'https') {
+      return $scheme
+    }
   }
+  return 'https'
+}
+
+# Win32 API (AssocQueryStringW・CreateProcessW) を必要になったときだけ読み込む (-Print / PJPD_OPENER=none では呼ばない)。
+# CreateProcessW で handle を継がせずに起こす理由: .NET の Process.Start (UseShellExecute = false) は handle を継がせるので、
+# ブラウザが初めて起きるときに呼んだ側 (Claude Code など) のパイプを握ったままになり、呼んだ側が返らなくなる
+function Initialize-PjpdLauncher {
+  if ('Pjpd.Launcher' -as [type]) { return }
+  Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace Pjpd {
+  public static class Launcher {
+    const uint ASSOCF_NOTRUNCATE = 0x00000020;
+    const uint ASSOCF_VERIFY = 0x00000040;
+    const int ASSOCSTR_COMMAND = 1;
+    const int S_OK = 0;
+    const int S_FALSE = 1;
+
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)]
+    static extern int AssocQueryStringW(
+      uint flags,
+      int str,
+      string pszAssoc,
+      string pszExtra,
+      System.Text.StringBuilder pszOut,
+      ref uint pcchOut
+    );
+
+    public static string GetAssocCommand(string scheme) {
+      uint len = 0;
+      uint flags = ASSOCF_NOTRUNCATE | ASSOCF_VERIFY;
+      int hr = AssocQueryStringW(flags, ASSOCSTR_COMMAND, scheme, "open", null, ref len);
+      if ((hr != S_OK && hr != S_FALSE) || len == 0) {
+        return null;
+      }
+      var sb = new System.Text.StringBuilder((int)len);
+      hr = AssocQueryStringW(flags, ASSOCSTR_COMMAND, scheme, "open", sb, ref len);
+      if (hr != S_OK) {
+        return null;
+      }
+      return sb.ToString();
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct STARTUPINFO {
+      public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;
+      public int dwX; public int dwY; public int dwXSize; public int dwYSize;
+      public int dwXCountChars; public int dwYCountChars; public int dwFillAttribute; public int dwFlags;
+      public short wShowWindow; public short cbReserved2; public IntPtr lpReserved2;
+      public IntPtr hStdInput; public IntPtr hStdOutput; public IntPtr hStdError;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct PROCESS_INFORMATION { public IntPtr hProcess; public IntPtr hThread; public int dwProcessId; public int dwThreadId; }
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool CreateProcessW(string app, System.Text.StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit,
+      uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    public static int Start(string exe, string cmdLine) {
+      var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+      PROCESS_INFORMATION pi;
+      var sb = new System.Text.StringBuilder(cmdLine, cmdLine.Length + 1);
+      // DETACHED_PROCESS (0x8) | CREATE_NEW_PROCESS_GROUP (0x200)
+      if (!CreateProcessW(exe, sb, IntPtr.Zero, IntPtr.Zero, false, 0x208, IntPtr.Zero, null, ref si, out pi)) {
+        return Marshal.GetLastWin32Error();
+      }
+      CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+      return 0;
+    }
+  }
+}
+'@
+}
+
+function Resolve-BrowserCommand([string]$CommandLine) {
+  if (-not $CommandLine) { return $null }
+  $cmd = $CommandLine.Trim()
   if (-not $cmd) { return $null }
-  $cmd = $cmd.Trim()
   if ($cmd.StartsWith('"')) {
     $end = $cmd.IndexOf('"', 1)
     if ($end -lt 0) { return $null }
@@ -172,7 +250,17 @@ function Get-DefaultBrowser {
   if (-not $exe.ToLowerInvariant().EndsWith('.exe') -or -not (Test-Path -LiteralPath $exe -PathType Leaf)) { return $null }
   $rest = $rest.Replace('%*', '').Replace('%L', '%1').Replace('%l', '%1').Trim()
   if (-not $rest.Contains('%1')) { $rest = ($rest + ' "%1"').Trim() }
-  return @{ Exe = $exe; ArgsTemplate = $rest; ProgId = $progId }
+  return @{ Exe = $exe; ArgsTemplate = $rest }
+}
+
+function Get-DefaultBrowser([string]$Scheme = 'https') {
+  try {
+    Initialize-PjpdLauncher
+    $cmd = [Pjpd.Launcher]::GetAssocCommand($Scheme)
+  } catch {
+    return $null
+  }
+  return Resolve-BrowserCommand $cmd
 }
 
 $opener = if ($env:PJPD_OPENER) { $env:PJPD_OPENER } else { $env:PJP_ARCH_EDITOR_OPENER }
@@ -184,7 +272,7 @@ if ($Print) {
   if (-not $onWindows) {
     $opener = 'none'
   } else {
-    $browser = Get-DefaultBrowser
+    $browser = Get-DefaultBrowser (Get-UrlScheme $BaseUrl)
     if ($browser) { $opener = 'exe' } else { $opener = 'shell' }
   }
 }
@@ -231,44 +319,8 @@ if ($opener -eq 'none') {
 # 開く   #
 ##########
 
-# handle を継がせずに CreateProcess で起こす。.NET の Process.Start (UseShellExecute = false) は handle を継がせるので、
-# ブラウザが初めて起きるときに呼んだ側 (Claude Code など) のパイプを握ったままになり、呼んだ側が返らなくなる
 function Start-Detached([string]$Exe, [string]$Arguments) {
-  if (-not ('Pjpd.Launcher' -as [type])) {
-    Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-namespace Pjpd {
-  public static class Launcher {
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    struct STARTUPINFO {
-      public int cb; public string lpReserved; public string lpDesktop; public string lpTitle;
-      public int dwX; public int dwY; public int dwXSize; public int dwYSize;
-      public int dwXCountChars; public int dwYCountChars; public int dwFillAttribute; public int dwFlags;
-      public short wShowWindow; public short cbReserved2; public IntPtr lpReserved2;
-      public IntPtr hStdInput; public IntPtr hStdOutput; public IntPtr hStdError;
-    }
-    [StructLayout(LayoutKind.Sequential)]
-    struct PROCESS_INFORMATION { public IntPtr hProcess; public IntPtr hThread; public int dwProcessId; public int dwThreadId; }
-    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-    static extern bool CreateProcessW(string app, System.Text.StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit,
-      uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
-    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
-    public static int Start(string exe, string cmdLine) {
-      var si = new STARTUPINFO(); si.cb = Marshal.SizeOf(typeof(STARTUPINFO));
-      PROCESS_INFORMATION pi;
-      var sb = new System.Text.StringBuilder(cmdLine, cmdLine.Length + 1);
-      // DETACHED_PROCESS (0x8) | CREATE_NEW_PROCESS_GROUP (0x200)
-      if (!CreateProcessW(exe, sb, IntPtr.Zero, IntPtr.Zero, false, 0x208, IntPtr.Zero, null, ref si, out pi)) {
-        return Marshal.GetLastWin32Error();
-      }
-      CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-      return 0;
-    }
-  }
-}
-'@
-  }
+  Initialize-PjpdLauncher
   $cmdLine = '"' + $Exe + '" ' + $Arguments
   $rc = [Pjpd.Launcher]::Start($Exe, $cmdLine)
   if ($rc -ne 0) { throw "CreateProcess が落ちた (Win32 エラー $rc): $Exe" }

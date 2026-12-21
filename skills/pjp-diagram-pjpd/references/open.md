@@ -68,7 +68,7 @@ URL を組んでリンクとして渡す (README・PR・会話)。
 
 | 動く所 | 開き方 | 上限の既定 |
 | --- | --- | --- |
-| Windows (open.ps1) で既定のブラウザを引けた | https の関連付け (`UserChoice` の ProgId の `shell\open\command`) の exe を CreateProcess で直に起こす | 32,000 (コマンド行の上限 32,767 字から exe と引数の分を引く) |
+| Windows (open.ps1) で既定のブラウザを引けた | Windows Shell API (`AssocQueryStringW`) で URL のスキーム (`http` / `https`) の既定アプリを引き、exe を CreateProcess で直に起こす | 32,000 (コマンド行の上限 32,767 字から exe と引数の分を引く) |
 | Windows で引けない (ストアのアプリのブラウザなど) | `Start-Process <URL>` (ShellExecute) | 2,000 (ShellExecute は 2,048 字ほどで切ることがある) |
 | WSL (open.sh) | `powershell.exe` で open.ps1 を打つ。JSON のパスは `wslpath -w` で `\\wsl.localhost\…` にする | open.ps1 と同じ |
 | macOS | `open` | 32,000 |
