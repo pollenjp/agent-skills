@@ -13,17 +13,17 @@
 - 旧プレフィックス: `arch-diagram-editor:<id>`・`pjp-arch-editor:<id>`
 
 Chrome は `localStorage` を leveldb に書き、書いたばかりの分は `.log` に平文で残る (古い分は圧縮されて `.ldb` に移る)。
-`@SKILL_DIR@/scripts/recover_from_chrome.py` が `.log` を一時ディレクトリへ写して読み、新旧プレフィックスの図キーごとに最後に
+`go -C @SKILL_DIR@/scripts tool recover_from_chrome` (純 Go・標準ライブラリのみ・`CGO_ENABLED=0`) が `.log` を一時ディレクトリへ写して読み、新旧プレフィックスの図キーごとに最後に
 書かれた値を出す (`*:lang`・`*:theme`・`*:toolbar`・`*:view` の補助キーは自動で除外する)。
 
 ```sh
-# WSL から Windows の Chrome を読む (python3 が無ければ nix shell nixpkgs#python3 -c …)
+# WSL / Linux / macOS (Windows の PowerShell なら "$env:LOCALAPPDATA\Google\Chrome\User Data\Default\Local Storage\leveldb")
 LDB="/mnt/c/Users/<Windows の名前>/AppData/Local/Google/Chrome/User Data/Default/Local Storage/leveldb"
-python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --list                                  # キーと保存した日時
-python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key <id> --state-only > state.json    # 新→旧プレフィックスの順で解決
-python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key pjpd:<id> --state-only > state.json
-python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key arch-diagram-editor:<id> --state-only > state.json
-python3 @SKILL_DIR@/scripts/recover_from_chrome.py "$LDB" --key pjp-arch-editor:<id> --state-only > state.json
+CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --list                                  # キーと保存した日時
+CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key <id> --state-only > state.json    # 新→旧プレフィックスの順で解決
+CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key pjpd:<id> --state-only > state.json
+CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key arch-diagram-editor:<id> --state-only > state.json
+CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key pjp-arch-editor:<id> --state-only > state.json
 ```
 
 - `--key` にプレフィックス無しの `<id>` を渡すと、`pjpd:<id>` → `arch-diagram-editor:<id>` → `pjp-arch-editor:<id>` の順で探す。複数に同じ `<id>` が残っているときに旧側を取りたい場合は `arch-diagram-editor:<id>` や `pjp-arch-editor:<id>` と明示する

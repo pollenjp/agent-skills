@@ -191,7 +191,7 @@ trap 'rm -rf "${tmp_dir}"' EXIT
 
 # PNG だけ欲しいときは、SVG を一時ディレクトリに書いてから変換する。
 svg_dir=${out_dir}
-if ((! want_svg)); then
+if ((want_svg == 0)); then
   svg_dir=${tmp_dir}
 fi
 
