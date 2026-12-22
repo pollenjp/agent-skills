@@ -3,8 +3,13 @@ name: pjp-merge-pr
 description: >-
   GitHub の PR・GitLab の MR を merge してほしいときに、ユーザーが slash command で打つ (引数に PR・MR の URL や番号を
   渡せる)。draft・CI・衝突・必須のレビューを確かめてから gh・glab で merge し、release の要る repo なら release まで
-  進めるかを別の問いで聞き、merge の後の流れへ渡す。返答は呼んだ会話の言語のまま書く。ユーザーが打ったときだけ動き、
-  Claude は自分では呼ばない
+  進めるかを別の問いで聞き、merge の後の流れへ渡す。返答は呼んだ会話の言語のまま書く。
+  <!-- @agent: agy -->
+  ユーザーが slash command (`/pjp-merge-pr`) か skill の名前 (pjp-merge-pr) で名指ししたときだけ使う。名指しが無ければ、
+  merge を頼まれても自分では使わない
+  <!-- @else -->
+  ユーザーが打ったときだけ動き、Claude は自分では呼ばない
+  <!-- @end -->
 disable-model-invocation: true
 metadata:
   pjp-pack: repo hc
@@ -13,6 +18,11 @@ metadata:
 
 # pjp-merge-pr
 
+<!-- @agent: agy -->
+**ユーザーが slash command (`/pjp-merge-pr`) か skill の名前 (pjp-merge-pr) で名指ししたときだけ使う。** agy には自動で
+呼ばせない項目が無いので、名指しの無い会話で merge を頼まれても、この skill を読んで進めない (merge の承認と取らない)。
+
+<!-- @end -->
 ユーザーが PR (GitHub)・MR (GitLab) の merge を頼むときに打つ skill。打ったこと自体を、その対象の merge の承認として
 扱い、確認を取らずに進める。merge について聞くのは、対象が決まらないとき (2.) と、確かめで止まったとき (4.) だけ。
 merge の後に、release まで進めるかを別の問いで聞くことがある (6.)。

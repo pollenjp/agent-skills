@@ -2,9 +2,9 @@
 
 # オフライン HTML ビルドとヘッドレス書き出し (OSS repo の CLI)
 
-オフライン 1 ファイル HTML ビルド (`scripts/build.sh`・`build.ps1`) とヘッドレス書き出し (`scripts/export.sh`・`export.ps1`) の正本は OSS repo **`pollenjp/pjpd`** (pJPD) にある。
+オフライン 1 ファイル HTML ビルド (`go tool build`) とヘッドレス書き出し (`go tool export`) の正本は OSS repo **`pollenjp/pjpd`** (pJPD) にあり、どちらも純 Go (`CGO_ENABLED=0`・標準ライブラリのみ) で Linux・macOS・WSL・Windows 共通のフラグを持つ。
 
-手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。ghq は無くてよい:
+手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。`go -C` は作業ディレクトリを `${OSS_DIR}` (`$OssDir`) に移すため、コマンドに渡す図の JSON・出力先 (`--out <dir>`・`<出力>.html`)・`--browser <path>` のファイルパスは**絶対パス** (`~/.cache/...`・`"${PWD}/..."`・`"$env:LOCALAPPDATA\..."`・`"$PWD\..."`) で指定する。ghq は無くてよい:
 
 ```sh
 # ghq があれば (打ち直すと最新に更新する)
@@ -16,14 +16,20 @@ OSS_DIR="${HOME}/src/pjpd"
 git clone https://github.com/pollenjp/pjpd "${OSS_DIR}"
 ```
 
+```powershell
+# Windows (PowerShell 5.1 / 7)
+$OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'   # ghq があれば
+# ghq が無ければ: git clone https://github.com/pollenjp/pjpd "$HOME\src\pjpd"; $OssDir = "$HOME\src\pjpd"
+```
+
 ## 2 つの画像書き出し手段
 
 | 手段 | 書くもの | 誰が使うか |
 | --- | --- | --- |
 | 公開サイトの **「画像を出す」** | ブラウザ上の現在の図 (編集後) を `<id>.svg`・`<id>.png` (1〜3 倍) で保存 | ユーザー |
-| OSS repo の `scripts/export.sh` (`export.ps1`) | 図の JSON の元の図をヘッドレス Chromium / Edge で SVG・PNG・`compare.html`・`compare.gif` へ書き出す | エージェント |
+| OSS repo の `go tool export` | 図の JSON の元の図をヘッドレス Chromium / Edge / Chrome で SVG・PNG・`compare.html`・`compare.gif` へ書き出す | エージェント |
 
-どちらもエディタ内部の同じ `imageSvg` 関数を使うため、同じ図・同じ `frame`・同じ倍率なら同じ SVG / PNG になる (白背景・ライト配色固定。選択枠・メモ 💬・説明と 📄 は除外、印・レイヤー表示状態・端点自動強調は反映)。ただし手順 (`steps`) の強弱は「画像を出す」だけが今の手順のとおりに入れ、`export.sh`・`export.ps1` は手順で強めずに図の全体を描く (手順ごとの画像が要るなら、ユーザーに手順を送って「画像を出す」で保存してもらう)。ユーザーがブラウザで編集した結果を CLI で書き出したい場合は、貼ってもらった「JSON を出す」の JSON を保存して渡す。
+どちらもエディタ内部の同じ `imageSvg` 関数を使うため、同じ図・同じ `frame`・同じ倍率なら同じ SVG / PNG になる (白背景・ライト配色固定。選択枠・メモ 💬・説明と 📄 は除外、印・レイヤー表示状態・端点自動強調は反映)。ただし手順 (`steps`) の強弱は「画像を出す」だけが今の手順のとおりに入れ、`go tool export` は手順で強めずに図の全体を描く (手順ごとの画像が要るなら、ユーザーに手順を送って「画像を出す」で保存してもらう)。ユーザーがブラウザで編集した結果を CLI で書き出したい場合は、貼ってもらった「JSON を出す」の JSON を保存して渡す。
 
 ## 枠 (`frame`) と before / after の画素一致
 
@@ -31,22 +37,35 @@ git clone https://github.com/pollenjp/pjpd "${OSS_DIR}"
 - PNG の大きさは `round(w × 倍率) × round(h × 倍率)`。図の座標 `(X, Y)` は `((X - x) × 倍率, (Y - y) × 倍率)` の画素に来る
 - 共通の箱・グループの座標を同じにした図 (`layout: "keep"`) どうしに同じ `frame` を入れれば、何枚書き出しても同じ箱が同じ画素に重なる
 
-## `scripts/export.sh` (Linux / macOS / WSL)
+## ヘッドレス書き出し (`go -C "${OSS_DIR}" tool export`)
+
+Linux・macOS・WSL・Windows (Bash / PowerShell) とも同じフラグを使う (`--flag value` と `--flag=value` の両方に対応):
 
 ```sh
-"${OSS_DIR}/scripts/export.sh" \
+# Linux / macOS / WSL (※ <dir> や <図>.json は絶対パスで渡す)
+go -C "${OSS_DIR}" tool export \
   [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] \
   [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--legend|--no-legend] [--lang ja|en] \
+  [--browser <path>] [--timeout <sec>] \
+  <図>.json...
+```
+
+```powershell
+# Windows (PowerShell 5.1 / 7。※ <dir> や <図>.json は絶対パスで渡す)
+go -C "$OssDir" tool export `
+  [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] `
+  [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--legend|--no-legend] [--lang ja|en] `
+  [--browser <path>] [--timeout <sec>] `
   <図>.json...
 ```
 
 | 引数 | 中身 |
 | --- | --- |
-| `--out <dir>` | 出力先ディレクトリ (省略時は各 JSON の隣) |
+| `--out <dir>` | 出力先ディレクトリ (省略時は各 JSON の隣。`go -C` を使うときは絶対パスで渡す) |
 | `--scale <n>` | PNG の倍率 (1〜8 の整数、既定 `2`) |
 | `--align` | 全図の中身の外接矩形の和を各 JSON の `frame` に書き込んでから書き出す (同一画素比較用。既に同じ `frame` なら書き換えない) |
 | `--compare` | 2 枚以上のとき、切り替えと差分赤強調 (`#diff`) を持つ 1 ファイル HTML `compare.html` を生成 |
-| `--gif` | 2 枚以上のとき、1.2 秒切替の `compare.gif` を生成 (ImageMagick 使用。GIF なので、動画や JS を置けない所 (README・issue・文書の画像) にも貼れる。`export.ps1` には無い) |
+| `--gif` | 2 枚以上のとき、1.2 秒切替の `compare.gif` を生成 (ImageMagick の `magick` を使用。GIF なので、動画や JS を置けない所 (README・issue・文書の画像) にも貼れる。Windows は `PATH` に `magick` があるか WSL から実行) |
 | `--layers <id,...>` | 表示するレイヤー `id` (カンマ区切り・複数重ね可・空文字で共通のみ)。省略時は全レイヤー表示。**1 つだけ渡すと、そのレイヤーの配置 (`layerPos`) で描く** |
 | `--no-base` | レイヤー未指定 (共通) の要素を非表示対象にする (表示中エッジの両端は「端点」として自動強調) |
 | `--hidden dim\|hide` | 非表示対象の見せ方 (`dim` = 薄く表示 [既定]、`hide` = SVG から除外)。`hide` では隠した物が画像の範囲 (`frame` の無い図・`--align`) を広げず、`--layers` が 1 つならそのレイヤーの配置に枠の無いグループを見えている箱に合わせて縮める |
@@ -54,43 +73,34 @@ git clone https://github.com/pollenjp/pjpd "${OSS_DIR}"
 | `--write-json` | `--route` と組む。整えた関節を元の JSON に書き戻す (下の「書き戻し」) |
 | `--legend` / `--no-legend` | 画像の下に凡例 (境界・箱・線の種類、色のあるレイヤー、変更の印) を右寄せで描く・描かない。どちらも無ければ図の `legend` に従い、`legend` の無い図は線の種類か境界の種類を使うときだけ描く (`json-format.md` の「凡例」)。画像は凡例の分だけ広がる (`frame` は図の枠のまま)。見比べる画像 (`--align`・`--compare`・`--gif`) には `--legend` が無ければ描かない (枠の大きさをそろえるため) |
 | `--lang ja\|en` | UI ラベル (端点タグ等) の言語 |
+| `--browser <path>` | ブラウザ実行ファイルの明示指定 (省略時は下の順で探索) |
+| `--timeout <sec>` | ブラウザ 1 回あたりのタイムアウト秒数 (1〜3600 の整数、既定 `120`) |
 
 ### 書き戻し (`--route --write-json`)
 
 - 全体の見え方なら各線の `pts` に、`--layers` にレイヤーを 1 つだけ渡した見え方ならそのレイヤーの `layerPos.<id>.pts` に書く
 - `layout: "lr"`・`"tb"`・`"tree"` の図には、並べた座標と `layout: "keep"` も書く (これらの配置は読むたびに関節を消すため)。`tb`・`tree` には `"direction": "tb"` も書き、上→下の配線を保つ
-- 中身が変わったときだけ書く (2 回目は何も書かない)。隣に `<名前>.html` があれば組み直す。書くときは `--align` と同じく最上位の欄ごと・配列の要素ごとに 1 行の形に書き直す
+- 中身が変わったときだけ書く (2 回目は何も書かない)。隣に `<名前>.html` があれば組み直す。書くときは `--align` と同じく先頭に `editor` を入れ、最上位の欄ごと・配列の要素ごとに 1 行の形に書き直す
 - 書き戻した JSON をエディタで開くと、書き出した画像と同じ配線で描く。配線は線のラベルの字の幅でも変わるので、同じ環境 (OSS repo の `nix/` の devShell はフォントを固定する) で流す
 - エージェントが `tb`・`tree` の図をユーザーに開く前に関節を入れる使い方は SKILL.md の「線を整えてから開く」。書き戻した図に箱を足して並べ直すなら `layout` を元に戻す
 
-- `PATH` に Chromium が無ければ OSS repo の `nix/` devShell (`nix develop path:${OSS_DIR}/nix`) へ自動で入り直す
-- 別のブラウザバイナリを指定する環境変数は `PJPD_BROWSER` (旧 `ARCH_DIAGRAM_BROWSER`・`PJP_ARCH_EDITOR_BROWSER` にもフォールバック)
+### ブラウザ検出と `nix/` devShell 自動再実行
 
-## `scripts/export.ps1` (Windows PowerShell 5.1 / 7)
+- ブラウザは `--browser` → 環境変数 `PJPD_BROWSER` → `ARCH_DIAGRAM_BROWSER` → `PJP_ARCH_EDITOR_BROWSER` → OS 既定 (Windows は Microsoft Edge・Google Chrome、macOS は Chrome・Chromium・Edge、Linux は `PATH` の `chromium`・`google-chrome`・`msedge` 等) の順に探索する
+- Linux・macOS・WSL では、`PATH` にブラウザ (または `--gif` 指定時の ImageMagick `magick`) が無く `nix` が入っていれば、コンパイル済み自己バイナリを OSS repo の `nix/` devShell (`nix develop path:${OSS_DIR}/nix`) へ自動で入り直して実行する
 
-```powershell
-$OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'   # ghq があれば
-# ghq が無ければ: git clone https://github.com/pollenjp/pjpd "$HOME\src\pjpd"; $OssDir = "$HOME\src\pjpd"
-powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" `
-  [-Out <dir>] [-Scale <n>] [-Align] [-Compare] `
-  [-Layers <id,...>] [-NoBase] [-Hidden dim|hide] [-Route [-WriteJson]] [-Legend|-NoLegend] [-Lang ja|en] `
-  [-Browser <path>] [-TimeoutSec <n>] <図>.json...
-```
+## 1 ファイル HTML ビルド (`go -C "${OSS_DIR}" tool build`)
 
-- `export.sh` と同一バイト列を出力 (`-Gif` のみ未対応。GIF が要るときは WSL で `export.sh --gif` を使う)
-- flag の名前の対応: `--route` → `-Route`、`--write-json` → `-WriteJson`、`--no-base` → `-NoBase`、`--hidden` → `-Hidden`、`--legend` → `-Legend`、`--no-legend` → `-NoLegend`
-- ブラウザは `-Browser` → `PJPD_BROWSER` → `ARCH_DIAGRAM_BROWSER` → `PJP_ARCH_EDITOR_BROWSER` → Edge → Chrome の順に探索する
-
-## 1 ファイル HTML ビルド (`scripts/build.sh`・`build.ps1`)
-
-ネットワークの無い環境へ 1 ファイルの HTML として渡したいときだけ使う (通常は GitHub Pages 公開サイトで手元 JSON を読み込む)。組んだ HTML は OSS repo の `examples/*.json` を全部見本として持つので、見本を選んでもネットに出ない:
+ネットワークの無い環境へ 1 ファイルの HTML として渡したいときだけ使う (通常は GitHub Pages 公開サイトで手元 JSON を読み込む)。出力先を省略すると JSON の隣の `<名前>.html` に書き出し、組んだ HTML は OSS repo の `examples/*.json` (日英の見本すべて) を内蔵するため見本を選んでもネットに出ない:
 
 ```sh
-"${OSS_DIR}/scripts/build.sh" <図>.json [<出力>.html]
+# Linux / macOS / WSL (※ パスは絶対パスで渡す)
+go -C "${OSS_DIR}" tool build <図>.json [<出力>.html]
 ```
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\build.ps1" <図>.json [<出力>.html]
+# Windows (PowerShell 5.1 / 7。※ パスは絶対パスで渡す)
+go -C "$OssDir" tool build <図>.json [<出力>.html]
 ```
 
 詳しくは OSS repo の [`README.ja.md`](https://github.com/pollenjp/pjpd/blob/main/README.ja.md) と [`AGENTS.md`](https://github.com/pollenjp/pjpd/blob/main/AGENTS.md) を参照。
