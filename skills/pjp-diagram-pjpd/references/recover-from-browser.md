@@ -35,9 +35,9 @@ CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key pj
 ## 取り出した図から「変更点を出す」の文を作る
 
 取り出した `state` は今の図。元の図との差分の文が要るなら、`state` を図の JSON として組むのではなく (それだと元の図が
-今の図になる)、OSS repo (`pollenjp/pjpd`) の `scripts/build.sh` で元の図の HTML を組んでから、ヘッドレス Chromium で `diffText()` を呼ぶ:
+今の図になる)、OSS repo (`pollenjp/pjpd`) の `go -C "${OSS_DIR}" tool build <元の図の絶対パス>.json <写しの絶対パス>.html` で元の図の HTML を組んでから、ヘッドレス Chromium で `diffText()` を呼ぶ:
 
-1. 元の図の JSON から `build.sh` で組んだ HTML を写し、`</body>` の前に次の script を差し込む (`state.json` の中身を `STATE` に入れる。`<` はバックスラッシュ・`u003c` の 6 文字に逃がす)
+1. 元の図の JSON から `go -C "${OSS_DIR}" tool build` で組んだ HTML の写しの `</body>` の前に、次の script を差し込む (`state.json` の中身を `STATE` に入れる。`<` はバックスラッシュ・`u003c` の 6 文字に逃がす)
 
    ```html
    <script>
