@@ -68,6 +68,9 @@ metadata:
 - **Codex CLI 向け repo skill の要否確認**:
   - 既定では `.claude/skills/` の重複コピーは作らない（二重管理によるずれを防ぐため）
   - Codex CLI でも repo ローカル skill を使う必要がある場合のみ、単一正本化（例: `.agents/skills/` へ集約して各設定から参照）や同期手段をユーザーへ提案して判断を仰ぐ
+- **skill の自動呼び出しの止め方**:
+  - Claude Code の frontmatter `disable-model-invocation: true` に当たるのは、Codex CLI では skill の `agents/openai.yaml` の `policy.allow_implicit_invocation: false`
+  - `agy` には同じ働きの項目が見当たらない。`agy` に Skill tool は無く、skill は `SKILL.md` を `read_file` で読んで使うので、勝手に読まれて困る手順は description で読む場面を絞る
 
 ### 3. repo ローカルの rules (`.claude/rules/` → `.agents/rules/`)
 
@@ -95,6 +98,7 @@ metadata:
 
   - 1 ファイル 24,000 bytes 上限と、本文中の Claude Code 固有表現も点検する
 - **`AGENTS.md` へ統合する**: ルールが少ない・全ファイル共通・Codex CLI にも確実に適用したい場合は、ルートまたは該当サブディレクトリの `AGENTS.md` へ統合して二重管理を避ける
+- Codex CLI には `.claude/rules/` に当たる (指示を読ませる) 仕組みが無い (Codex の rules (`.rules`) はコマンドの許可を決める別物)。Codex でも効かせたいルールは `AGENTS.md` に書く
 
 ### 4. repo ローカルの hooks (`.claude/settings.json` → `.agents/hooks.json` / `.codex/hooks.json`)
 
@@ -107,13 +111,21 @@ metadata:
 
   | 項目 | Claude Code | Antigravity (`agy`) | Codex CLI |
   | --- | --- | --- | --- |
-  | 設定ファイル | `.claude/settings.json` (`hooks.<Event>`) | `.agents/hooks.json` (`<hook名>.<Event>`) | `.codex/hooks.json` (`hooks.<Event>`) |
-  | 入力 JSON | snake_case (`tool_name`, `tool_input`) | camelCase (`toolCall.name`, `toolCall.args`) | snake_case (`tool_name`, `tool_input`) |
-  | 主なツール名 | `Bash`, `Write`, `Edit`, `MultiEdit` | `run_command`, `write_file`, `edit_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content` | `Bash`, `shell`, `exec_command`, `shell_command`, `Write`, `Edit` 等 |
-  | `PreToolUse` の許可 / 拒否 | 許可は無出力 exit 0。拒否は `hookSpecificOutput.permissionDecision: "deny"` | 許可も `{"decision":"allow"}` を出力。拒否は `{"decision":"deny","reason":"..."}` | 許可は無出力 exit 0。拒否は `hookSpecificOutput.permissionDecision: "deny"` |
-  | 実行時 cwd | 呼び出し元の作業ディレクトリ | `hooks.json` のあるディレクトリ（`.agents/`）。repo ルート基準の相対パスは `../` 等に注意 | 呼び出し元の作業ディレクトリ |
+  | 設定ファイル | `.claude/settings.json` (`hooks.<Event>`) | `.agents/hooks.json` (`<hook名>.<Event>`) | `.codex/hooks.json` (`hooks.<Event>`)。ユーザー全体は `~/.codex/hooks.json` |
+  | 主なイベント | `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop` など多数 | `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`, `SessionStart` | `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop` (ほかに `SessionStart`, `PermissionRequest`, `PreCompact`, `SubagentStop` など) |
+  | 入力 JSON | snake_case (`tool_name`, `tool_input`) | camelCase (`hookEventName`, `toolCall{id,name,args}`) | snake_case (`tool_name`, `tool_input`, `tool_response`) |
+  | シェルのツール | `Bash` (`tool_input.command`)。PowerShell の tool は `PowerShell` | `run_command` (`args.CommandLine`) | `Bash` (`tool_input.command`。Windows でも `Bash` の名で来て、中身は PowerShell。前の版の名前 `shell`・`exec_command`・`shell_command` も matcher に並べておくと古い版でも当たる) |
+  | 編集のツール | `Write`, `Edit`, `MultiEdit` | `write_file`, `edit_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content` | `apply_patch` (`tool_input.command` にパッチの文。版によって `input`・`patch` の名でも来るので併せて読む。matcher は `Edit`・`Write` の名でも当たる) |
+  | `PreToolUse` の許可 / 拒否 | 許可は無出力 exit 0。拒否は `hookSpecificOutput.permissionDecision: "deny"` | decision を出力する (省くと allow だが、いつも返しておく)。許可は `{"decision":"allow"}`、拒否は `{"decision":"deny","reason":"..."}` | 許可は無出力 exit 0。拒否は `hookSpecificOutput.permissionDecision: "deny"` (exit 2 + stderr でも止まる) |
+  | 文脈に文を差し込む | `hookSpecificOutput.additionalContext` | `PostToolUse` は `overwriteResult` だけで差し込む口が無い。差し込むなら `PreInvocation` の `injectSteps` | `PreToolUse`・`PostToolUse` の `additionalContext` |
+  | `Stop` で続けさせる | `decision: "block"` と `reason` | `decision: "continue"` と `reason` | `decision: "block"` と `reason` |
+  | 複数の hook・失敗時 | 当たる hook を並列に流す。exit 2 は止め、ほかの失敗は通す | キーの名前の順に流し、deny の後ろは呼ばない。不正な出力は記録して通す | 当たる hook を並行に起こす。`PreToolUse` の exit 2 (stderr に理由) は止め、ほかの失敗 (タイムアウト・エラー終了・読めない出力) は通す。Windows では PowerShell が終了コードを 1 に潰すことがあるので、止めるのは JSON の deny で言う |
+  | 信頼 | — | — | hook ごとに中身の hash で信頼を覚え、信頼するまで流れない。足す・中身を変えたら `/hooks` で信頼し直す。repo の `.codex/hooks.json` は信頼した project でしか読まれない |
+  | 実行時 cwd | 呼び出し元の作業ディレクトリ | `hooks.json` のあるディレクトリ（`.agents/`）。repo ルート基準の相対パスは `../` 等に注意 | session の cwd。サブディレクトリから起動されうるので、git の root から引く |
+  | Windows での command | `shell` の欄で選ぶ (`"bash"` は Git Bash、`"powershell"` は PowerShell。Git Bash が無ければ PowerShell)。`args` を書くと shell を通さず実行ファイルを直に起こす | hook の command は Go の `cmd /c` で起こす (PowerShell の書き方は使えない)。command に二重引用符を使えない。`run_command` の tool が打つコマンド (`args.CommandLine`) は PowerShell で流れる | `command` を pwsh に `-NoProfile -Command` で渡す。Windows 向けは `commandWindows` に別に書ける |
 
 - 既存のチェックスクリプトを共有する場合は、入力 JSON と終了・出力形式を変換する薄いアダプタを挟むか、判定ロジックを共通スクリプトへ分離して二重実装を避ける
+- 各エージェントの入出力の形の例と、Windows の `agy`・Codex でも効く command の書き方は `references/hooks.md`。hook を書く・移すときに読む
 
 ## 検証
 

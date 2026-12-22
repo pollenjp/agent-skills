@@ -8,11 +8,11 @@ description: >-
   「今の構成を図にして、どう変えたいかを相談したい」「pJPD で図を作りたい」と言われたとき、ネットワーク図・組織図・呼び出しや依存の木・
   上下の層の図を自動で並べたいとき (layout の tree・tb・roots・layerPos)、ユーザーが
   「## 構成図の変更案」で始まる文や pJPD / arch-diagram-editor / pjp-arch-editor の JSON を貼ってきたとき、
-  読む順・処理の順に沿って構成図を 1 つずつ辿らせたいとき (steps・URL の #step=N・open.sh --step)、
+  読む順・処理の順に沿って構成図を 1 つずつ辿らせたいとき (steps・URL の #step=N・tool open --step)、
   構成図を SVG・PNG に書き出したいとき、before と after を同じ箱が同じ画素に重なる画像にしたいとき
-  (export.sh・export.ps1・frame)、AWS・Google Cloud・Azure などクラウドの構成 (アカウント・VPC・サブネットの入れ子の境界) や
+  (go tool export・frame)、AWS・Google Cloud・Azure などクラウドの構成 (アカウント・VPC・サブネットの入れ子の境界) や
   IAM の権限・policy (許可・拒否・AssumeRole の信頼・暗号化や公開の印) を図にするとき、公式のクラウドのアイコン
-  (AWS Architecture Icons など) を図に使うとき、作った JSON を読み込んだ状態のエディタでブラウザに開くとき (open.sh・open.ps1・
+  (AWS Architecture Icons など) を図に使うとき、作った JSON を読み込んだ状態のエディタでブラウザに開くとき (go tool open・
   URL の #load= / #file=)、GitHub の public な repo に push 済みの構成図 JSON を URL (#gh=) で開く・その URL を
   README や PR に貼って渡すとき、エディタ本体 (pollenjp/pjpd) を直すときにも読む。
   repo の docs の構成図・compose.yaml・deploy の設定・main.go などから箱・グループ・線を起こす
@@ -25,7 +25,7 @@ metadata:
 
 構成図の JSON を作り、公開 OSS エディタ **[pJPD](https://pollenjp.github.io/pjpd/)** (pollenJP Diagram、`pollenjp/pjpd`) でユーザーにマウスで組み替えてもらい、組み替えた結果をもとに将来の構成を相談する。
 
-エディタ本体 (`index.html`)・見本 (`examples/`)・オフライン用 CLI (`scripts/build.sh`・`build.ps1`・`export.sh`・`export.ps1`)・テスト・Nix flake の**唯一の正本 (Single Source of Truth)** は公開 OSS repo **`pollenjp/pjpd`** にある。この skill にはエージェント用の手順・スキーマ要約と、図を読み込んだ状態のエディタを開く script (`${CLAUDE_SKILL_DIR}/scripts/open.sh`・`open.ps1`)・ブラウザの保存から取り出す補助ツール (`go -C ${CLAUDE_SKILL_DIR}/scripts tool recover_from_chrome`) だけを置く。
+エディタ本体 (`index.html`)・見本 (`examples/`)・オフライン用 CLI (`go tool build`・`go tool export`)・テスト (`go tool test`)・Nix flake の**唯一の正本 (Single Source of Truth)** は公開 OSS repo **`pollenjp/pjpd`** にある。この skill にはエージェント用の手順・スキーマ要約と、図を読み込んだ状態のエディタを開く補助ツール (`go -C ${CLAUDE_SKILL_DIR}/scripts tool open`)・ブラウザの保存から取り出す補助ツール (`go -C ${CLAUDE_SKILL_DIR}/scripts tool recover_from_chrome`) だけを置く。
 
 ## 基本の流れ
 
@@ -71,19 +71,20 @@ metadata:
 
 ### (b) 読み込んだ状態の公開エディタを開く (既定)
 
-図の JSON を書いたら、script を 1 つ打つ。JSON を URL に載せ、読み込んだ状態の公開エディタ (`https://pollenjp.github.io/pjpd/`) を既定のブラウザで開く。
+図の JSON を書いたら、純 Go ツールを 1 つ打つ (Linux・macOS・WSL・Windows 共通)。JSON を URL に載せ、読み込んだ状態の公開エディタ (`https://pollenjp.github.io/pjpd/`) を既定のブラウザで開く。
 
 ```sh
-# Linux のデスクトップ・macOS・WSL (WSL は Windows の側の open.ps1 に任せる)
-${CLAUDE_SKILL_DIR}/scripts/open.sh ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
+# Linux のデスクトップ・macOS・WSL
+go -C ${CLAUDE_SKILL_DIR}/scripts tool open ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / 7)
-powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}/scripts/open.ps1" "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
+go -C "${CLAUDE_SKILL_DIR}/scripts" tool open "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
 ```
 
-- 既定は `#load=` (JSON を gzip + base64url にして URL の `#` の後ろに載せる)。`#` の後ろはサーバーへ送られないが、ブラウザの履歴 (同期していればそのアカウント) には URL ごと残る。オプションは `--lang en`・`--step <N>` (手順 N を開いた状態で開く。URL に `&step=N` を付ける)・`--print` (開かずに URL を出す)・`--max-url <字数>` (PowerShell は `-Lang`・`-Step`・`-Print`・`-MaxUrl`)
+- 既定は `#load=` (JSON を gzip + base64url にして URL の `#` の後ろに載せる)。`#` の後ろはサーバーへ送られないが、ブラウザの履歴 (同期していればそのアカウント) には URL ごと残る。オプションは `--lang en`・`--step <N>` (手順 N を開いた状態で開く。URL に `&step=N` を付ける)・`--print` (開かずに URL を出す)・`--max-url <字数>` (OS を問わず同じフラグ名)
+- `go -C` は作業ディレクトリを移すため、JSON のパスは絶対パス (`~/.cache/...`・`$env:LOCALAPPDATA\...`) で渡す
 - `--step` の N は手順のバーと同じ番号: 0 が図の全体、1 が `steps` の 1 つ目、手順の数 M が最後。範囲の外は開かずに止まる (終了コード 2)。相談で「この手順のここ」を見せたいときに使う
 - `#load=` の URL (JSON を埋め込んだリンク) を開く・会話で返すときも、**元の JSON は上の保存先にファイルで必ず持つ**。URL だけ渡して JSON のファイルを持たない・scratchpad にだけ置く、はしない。URL はブラウザの履歴にしか残らず、相談で図を直すときに元のファイルが要り、ユーザーは何日も同じ図に戻るため (script は保存先の外のファイルを渡されると注意を出す。止めはしない)
 - URL が上限 (既定 32,000 字。Windows で既定のブラウザを引けないときは 2,000 字) を超えると、`#file=<手元の絶対パス>` で開く。ブラウザは手元のファイルを勝手に読めないので、ユーザーにこう伝える: **画面の上の帯の「このファイルを読む」を押し、開いたファイル選択で `Alt+N` → `Ctrl+V` → `Enter`** (ボタンがパスをクリップボードに写す。script も写せればクリップボードに入れておく)。ファイル選択は開いた直後にフォルダの一覧に focus があり、`Alt+N` で「ファイル名」の欄に移らないと貼れない。Windows でない手 (Linux は `Ctrl+L`、macOS は `Cmd+Shift+G` で欄に移る) は script の出力とエディタの帯に出る
@@ -91,10 +92,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}/scripts
 - JSON として読めないファイルは開かずに止まる (終了コード 1)。直して打ち直す
 - 開き方・上限の決め方・終了コードの細部は `references/open.md` (困ったときに読む)
 
-**線を整えてから開く (`tb`・`tree`。`lr` でも線が混むとき)**: 開く前に、OSS repo の `export.sh` で「配線を整える」をかけ、関節を図の JSON に書き戻す (下の (b') の取り方。画像も同時にできるので、字が重ならないかをここで見る)。
+**線を整えてから開く (`tb`・`tree`。`lr` でも線が混むとき)**: 開く前に、OSS repo の `go tool export` で「配線を整える」をかけ、関節を図の JSON に書き戻す (下の (b') の取り方。画像も同時にできるので、字が重ならないかをここで見る)。
 
 ```sh
-"${OSS_DIR}/scripts/export.sh" --route --write-json --out ~/.cache/pjp-diagram-pjpd/<id>/img ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
+# Linux・macOS・WSL
+go -C "${OSS_DIR}" tool export --route --write-json --out ~/.cache/pjp-diagram-pjpd/<id>/img ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
+```
+
+```powershell
+# Windows (PowerShell 5.1 / 7)
+go -C "$OssDir" tool export --route --write-json --out "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\img" "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
 ```
 
 - 書き戻すと JSON は `layout: "keep"` (と `tb`・`tree` なら `"direction": "tb"`) になり、箱とグループに座標が入る。2 回目からは何も書き換えない
@@ -126,9 +133,9 @@ JSON に誤りがあれば画面内に誤りの一覧が出る。直して保存
 
 ### (b') オフライン 1 ファイル HTML ビルド / ヘッドレス書き出しが要るとき
 
-ネットワーク無しの環境で 1 ファイル HTML を配布したいとき、またはエージェントがヘッドレスブラウザで SVG・PNG・before/after 比較 (`compare.html` / `compare.gif`) を自動書き出ししたいときは、正本 OSS repo **`pollenjp/pjpd`** の CLI を使う。
+ネットワーク無しの環境で 1 ファイル HTML を配布したいとき、またはエージェントがヘッドレスブラウザで SVG・PNG・before/after 比較 (`compare.html` / `compare.gif`) を自動書き出ししたいときは、正本 OSS repo **`pollenjp/pjpd`** の純 Go CLI (`go tool build`・`go tool export`。Linux・macOS・WSL・Windows 共通フラグ) を使う。
 
-手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。ghq は無くてよい:
+手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。`go -C` は作業ディレクトリを `${OSS_DIR}` に移すため、渡す JSON と出力先 (`--out`・`<出力>.html`) は**絶対パス** (`~/.cache/...`・`"${PWD}/..."`・`"$env:LOCALAPPDATA\..."`・`"$PWD\..."`) で指定する。ghq は無くてよい:
 
 ```sh
 # ghq があれば (打ち直すと最新に更新する)
@@ -141,28 +148,29 @@ git clone https://github.com/pollenjp/pjpd "${OSS_DIR}"
 ```
 
 ```sh
-# 1 ファイル HTML に埋め込んで開く (Linux / macOS / WSL)
-"${OSS_DIR}/scripts/build.sh" ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
+# Linux / macOS / WSL (※ <dir> や JSON は絶対パスで渡す)
+# 1 ファイル HTML に埋め込む (出力省略時は JSON の隣の .html)
+go -C "${OSS_DIR}" tool build ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
 
 # ヘッドレス Chromium で SVG・PNG (2 倍) を書き出す (Chromium が無ければ OSS 側の nix/ devShell へ自動再実行)
-"${OSS_DIR}/scripts/export.sh" --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --out <dir> <図>.json
 # 配線を整えてから描き、整えた関節を図の JSON に書き戻す (冪等)
-"${OSS_DIR}/scripts/export.sh" --route --write-json --out <dir> <図>.json
-"${OSS_DIR}/scripts/export.sh" --layers flow --no-base --hidden dim --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --route --write-json --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --layers flow --no-base --hidden dim --out <dir> <図>.json
 # レイヤーを 1 つだけ: そのレイヤーの配置 (layerPos) で描き、隠した物の分の余白を残さない
-"${OSS_DIR}/scripts/export.sh" --layers jobs --hidden hide --route --out <dir> <図>.json
-"${OSS_DIR}/scripts/export.sh" --align --compare --gif --out <dir> before.json after.json
+go -C "${OSS_DIR}" tool export --layers jobs --hidden hide --route --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --align --compare --gif --out <dir> before.json after.json
 # 凡例を画像の下に入れる・入れない (どちらも無ければ図の legend に従う)
-"${OSS_DIR}/scripts/export.sh" --legend --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --legend --out <dir> <図>.json
 ```
 
 ```powershell
-# Windows (PowerShell 5.1 / 7)
+# Windows (PowerShell 5.1 / 7。フラグは Linux / macOS と共通、Edge / Chrome を自動検出。※ <dir> や JSON は絶対パスで渡す)
 $OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'   # ghq があれば
 # ghq が無ければ: git clone https://github.com/pollenjp/pjpd "$HOME\src\pjpd"; $OssDir = "$HOME\src\pjpd"
-powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\build.ps1" "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
-powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" -Align -Compare -Out <dir> before.json after.json
-powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1" -Route -WriteJson -Out <dir> <図>.json
+go -C "$OssDir" tool build "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
+go -C "$OssDir" tool export --align --compare --out <dir> before.json after.json
+go -C "$OssDir" tool export --route --write-json --out <dir> <図>.json
 ```
 
 引数・`frame` の位置揃え・レイヤー指定・`--route`・`--write-json`・`--hidden hide`・`--legend` / `--no-legend`・`compare.html` の詳細は `references/export.md` (使うときに読む)。
@@ -192,6 +200,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$OssDir\scripts\export.ps1"
 
 - **エディタ本体・CLI・見本・テストの正本**: public OSS repo **`pollenjp/pjpd`** (`https://github.com/pollenjp/pjpd`)。修正・機能追加・テスト実行はそちらの repo で行う (設計とテスト手順は向こうの `AGENTS.md` を参照)
 - **public repo の注意**: `pollenjp/pjpd` は public な repo。案件の機密情報・社名・個人環境固有の文脈・社内のチケットの ID や URL をコード・見本・文書・commit・PR に絶対に書かない (見本の図は架空の構成で作る)
-- **この skill の補助ツール (`open.sh`・`open.ps1`・`cmd/recover_from_chrome`・`cmd/check_json`) を直したとき**: この skill を置いた repo の root で `CGO_ENABLED=0 go -C skills/pjp-diagram-pjpd/scripts test ./...` を流して通過を確かめる (open.ps1 の分は `pwsh` が PATH にあるときだけ流れる。`references/open.md` の「テスト」)
+- **この skill の補助ツール (`cmd/open`・`cmd/recover_from_chrome`) を直したとき**: この skill を置いた repo の root で `CGO_ENABLED=0 go -C skills/pjp-diagram-pjpd/scripts test ./...` を流して通過を確かめる (`references/open.md` の「テスト」)
 
 > references/ の文書の中の変数 CLAUDE_SKILL_DIR (`$` と波括弧 `{}` で囲んだ形) は、この skill のディレクトリ `${CLAUDE_SKILL_DIR}` を指す (references/ の文書は置き換えずに配っている)。
