@@ -1,10 +1,8 @@
 ---
 name: pjp-drawio
-description: draw.io / diagrams.net で図を描く・直す・書き出すときに使う。`.drawio` を
-  新規に書くとき、ネットワーク構成図・アーキテクチャ図・構成図などを drawio で作るよう
-  頼まれたとき、`drawio/` ディレクトリを用意するとき、図を SVG / PNG へ出力するときに読む。
-  Nix flake での実行環境（drawio 本体・仮想ディスプレイ・日本語フォント）、ファイル構成と
-  出力先、白背景などの規約、headless 特有のハマりどころを含む
+description: >-
+  draw.io / diagrams.net で図を描く・直す・書き出すときに使う。`.drawio` を書く・直すとき、ネットワーク構成図・アーキテクチャ図・構成図などを drawio で
+  作るよう頼まれたとき、`drawio/` ディレクトリを用意するとき、図を SVG / PNG へ書き出すときに読む
 metadata:
   pjp-pack: diagram
 ---

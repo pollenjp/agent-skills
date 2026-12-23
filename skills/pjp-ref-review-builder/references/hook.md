@@ -50,9 +50,12 @@ go -C <skills>/<skill>/scripts tool pr_gate hook-config --agent claude          
 - Claude Code は project の `.claude/settings.json` (commit する設定) に書く。`.claude/settings.local.json` (人ごとの設定) には書かない
 - 登録の command は手で書き直さない。Claude Code は hook の終了コード 2 を「止める」と読む。`go -C <dir> tool pr_gate hook` を素で書くと、
   script の無い commit (skill を足す前の commit への checkout・bisect・rebase の途中) では `go` が非 0 で落ちうる。出す command は、
-  `cmd/pr_gate/main.go` が無い・`go` が動かないときは何もせずに通し、`pr_gate` が落ちたら 1 にする。`go` が動くかの確かめ
+  `cmd/pr_gate/main.go` が無い・`go` が動かないときは何もせずに通し、`pr_gate` が落ちたら 1 にする。hook はコマンドを流すたびに
+  起きるので、command の頭で入力の字だけを見て、`gh` (後ろが英数字でないもの) か、`create`・`new`・`ready` のどちらかが無ければ、`go` を
+  起こさずに通す (`go version` と `go tool` の起動は合わせて 150 ms ほどかかり、頭の確かめは 10 ms ほど)。字だけを見るので、
+  `g"h" pr create` のように引用符で割った綴りと、入力の JSON で英字を `\u0067` のように書いたものは通る。`go` が動くかの確かめ
   (`go version`) は、hook の入力 (stdin) を読ませず、出力も捨てる
-- 前の版の `hook-config` で書いた登録 (`go` が動くかを確かめない形・旧 Python 版の形) は、`check-hook` が NG を出す。
+- 前の版の `hook-config` で書いた登録 (いつも `go` を起こす形・`go` が動くかを確かめない形・旧 Python 版の形) は、`check-hook` が NG を出す。
   `hook-config --write` で書き直す
 
 出す command の形 (`<path>` は、上の数え方で見た `<skills>/<skill>/scripts` のパス。timeout は 30 秒):
@@ -61,33 +64,33 @@ go -C <skills>/<skill>/scripts tool pr_gate hook-config --agent claude          
   流すコマンドも見る。入力は Bash と同じ `tool_input.command`)
 
   ```sh
-  d="$CLAUDE_PROJECT_DIR"/<path>; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; go version </dev/null >/dev/null 2>&1 || exit 0; go -C "$d" tool pr_gate hook --agent claude || exit 1
+  i=$(cat 2>/dev/null); case $i in *[gG][hH][!a-zA-Z0-9_]*) ;; *) exit 0 ;; esac; case $i in *create*|*new*|*ready*) ;; *) exit 0 ;; esac; d="$CLAUDE_PROJECT_DIR"/<path>; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; go version </dev/null >/dev/null 2>&1 || exit 0; printf '%s' "$i" | go -C "$d" tool pr_gate hook --agent claude || exit 1
   ```
 
 - Codex CLI: `.codex/hooks.json` の `hooks.PreToolUse` に、matcher `Bash|shell|exec_command|shell_command` で
 
   ```sh
-  d="$(git rev-parse --show-toplevel 2>/dev/null)"/<path>; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; go version </dev/null >/dev/null 2>&1 || exit 0; go -C "$d" tool pr_gate hook --agent codex || exit 0
+  i=$(cat 2>/dev/null); case $i in *[gG][hH][!a-zA-Z0-9_]*) ;; *) exit 0 ;; esac; case $i in *create*|*new*|*ready*) ;; *) exit 0 ;; esac; d="$(git rev-parse --show-toplevel 2>/dev/null)"/<path>; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; go version </dev/null >/dev/null 2>&1 || exit 0; printf '%s' "$i" | go -C "$d" tool pr_gate hook --agent codex || exit 0
   ```
 
 - Antigravity: `.agents/hooks.json` の `<skill>.PreToolUse` に、matcher `run_command` で。agy は `.agents/` を cwd にして hook を
   流すので、パスはそこから数える (`../.claude/skills/…` のように `../` で始まる)
 
   ```sh
-  d=<path>; [ -f "$d/cmd/pr_gate/main.go" ] || { echo '{"decision":"allow"}'; exit 0; }; go version </dev/null >/dev/null 2>&1 || { echo '{"decision":"allow"}'; exit 0; }; go -C "$d" tool pr_gate hook --agent agy || echo '{"decision":"allow"}'
+  i=$(cat 2>/dev/null); case $i in *[gG][hH][!a-zA-Z0-9_]*) ;; *) echo '{"decision":"allow"}'; exit 0 ;; esac; case $i in *create*|*new*|*ready*) ;; *) echo '{"decision":"allow"}'; exit 0 ;; esac; d=<path>; [ -f "$d/cmd/pr_gate/main.go" ] || { echo '{"decision":"allow"}'; exit 0; }; go version </dev/null >/dev/null 2>&1 || { echo '{"decision":"allow"}'; exit 0; }; printf '%s' "$i" | go -C "$d" tool pr_gate hook --agent agy || echo '{"decision":"allow"}'
   ```
 
 - hook の `if` (permission の書き方でコマンドを絞る欄) は使わない。版によっては無く、絞り方も `pr_gate` の見分け (引用符・heredoc・
-  `bash -c`・`cd`) より粗い。`pr_gate` は gh pr でないコマンドをすぐ通す (2 回目以降は Go のビルドキャッシュで高速に起動する)
+  `bash -c`・`cd`) より粗い。gh pr でありえないコマンドは、登録の command の頭がすぐ通す
 - `$CLAUDE_PROJECT_DIR` は Claude Code を起こした project のディレクトリ。会話が別の repo で gh を打っても、`pr_gate` はコマンドの
   cwd (と `cd` の先) の repo がこの repo でなければ通す
 - Codex は、足した hook (と中身を変えた hook) を信頼するまで流さないことがある。`/hooks` で信頼する
-- 3 つの agent の hook のほかの違い (入力の形・ツールの名前) は `pjp-repo-multi-agent` の hooks の節
+- 3 つの agent の hook のほかの違い (入力の形・ツールの名前) は `pjp-repo-multi-agent` の `references/hooks.md`
 - Windows: command は POSIX の shell の書き方。hook を PowerShell や `cmd /c` で流す agent では読めずに落ち、止めない (Claude Code
   は Git Bash があれば、PowerShell tool の呼び出しの hook も Git Bash で流す)。Go (`go.exe`) が PATH にあれば Windows でもそのまま門が
   効き、Go を入れていないホストでは command は黙って通す
 - PowerShell tool のコマンドも sh の字句として読む (`;`・`|`・`&`・引用符はそのまま読める)。PowerShell にしか無い書き方 (行を
-  継ぐ `` ` ``・here-string) では見誤ることがある
+  継ぐ `` ` ``・here-string・引用符の無い `C:\tools\gh.exe`) では見誤ることがある
 - matcher の当たり方は agent の決まりに従う。Claude Code は、`*`・空・省略は全部、英数字・`_`・`-`・空白・`,`・`|` だけなら
   `|` か `,` で区切った名前の完全一致、ほかは JavaScript の正規表現で名前のどこかに当てる。Codex は shell のコマンドも
   `exec_command` も `Bash` として当てる (hook-config が並べるほかの名前は、前の版の名前)
@@ -99,7 +102,7 @@ go -C <skills>/<skill>/scripts tool pr_gate hook-config --agent claude          
 流し、`gh pr create` を止め、`REF_REVIEW_SKIP='…' gh pr create` と `ls` を通すかを見る。印のある HEAD でも、止める側を確かめる
 (印を見ないで流す)。matcher が当たらないと hook が起きず、登録のパスが違うとファイルが見つからず、どちらも黙って通るので、
 ここで見つける。続けて、PATH の頭に 0 でない値で終わる `go` (と `python3`) の stub を置いて流し、`gh pr create` を黙って通すか
-(Claude Code・Codex は終了コード 0 で何も出さない、agy は allow だけ) を見る。
+(Claude Code・Codex は終了コード 0 で何も出さない、agy は allow だけ) を見る。最後に、`ls` で `go` を起こさないかを見る。
 
 ```sh
 scripts_dir=<skills>/<skill>/scripts

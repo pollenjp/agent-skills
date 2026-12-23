@@ -2,7 +2,7 @@
 
 # 読み込んだ状態のエディタを開く (`go -C @SKILL_DIR@/scripts tool open`) の細部
 
-SKILL.md の (b) から、困ったときに読む。本体は純 Go (`CGO_ENABLED=0`・標準ライブラリのみ) の `cmd/open` (`@SKILL_DIR@/scripts/cmd/open/main.go` と `@SKILL_DIR@/scripts/internal/open/`) で、Linux・macOS・WSL・Windows (Bash / PowerShell) 共通のコマンドとフラグで動く。
+SKILL.md の (b) から、次のときに読む: ブラウザが開かない・終了コードが 0 でない・`#file=` の URL が出た・画面の無いマシン (SSH 先など) で打つ・URL の上限や開き方を変えたい・`#gh=` の URL を組む。本体は `@SKILL_DIR@/scripts/cmd/open/main.go` と `@SKILL_DIR@/scripts/internal/open/` (純 Go。コマンドとフラグはどの OS でも同じ)。
 
 ## URL の形 (エディタとの約束)
 
@@ -31,8 +31,7 @@ SKILL.md の (b) から、困ったときに読む。本体は純 Go (`CGO_ENABL
   「受け取った図で開く」か「前の編集を続ける」かを聞かれたときは、その選択を待つ (前の編集を続けるなら、その編集にその手順が
   あるときだけ移る)。ツールは N が 0 から図の `steps` の数の外なら開かずに止まる (終了コード 2。エディタも範囲の外はエラーにする)。
   `&step=N` も URL の長さに数える
-- `#load=` の URL は図の写しで、元にならない。元の JSON は保存先 (`~/.cache/pjp-diagram-pjpd/<id>/<id>.json`、Windows は
-  `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.json`) にファイルで持つ。`open` は、保存先の外のファイル
+- `#load=` の URL は図の写しで、元にならない (元の JSON は SKILL.md の (a) の保存先に持つ)。`open` は、保存先の外のファイル
   (scratchpad など) を渡されると stderr に「注意: … は保存先 … の外にあります」と出す (止めはしない。Windows 側は WSL から渡る
   `\\wsl.localhost\…\.cache\pjp-diagram-pjpd\…` も保存先と見る)
 - 図の JSON のトップに `editor` が無いと、`open` は stderr に「注意: … のトップに editor がありません。先頭に "editor": {…} を足してください」と
@@ -55,13 +54,12 @@ URL を組んでリンクとして渡す (README・PR・会話)。
   URL はそのままでも `encodeURIComponent` してもよい。末尾の `?plain=1`・`#L10` は無視される。短い形では空白などを `%20` のように書く
 - `<ref>` は branch・tag・commit の SHA。`HEAD` は既定の branch、`feature/x` のような `/` を含む branch もそのまま (raw.githubusercontent.com が解く)
 - エディタの中では「JSON を読む」の窓の「GitHub の URL」の欄 → 「GitHub から開く」(か `Enter`)。誤りのときは URL が欄に残る
-- 取りに行くのは `https://raw.githubusercontent.com/…` だけ (cookie も referrer も送らない)。ほかの host・`api.github.com`・gist・`..` を含む
+- 取りに行くのは `https://raw.githubusercontent.com/…` だけ (図のデータも cookie も referrer も送らない)。ほかの host・`api.github.com`・gist・`..` を含む
   URL は取りに行く前に断る。token・OAuth は扱わないので、private な repo のファイルは読めない (GitHub は無いファイルと同じ 404 を返し、
   エディタは「読めるのは public な repo のファイルだけ」と出す)。private な repo の図は、手元のファイルにして `#load=` で開く
 - push の直後は、raw.githubusercontent.com のキャッシュ (5 分ほど) で前の版が出ることがある。すぐ今の版を見せるなら `<ref>` に commit の SHA を置く
 - 開いた図は `#load=` と同じ扱い: 新しい図として開き、同じ `id` の編集がブラウザに残っていれば帯で「受け取った図で開く」か「前の編集を
   続ける」かを聞く。`&step=N` もそのあとに効く
-- 図は public になるので、案件の名前・社内の構成を書いた図には使わない
 
 ## 開き方と上限の既定
 

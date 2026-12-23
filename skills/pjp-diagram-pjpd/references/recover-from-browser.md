@@ -21,15 +21,13 @@ Chrome は `localStorage` を leveldb に書き、書いたばかりの分は `.
 LDB="/mnt/c/Users/<Windows の名前>/AppData/Local/Google/Chrome/User Data/Default/Local Storage/leveldb"
 CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --list                                  # キーと保存した日時
 CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key <id> --state-only > state.json    # 新→旧プレフィックスの順で解決
-CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key pjpd:<id> --state-only > state.json
-CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key arch-diagram-editor:<id> --state-only > state.json
-CGO_ENABLED=0 go -C @SKILL_DIR@/scripts tool recover_from_chrome "$LDB" --key pjp-arch-editor:<id> --state-only > state.json
 ```
 
-- `--key` にプレフィックス無しの `<id>` を渡すと、`pjpd:<id>` → `arch-diagram-editor:<id>` → `pjp-arch-editor:<id>` の順で探す。複数に同じ `<id>` が残っているときに旧側を取りたい場合は `arch-diagram-editor:<id>` や `pjp-arch-editor:<id>` と明示する
+- `--key` にプレフィックス無しの `<id>` を渡すと、`pjpd:<id>` → `arch-diagram-editor:<id>` → `pjp-arch-editor:<id>` の順で探す。複数に同じ `<id>` が残っているときに旧側を取りたい場合は `--key arch-diagram-editor:<id>` や `--key pjp-arch-editor:<id>` と明示する
 - Chrome のプロファイルが Default でなければ `Profile 1` などに読み替える (`chrome://version` の「プロフィール パス」)
 - Edge なら `.../Microsoft/Edge/User Data/Default/Local Storage/leveldb`
 - 見つからない (`.ldb` に移った) ときは、ユーザーに「JSON を出す」を貼ってもらう
+- 保存の値は `{"v": 2, "base": "<元の図の指紋>", "saved": "<ISO 日時>", "state": {groups, nodes, edges, layers, steps}}`。`--state-only` はこの `state` だけを出す。レイヤーの表示状態は `:view`、言語の設定は `pjpd:lang` に別に保存する
 - 内部形式: キーは `_<origin>` (`_https://pollenjp.github.io`・`_file://` 等) + `0x00` + 中身、値も中身。中身は頭の 1 バイトが 0 なら UTF-16LE、1 なら Latin-1 (日本語を含むと UTF-16LE)。`.log` は 32KB の block に 7 バイトの頭のレコードが並び、大きい値は block をまたいで割れる (script はつないで読む)。Chromium 151 で確かめた形で、Chrome の版で変わりうる
 
 ## 取り出した図から「変更点を出す」の文を作る

@@ -135,6 +135,8 @@ func TestPrGateDeny(t *testing.T) {
 		rc := newRepoCase(t)
 		commands := []string{
 			"gh pr create --fill",
+			"GH pr create",
+			"Gh.exe pr create",
 			"gh pr new",
 			"gh pr ready",
 			"git push -u origin HEAD && gh pr create --draft",
@@ -474,6 +476,25 @@ func TestPrGateFailOpen(t *testing.T) {
 	})
 }
 
+// registeredCommand は、hook-config --write が書いた設定から、登録した command を取り出す。
+func registeredCommand(t *testing.T, path, agent string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data map[string]any
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatal(err)
+	}
+	top := "hooks"
+	if agent == "agy" {
+		top = demoSkill
+	}
+	entry := data[top].(map[string]any)["PreToolUse"].([]any)[0].(map[string]any)
+	return entry["hooks"].([]any)[0].(map[string]any)["command"].(string)
+}
+
 func TestPrGateHookConfig(t *testing.T) {
 	t.Parallel()
 
@@ -799,6 +820,124 @@ func TestPrGateHookConfig(t *testing.T) {
 			if p.code != 1 || !strings.Contains(p.combined(), "NG  go が動かないホストで gh pr create") {
 				t.Fatalf("agent=%s expected NG without go probe:\n%s", tc.agent, p.combined())
 			}
+		}
+	})
+
+	t.Run("registered_command_starts_go_only_when_it_may_be_gated", func(t *testing.T) {
+		t.Parallel()
+		rc := newRepoCase(t)
+		// go の代わりに、呼ばれたら印のファイルを作って落ちる stub を PATH の頭に置く
+		stubDir := t.TempDir()
+		called := filepath.Join(stubDir, "called")
+		stub := "#!/bin/sh\n: >'" + called + "'\nexit 49\n"
+		if err := os.WriteFile(filepath.Join(stubDir, "go"), []byte(stub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		// 入力の cwd と transcript のパスには、gh で始まる字 (ghq・github) が入る
+		cwd := "/home/u/ghq/github.com/o/r"
+		long := "cat >x <<'E'\n" + strings.Repeat("abc 日本語 through github\n", 5000) + "E"
+		skipped := []string{"ls -la", "git status", "cat ~/ghq/github.com/o/new.md", "gh pr view 1", "gh run list", long}
+		started := []string{
+			"gh pr create", "gh  -R o/r  pr  new --title x", "/usr/bin/gh pr ready", "gh.exe pr create", "GH.EXE pr create", `"gh" pr create`,
+			"gh \\\n  pr create", "bash -c 'gh pr create'", "echo x; gh\tpr\tcreate",
+		}
+		for _, tc := range []struct{ agent, path string }{
+			{"claude", filepath.Join(rc.repo, ".claude", "settings.json")},
+			{"agy", filepath.Join(rc.repo, ".agents", "hooks.json")},
+			{"codex", filepath.Join(rc.repo, ".codex", "hooks.json")},
+		} {
+			if p := rc.runGate("hook-config", "--agent", tc.agent, "--write", tc.path); p.code != 0 {
+				t.Fatal(p.combined())
+			}
+			command, dir := registeredCommand(t, tc.path, tc.agent), rc.repo
+			if tc.agent == "agy" {
+				dir = filepath.Dir(tc.path)
+			}
+			run := func(line string) (int, string, bool) {
+				_ = os.Remove(called)
+				var payload map[string]any
+				if tc.agent == "agy" {
+					payload = map[string]any{"cwd": cwd, "toolCall": map[string]any{"name": "run_command", "args": map[string]any{"CommandLine": line}}}
+				} else {
+					payload = map[string]any{"cwd": cwd, "transcript_path": cwd + "/s.jsonl", "tool_name": "Bash", "tool_input": map[string]any{"command": line}}
+				}
+				raw, err := json.Marshal(payload)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cmd := exec.Command("sh", "-c", command)
+				cmd.Dir = dir
+				cmd.Env = append(os.Environ(), "PATH="+stubDir+string(os.PathListSeparator)+os.Getenv("PATH"), "CLAUDE_PROJECT_DIR="+rc.repo)
+				cmd.Stdin = bytes.NewReader(raw)
+				out, _ := cmd.Output()
+				_, statErr := os.Stat(called)
+				return cmd.ProcessState.ExitCode(), strings.TrimSpace(string(out)), statErr == nil
+			}
+			wantOut := ""
+			if tc.agent == "agy" {
+				wantOut = `{"decision":"allow"}`
+			}
+			for _, line := range skipped {
+				if code, out, went := run(line); went || code != 0 || out != wantOut {
+					t.Fatalf("agent=%s %.40q: go を起こした=%v code=%d out=%q (go を起こさずに通すはず)", tc.agent, line, went, code, out)
+				}
+			}
+			for _, line := range started {
+				if code, out, went := run(line); !went || code != 0 || out != wantOut {
+					t.Fatalf("agent=%s %.40q: go を起こした=%v code=%d out=%q (pr_gate に確かめさせるはず)", tc.agent, line, went, code, out)
+				}
+			}
+		}
+	})
+
+	t.Run("check_hook_flags_a_registration_that_always_starts_go", func(t *testing.T) {
+		t.Parallel()
+		rc := newRepoCase(t)
+		settings := filepath.Join(rc.repo, ".claude", "settings.json")
+		if p := rc.runGate("hook-config", "--agent", "claude", "--write", settings); p.code != 0 {
+			t.Fatal(p.combined())
+		}
+		p := rc.runGate("check-hook", "--agent", "claude", "--settings", settings)
+		if p.code != 0 || !strings.Contains(p.combined(), "ok  ls では go を起こさない") {
+			t.Fatalf("check-hook failed:\n%s", p.combined())
+		}
+		// 前の版の登録: 頭で入力を読まず、いつも go を起こす
+		raw, _ := os.ReadFile(settings)
+		s := string(raw)
+		head := s[strings.Index(s, "i=$(cat "):strings.Index(s, `d=\"$CLAUDE_PROJECT_DIR`)]
+		old := strings.ReplaceAll(strings.Replace(s, head, "", 1), `printf '%s' \"$i\" | go -C`, "go -C")
+		_ = os.WriteFile(settings, []byte(old), 0o644)
+		p = rc.runGate("check-hook", "--agent", "claude", "--settings", settings)
+		if p.code != 1 || !strings.Contains(p.combined(), "NG  ls で go を起こす") {
+			t.Fatalf("expected NG for the old registration:\n%s", p.combined())
+		}
+	})
+
+	// go を起こさなくても、頭で落ちている・agent の期待する答えを出さない登録は NG
+	t.Run("check_hook_flags_an_early_exit_that_is_not_a_silent_allow", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct{ name, agent, file, old, new, want string }{
+			{"exits_nonzero", "claude", ".claude/settings.json", "*) exit 0 ;; esac; case", "*) exit 2 ;; esac; case", "終了コード 2"},
+			{"writes_to_stderr", "codex", ".codex/hooks.json", "*) exit 0 ;; esac; case", "*) echo x >&2; exit 0 ;; esac; case", `エラー "x"`},
+			{"agy_without_the_answer", "agy", ".agents/hooks.json", `*) echo '{\"decision\":\"allow\"}'; exit 0 ;; esac; case`, "*) exit 0 ;; esac; case", `出力 ""`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
+				rc := newRepoCase(t)
+				settings := filepath.Join(rc.repo, filepath.FromSlash(tc.file))
+				if p := rc.runGate("hook-config", "--agent", tc.agent, "--write", settings); p.code != 0 {
+					t.Fatal(p.combined())
+				}
+				raw, _ := os.ReadFile(settings)
+				if strings.Count(string(raw), tc.old) != 1 {
+					t.Fatalf("登録に %q が 1 つ無い:\n%s", tc.old, raw)
+				}
+				_ = os.WriteFile(settings, []byte(strings.Replace(string(raw), tc.old, tc.new, 1)), 0o644)
+				p := rc.runGate("check-hook", "--agent", tc.agent, "--settings", settings)
+				if p.code != 1 || !strings.Contains(p.combined(), "NG  ls を黙って通さない") || !strings.Contains(p.combined(), tc.want) {
+					t.Fatalf("code=%d (ほしいのは 1 と NG と %q):\n%s", p.code, tc.want, p.combined())
+				}
+			})
 		}
 	})
 

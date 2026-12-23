@@ -6,25 +6,41 @@
 [`docs/json-format.ja.md`](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md)
 (英語版: `docs/json-format.md`)。この要約は、書くときに迷いやすい所と要点だけを持つ。
 
+## 並べ方 (`layout`) を選ぶ (JSON を書く前に必ず)
+
+図の主な線が何を表すかで選び、`layout` に必ず書く (省くと、座標の無い図はどれも左 → 右の `lr` になる)。「雛形」は、次の「見本 (雛形)」の名前。
+
+| 図の主な線 | 例 | `layout` | 書くこと | 雛形 |
+| --- | --- | --- | --- | --- |
+| 流れ (利用者から奥へ、処理やデータが渡っていく) | Web アプリの構成・データの流れ・リクエストの経路・パイプライン | `lr` | `groups` を流れの順に (1 グループが 1 列) | `webapp` |
+| 層をまたぐ (上が画面の側・下が深い側の層を積む) | 画面 → API → DB の層・レイヤードアーキテクチャ・基盤の積み上げ | `tb` | `groups` を上の層から順に (1 グループが 1 行) | `webapp` を `tb` にする |
+| 流れ + 境界の入れ子 (アカウント › VPC › サブネットの中を処理や権限が渡る) | AWS などクラウドの構成・IAM の権限 | `lr` | `groups` に `parent` で入れ子を、外の境界から順に | `aws-iam` |
+| 包含・分岐 (1 つの親から下へ枝分かれ) | ネットワーク (上流 → ゲートウェイ → スイッチ → 機器)・組織図・呼び出しの木・依存の木 | `tree` | `roots` と、線を親 (`from`) → 子 (`to`) の向きで | `network-site` |
+| 人が並べた配置を保つ・どれも合わない | 「JSON を出す」で貰った図・before / after の組 | `keep` | 全部の箱とグループに `x`・`y` | `webapp-before` / `webapp-after` |
+
+- **迷ったら**: 線をたどると「次の処理へ渡る」なら `lr`、「下に何がぶら下がるか」(親がほぼ 1 つ) なら `tree`。層の上下が主で、線は層をまたいで上から下へ降りるだけなら `tb`
+- **観点ごとに並びが合わない** (リクエストの流れと非同期の処理を 1 つの図に重ねるなど): 下の「layerPos (レイヤーごとの配置)」
+- 並べ方ごとの細かい決まり (`tree` の根と線の向きなど) は、下の「layout (自動配置)」
+
 ## 見本 (雛形)
 
-図を一から書かず、図の種類に近い見本を雛形にする (どの種類にどれかは SKILL.md の「並べ方を選ぶ」)。見本の正本は OSS repo の
+図を一から書かず、図の種類に近い見本を雛形にする (どの種類にどれかは上の「並べ方 (`layout`) を選ぶ」)。見本の正本は OSS repo の
 [`examples/`](https://github.com/pollenjp/pjpd/tree/main/examples) で、この skill は写しを持たない (エディタの見本が増えても古くならないように)。
 
 - **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/<名前>.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.json` を読んでもよい
-- **見せる**: 下の表の「開く」の URL (`#gh=`) を渡すと、その見本を読み込んだ公開エディタが開く。エディタの「見本を選ぶ…」でも同じ物が出る
+- **見せる**: `https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/<名前>.json` を渡すと、その見本を読み込んだ公開エディタが開く (`webapp` は既定なので `https://pollenjp.github.io/pjpd/?lang=ja` だけでよい)。エディタの「見本を選ぶ…」でも同じ物が出る
 - 写したら先頭の `editor` (無ければ足す。下の「editor」) は残し、`id`・`title`・`source` を自分の図のものに替える (`id` が見本と同じだと、ブラウザの保存が見本の編集とぶつかる)。見本の箱・語は架空のものなので残さない
 
-| 名前 | `layout` | どんな図か・何の雛形か | 開く |
-| --- | --- | --- | --- |
-| `webapp` | `lr` | 架空の Web アプリの基本 (9 箱・3 グループ)。流れの図 (`lr`) と層の図 (`tb` にする) の雛形。**ページに入っている既定**で、図を渡さずに開くとこれが出る | [開く](https://pollenjp.github.io/pjpd/?lang=ja) |
-| `aws-iam` | `lr` | 架空の AWS アカウント。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループ (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類 (`edgeKinds`) とレイヤー、ポリシーを `code` の形式の説明 (`detail`)、AssumeRole から S3 の読み取りまでを手順で持つ。凡例を出す (`legend`)。アイコンは自作の簡単な図形。**AWS などクラウドの構成・IAM の権限の図の雛形** | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/aws-iam.json) |
-| `network-site` | `tree` | 架空の拠点のネットワーク。`roots` に上流と VPN の出先、VLAN をグループ、ポートを線のラベル、アドレスを `detail`、物理の配線と VPN で届く先をレイヤーで分ける。**ネットワーク図・木の形の図の雛形** | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/network-site.json) |
-| `webapp-layers` | `lr` | 権限・データの流れ・API 呼び出しの 3 レイヤーを重ねた図。観点を切り替える図の雛形 | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-layers.json) |
-| `ecommerce-layers` | `lr` | EC プラットフォーム (13 箱・4 グループ・21 線・4 レイヤー)。`detail` のテキストと HTML (スクリプトつき) の例もある | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/ecommerce-layers.json) |
-| `webapp-steps` | `lr` | 写真を 1 枚上げる流れを 6 つの手順で辿る図。`steps` の雛形 | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-steps.json) |
-| `webapp-layer-pos` | `keep` | レイヤー「非同期の処理」だけを選ぶと、そのレイヤーの配置に並び替わる図。`layerPos` の雛形 | [開く](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-layer-pos.json) |
-| `webapp-before` / `webapp-after` | `keep` | 変更前・変更後の組 (共通の箱は同じ座標)。before / after を同じ画素に重ねる図の雛形 | [前](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-before.json)・[後](https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/webapp-after.json) |
+| 名前 | `layout` | どんな図か・何の雛形か |
+| --- | --- | --- |
+| `webapp` | `lr` | 架空の Web アプリの基本 (9 箱・3 グループ)。流れの図 (`lr`) と層の図 (`tb` にする) の雛形。**ページに入っている既定**で、図を渡さずに開くとこれが出る |
+| `aws-iam` | `lr` | 架空の AWS アカウント。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループ (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類 (`edgeKinds`) とレイヤー、ポリシーを `code` の形式の説明 (`detail`)、AssumeRole から S3 の読み取りまでを手順で持つ。凡例を出す (`legend`)。アイコンは自作の簡単な図形。**AWS などクラウドの構成・IAM の権限の図の雛形** |
+| `network-site` | `tree` | 架空の拠点のネットワーク。`roots` に上流と VPN の出先、VLAN をグループ、ポートを線のラベル、アドレスを `detail`、物理の配線と VPN で届く先をレイヤーで分ける。**ネットワーク図・木の形の図の雛形** |
+| `webapp-layers` | `lr` | 権限・データの流れ・API 呼び出しの 3 レイヤーを重ねた図。観点を切り替える図の雛形 |
+| `ecommerce-layers` | `lr` | EC プラットフォーム (13 箱・4 グループ・21 線・4 レイヤー)。`detail` のテキストと HTML (スクリプトつき) の例もある |
+| `webapp-steps` | `lr` | 写真を 1 枚上げる流れを 6 つの手順で辿る図。`steps` の雛形 |
+| `webapp-layer-pos` | `keep` | レイヤー「非同期の処理」だけを選ぶと、そのレイヤーの配置に並び替わる図。`layerPos` の雛形 |
+| `webapp-before` / `webapp-after` | `keep` | 変更前・変更後の組 (共通の箱は同じ座標)。before / after を同じ画素に重ねる図の雛形 |
 
 ## 形の例
 
@@ -74,7 +90,7 @@
 | `layers` | 任意 | ノード・線を観点ごとに分けるレイヤー定義の配列 `[{"id", "label", "color"?}]` (下の「layers」) |
 | `steps` | 任意 | 図を 1 つずつ辿る手順の配列 `[{"id", "title"?, "text"?, "nodes"?, "edges"?}]` (下の「steps」) |
 | `frame` | 任意 | 画像に書き出す範囲 `{"x", "y", "w", "h"}` (`w > 0`・`h > 0`、整数推奨)。省くと中身 (箱・グループ・関節) の外接矩形 + 余白 30 を、線のラベルが切れる所だけ広げたもの |
-| `layout` | 推奨 | `"lr"` (グループを列にして左→右)・`"tb"` (グループを行にして上→下)・`"tree"` (線を根から下へたどる)・`"keep"` (書いた座標のまま)。省くと全箱・全グループに `x`・`y` があれば `keep`、無ければ `lr` なので、自動で並べる図は必ず書く (下の「layout」) |
+| `layout` | 推奨 | `"lr"`・`"tb"`・`"tree"`・`"keep"` (上の「並べ方 (`layout`) を選ぶ」)。省くと全箱・全グループに `x`・`y` があれば `keep`、無ければ `lr` なので、自動で並べる図は必ず書く |
 | `roots` | 任意 | `"tree"` の根の箱の `id` の配列。この順に木を左から並べる。省くと、どの線にも指されていない箱が全部根 |
 | `direction` | 書かない | 線が主に向かう向き `"lr"` か `"tb"` で、「配線を整える」が従う。省くと `tb`・`tree` は `"tb"`、ほかは `"lr"`。「JSON を出す」と `--route --write-json` が `keep` にするときに書くので、貰った JSON にあれば残す |
 | `groups`・`nodes`・`edges` | `nodes` は必須 | 下の表 |
@@ -149,7 +165,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## layout (自動配置)
 
-座標を書かずに、図に合う並べ方を選ぶ (選び方は SKILL.md の「並べ方を選ぶ」)。正本は OSS repo の [`docs/json-format.ja.md` の「自動配置」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#自動配置-layout)。
+座標を書かずに、図に合う並べ方を選ぶ (選び方は上の「並べ方 (`layout`) を選ぶ」)。正本は OSS repo の [`docs/json-format.ja.md` の「自動配置」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#自動配置-layout)。
 
 | `layout` | 置き方 |
 | --- | --- |
@@ -160,11 +176,11 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 - `lr`・`tb`: 利用者 → 入口 → 層 → データ、の順に書くと読みやすい
 - **`tree` の木の作り方**:
-  - 線は親 (`from`、上) → 子 (`to`、下) に書く。根は `roots`、無ければどの線にも指されていない箱が全部根
+  - 線は親 (`from`、上) → 子 (`to`、下) に書く。矢印も親 → 子に向くので、実際の流れが逆向きならラベルで補う。根は `roots`、無ければどの線にも指されていない箱が全部根
   - 箱は、たどり着く親のうち最も深い箱にぶら下がる (段を飛ばす線は箱を引き上げない)。輪は戻ってきた所で切る
   - 根からたどり着かない箱は、自分の線が指す置き済みの箱にぶら下がる (子 → 親に書いた線)。それでも残れば別の木になる
-  - 外から入る箱 (VPN の出先など、観点のレイヤーの線しか持たない箱) は `roots` に入れる。入れないと木の下の段に回る
-  - たどる線は、レイヤーの無い線が先、次に `layers` の順。重ねる観点 (VPN・監視など) の線は木の形を変えない
+  - 外から入る箱 (VPN で入る出先の端末・別の拠点など。観点のレイヤーの線しか持たない箱も) は `roots` に入れる。入れないと木の下の段に回る
+  - たどる線は、レイヤーの無い線が先、次に `layers` の順。重ねる観点 (VPN・監視・権限など) の線は `layers` に入れる (入れれば木の形は変わらない)
   - 子どうし・木どうしは `nodes` の順に並ぶ
   - グループは 1 つの塊として並び、中の箱はグループの中で小さな木になる。塊からぶら下がる物は塊の下に並ぶので、塊の間の線は上へ向かうこともある
 - **入れ子のグループ** (`parent`): どの並べ方も、内側のグループから順に外へ並べる (上の「入れ子のグループ」)
@@ -208,19 +224,15 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 - **`"html"`**: 見出し・箇条書き・表・`<code>`・リンクの文字で整えたいときに使う。`allow-popups` (と `allow-popups-to-escape-sandbox`) だけを持つ sandbox の iframe + CSP の中だけに出す (エディタには触れない)
   - 見た目は `<style>` か `style` 属性で書く。画像は `data:` の URL か `<svg>` を埋め込む
   - **リンク**: 絶対の `http://`・`https://`・`mailto:` の `<a href>` は、押せば新しいタブで開く (エディタが `target="_blank"`・`rel="noopener noreferrer"` を付け、開いた先に opener と referrer を渡さない)。ほかの先 (相対パス・`#…`・`javascript:`・`data:` など) は外し、文字と元の先 (tooltip) だけ残る。リンクの文字と行き先は違いうる (ブラウザの下の端に出るアドレスで確かめる)
-  - **スクリプト** (`<script>`・`onclick` などの `on…` 属性): 既定では止める。スクリプトを含む説明は、欄の上に **「スクリプトを実行する」(Run scripts)** のボタンと、動かすと何ができてしまうかの注意が出る。見る人が押したときだけ、枠を `allow-scripts` と CSP の `script-src 'unsafe-inline'` を足して作り直し、埋め込みのスクリプトと `on…` 属性が動く (`allow-same-origin`・`unsafe-eval` は付けないので、図・ページの保存・ほかの箱には触れない)
-    - 許可はこのブラウザの `localStorage` に、図の名前 (`id`、無ければ `title`) と本文の SHA-256 ごとに覚える。本文を 1 字でも変える・形式を変える・箱を消すと消え、Undo でも戻らない。**「スクリプトを止める」** で取り消せる (同じ説明を開いたほかのタブでも止まる)
-    - **JSON では許可できない**: `"allowScripts": true` のような欄は形式に無く、読み込むときに捨てる。「JSON を出す」にも許可は入らない。Claude が書く図で動かしたいときは、見る人が自分で押す必要があることを伝える
-    - 動かしても外からは何も読めない (`fetch`・`XMLHttpRequest`・WebSocket・画像・フォント・`<script src>`・CSS・worker・フォーム)。`<script src>`・import map・`<noscript>` は抜かれ、`javascript:` のリンク・フォームの送信・`alert()`・`confirm()`・`prompt()` は効かない (ボタンの click と `input` のイベントで書く)
-    - 止められないもの (Chromium で測った): 枠ごと別のアドレスへ移る (`location = …`)・スクリプトが作る `<link rel="preconnect">`・`dns-prefetch`・`prerender`・入れ子の枠・WebRTC で、枠の中の物と開いたことを外へ送れる。偽の画面 (ログインの欄など) やほかのサイトも出せる。信頼できる説明だけで動かす。画像や「変更点を出す」はスクリプトを動かさない
+  - **スクリプト** (`<script>`・`onclick` などの `on…` 属性): 既定では止まり、見る人が欄の上の **「スクリプトを実行する」(Run scripts)** を押したときだけ動く。JSON では許可できない。入れる・動かしてよいかを聞かれたときは `detail-scripts.md` を読む
   - **効かないもの**: 外の画像やフォントや CSS (`https://…` の `<img>`・`<link>`・`@import`・`url(https://…)`)・フォーム。`<script>` (許可の前)・`<iframe>`・`<object>`・`<embed>`・`<link>`・`<meta>`・`<base>`・`<template>` などは枠に入れる前に抜かれる
 - JSON の文字列なので、改行は `\n`、`"` は `\"` と書く。長い HTML は 1 行に詰めてよい
 - 「JSON を出す」・「JSON を読む」は `detail` と `detailFormat` を残す (既定の `"text"` は省く)。「画像を出す」(SVG / PNG) には説明も 📄 も入れない。「変更点を出す」は説明を足した・消した・変えた (形式を変えた) ことだけを書き、本文は出さない (相談で中身が要るなら「JSON を出す」の JSON をもらう)
 
 ## 線のラベルの置き場所
 
-- ラベルは描く字体で幅を測り (canvas の `measureText`)、線の横に置く。横の区間なら上か下、縦の区間なら右か左 (線と矢じりを隠さない)。箱・ほかのラベル・グループの題・自分の矢じりを避け、置ける位置を区間ごとに両側で探す。どちらにも余地が無いときだけ線の上に置く
-- 「配線を整える」・自動配線の後もラベルが箱に重なる線は、箱の上・下・横を回る経路 (回り道 400px まで) を探し直し、ラベルの入るまっすぐな区間を作る (同じ辺を使う線も一緒にずれることがある)。良くならなければ最初の経路のまま
+- エディタは、箱・ほかのラベル・グループの題・自分の矢じりを避けて、ラベルを線の横に置く (横の区間なら上か下、縦の区間なら右か左。どちらにも余地が無いときだけ線の上)
+- 「配線を整える」・自動配線は、ラベルが箱に重なる線の経路を探し直し (回り道 400px まで)、ラベルの入るまっすぐな区間を作る。同じ辺を使う線も一緒にずれることがある。良くならなければ最初の経路のまま
 - ラベルの長い線は、`pts` を書かずに「配線を整える」へ任せた方が置き場所を見つけやすい。それでも重なるなら、ラベルを短くするか箱の間を空ける
 
 ## layers (レイヤー)
@@ -394,8 +406,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 - 「画像を出す」と OSS repo の `go tool export` が切り出す範囲。PNG は `round(w × 倍率)` × `round(h × 倍率)` の画素になり、同じ `frame`・同じ倍率なら同じ座標の箱が同じ画素に重なる
 - before / after をそろえるときは `go tool export --align a.json b.json` で両方に共通の `frame` を書き込める
 
-## バリデーションと「JSON を出す」・ブラウザ保存
+## バリデーションと「JSON を出す」
 
 - 読み込み時に検証され、誤り (JSON 構文エラー・`nodes` 欠落・重複 `id`・未定義の `kind` / `group` / `from` / `to` / `layers`・不正な `color` / `layout` / `frame`・`keep` の座標不足・`detail` が文字列でない・`detailFormat` が `text` / `html` / `code` でない・`edgeKinds` / `groupKinds` の形 (色・`line`・`width`・印) が違うか線・グループの `kind` がそのキーに無い・`badges` が空の札か色の読めない札を持つ・`icon` が SVG のマークアップでも `data:image/…` の URI でもない (外の URL もここ)・`legend` が真偽値でない・グループの `parent` が無いグループを指すか輪になる・`steps` がオブジェクトの配列でない・手順の `id` が空か重複・`title` / `text` が文字列でない・`nodes` / `edges` が配列でないか知らない箱・線の `id` を指す) は画面内に一覧で表示される
 - **「JSON を出す」**: 先頭の `editor` (上の「editor」。エディタにこの変更が入った版から)・`layout: "keep"` (向きが `tb` なら続けて `"direction": "tb"`) と現在の座標・印・メモ・説明 (`detail`・`detailFormat`)・線の種類 (`edgeKinds` と線の `kind`)・札・アイコン・`legend` (JSON にあれば)・`layers`・`pts`・`layerPos`・`steps` (`edges` の後ろ) を含む JSON を出力する (コピーまたは `.json` ダウンロード)。そのまま次の元の図として読み込める
-- **ブラウザ保存**: `localStorage` の `pjpd:<id>` (旧キー `arch-diagram-editor:<id>`・`pjp-arch-editor:<id>` からフォールバック読込) に `{"v": 2, "base": "<元の図の指紋>", "saved": "<ISO 日時>", "state": {groups, nodes, edges, layers, steps}}` を保存。レイヤー表示状態は `:view`、言語設定は `pjpd:lang` に別保存する

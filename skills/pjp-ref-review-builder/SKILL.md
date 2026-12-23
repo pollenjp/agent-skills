@@ -1,10 +1,9 @@
 ---
 name: pjp-ref-review-builder
 description: >-
-  repo に、PR の diff で変えた名前の参照元 (呼ぶ側) と文字で結ばれた所を review で確かめる repo の skill を作るときに使う。
-  「この repo に参照元と結合を review で確かめる skill を作って」「変える前に参照元を洗う決まりを入れたい」
-  「参照元を並べたコメントをやめたい」「LINT.IfChange の型の印を入れたい」「PR を出す前に参照元の確かめを流したい」と
-  言われたとき。AGENTS.md の段・gh pr create の前に止める hook・片方だけの変更を止める印の検査も一緒に入れる
+  repo に、PR の diff で変えた名前の参照元 (呼ぶ側) と文字で結ばれた所を review で確かめる repo の skill を作るときに使う。「参照元と結合を review で
+  確かめる skill を作って」「変える前に参照元を洗う決まりを入れたい」「参照元を並べたコメントをやめたい」「LINT.IfChange の型の印を入れたい」「PR を出す前に
+  参照元の確かめを流したい」と言われたとき
 metadata:
   pjp-pack: repo
 ---
@@ -135,8 +134,8 @@ go -C <skills>/<skill>/scripts tool check_ifchange --list
 
 - `check-hook` は、登録の matcher がコマンドを流すツールに当たるかを見て、登録した command をそのまま流し、`gh pr create` を
   止めて `REF_REVIEW_SKIP='…' gh pr create` を通すかを見る (matcher が当たらない・登録のパスが違うと黙って通るので、ツールを
-  直に呼ぶだけでは見つからない)。`go` が動かないホストの形でも流し、黙って通すかを見る (前の版の登録はここで NG になるので、
-  `hook-config --write` で書き直す)
+  直に呼ぶだけでは見つからない)。`go` が動かないホストの形でも流し、黙って通すか・`ls` で `go` を起こさないかを見る (前の版の登録は
+  ここで NG になるので、`hook-config --write` で書き直す)
 - AGENTS.md の大きさ (Antigravity は 24,000 bytes・Codex は 32,768 bytes まで)
 - repo の lint と test
 - 最後に、作った skill の手順を今の branch の diff に流して印を付ける (この変更自身が最初の review になる)。印が付けば、

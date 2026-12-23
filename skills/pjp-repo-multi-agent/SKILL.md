@@ -10,138 +10,94 @@ metadata:
 
 # pjp-repo-multi-agent
 
-対象リポジトリの設定・文書・カスタム拡張を点検し、Claude Code・Antigravity (`agy`)・Codex CLI の 3 エージェントいずれで起動しても破綻なく動作する状態へ整備する。既存リポジトリの移行と新規リポジトリの初期整備の両方に対応する。
+対象の repo の設定・文書・拡張を点検し、Claude Code・Antigravity (`agy`)・Codex CLI のどれで起動しても破綻なく動く状態へ整備する。既存の repo の移行にも、新しい repo の初期整備にも使う。
 
 ## 進め方
 
-1. **現状点検（読み取りのみ）**: ファイルを変更せず、下の「点検・整備項目」1〜4 をすべて走査して現状と課題を一覧化する
-2. **変更計画の提示・確認**: 作成・移行・統合・スキップする項目と方針を簡潔に提示し、ユーザーの確認を取る。ユーザーが確認省略を明示している場合は、そのまま 3 へ進む
-3. **整備**: 確認した計画に沿ってファイルの作成・更新を行う
-4. **検証と報告**: 「検証」の全項目を実行し、変更内容・検証結果・残課題を報告する
+1. **現状点検 (読み取りのみ)**: ファイルを変えずに、下の「点検・整備項目」1〜4 をすべて見て、現状と課題を一覧にする
+2. **変更計画の確認**: 作成・移行・統合・スキップする項目と方針を簡潔に示し、ユーザーの確認を取る。確認の省略をユーザーが明示していれば、そのまま 3 へ進む
+3. **整備**: 確認した計画に沿って、ファイルを作る・直す
+4. **検証と報告**: 「検証」の全項目を実行し、「報告形式」のとおり報告する
 
 ## 点検・整備項目
 
 ### 1. 指示書 (`AGENTS.md` / `CLAUDE.md`)
 
-リポジトリルートだけでなく、サブディレクトリ配下の `AGENTS.md`・`CLAUDE.md`・`GEMINI.md` もすべて対象に含める。
+root だけでなく、サブディレクトリの `AGENTS.md`・`CLAUDE.md`・`GEMINI.md` もすべて見る。
 
 - **正本の一本化**:
-  - `CLAUDE.md` のみに本文がある: 本文を同階層の `AGENTS.md` へ移し、`CLAUDE.md` は `@AGENTS.md` の 1 行にする
-  - `AGENTS.md` と `CLAUDE.md` の両方に独立した本文がある: 重複・矛盾を整理して `AGENTS.md` を正本に統合し、`CLAUDE.md` を `@AGENTS.md` に揃える
-  - どちらも無い: 最小限の `AGENTS.md`（リポジトリ概要・主要コマンド・基本規約など実態に沿う内容）と `CLAUDE.md`（`@AGENTS.md`）を作成する
-  - `GEMINI.md` がある: `agy` は `AGENTS.md` と `GEMINI.md` の両方を階層的に読むため、重複・矛盾を確認し、`AGENTS.md` への統合または役割分担を計画に含める
-- **サイズ上限の確認**:
-  - `agy`: 1 ファイルあたり **24,000 bytes** 上限（`@` インクルード展開後。超過分は行境界で切り詰められる。常時適用ルール全体のトークン予算にも収める）
-  - `codex`: 既定 **32,768 bytes** 上限（`project_doc_max_bytes`）
-  - バイト数（`wc -c`）を測り、24,000 bytes を超える・迫る場合は詳細を別文書へ切り出してリンク参照とする
-- **本文の中立化**:
-  - Claude Code 固有の前提表現（`CLAUDE.md` 前提の文言、特定 CLI 専用ツール名や slash command への決め打ち、`~/.claude/` の直書き等）を CLI 非依存の表現へ書き換える
-  - CLI ごとに手順や制約が異なる部分だけ、最小限の差分として併記する
+  - `CLAUDE.md` だけに本文がある: 本文を同じ階層の `AGENTS.md` へ移し、`CLAUDE.md` は `@AGENTS.md` の 1 行にする
+  - `AGENTS.md` と `CLAUDE.md` の両方に独立した本文がある: 重複・矛盾を整理して `AGENTS.md` に統合し、`CLAUDE.md` は `@AGENTS.md` に揃える
+  - `AGENTS.md` だけがある: 同じ階層に、`@AGENTS.md` の 1 行だけの `CLAUDE.md` を置く
+  - どちらも無い: 最小限の `AGENTS.md` (repo の概要・主要コマンド・基本規約など、実態に沿う内容) と `CLAUDE.md` (`@AGENTS.md`) を作る
+  - `GEMINI.md` がある: `agy` は `AGENTS.md` と `GEMINI.md` の両方を階層的に読むので、重複・矛盾を確かめ、`AGENTS.md` への統合か役割分担を計画に含める
+- **サイズ上限の確認**: `wc -c` で測り、24,000 bytes を超える・迫るなら、詳細を別の文書へ切り出してリンクで参照する
+  - `agy`: 1 ファイル **24,000 bytes** (`@` インクルードの展開後。超えた分は行の境で切り詰められる)。常時適用のルール全体のトークン予算にも収める
+  - `codex`: 既定 **32,768 bytes** (`project_doc_max_bytes`)
+- **本文の中立化** (`AGENTS.md`・`SKILL.md` と `references/`・rules に共通):
+  - Claude Code 固有の前提 (`CLAUDE.md` 前提の文言、`Skill tool`・`AskUserQuestion`・`Agent tool` / `run_in_background`・`Bash tool` などのツール名や slash command への決め打ち、`~/.claude/` の直書きなど) を、CLI に依らない表現へ書き換える
+  - CLI ごとに手順や制約が違う部分だけ、最小限の差分として併記する
 
 ### 2. repo ローカルの skill (`.claude/skills/` → `.agents/skills.json`)
 
-`.claude/skills/`・`.agents/skills/`・`.codex/skills/` などの有無を走査する。
+`.claude/skills/`・`.agents/skills/`・`.codex/skills/` などの有無を見る。
 
-- **`.agents/skills.json` の配置・統合**:
-  - `agy` は `.claude/skills/` を自動探索しない。`.claude/skills/` がある場合は、リポジトリルートに `.agents/skills.json` を置いて登録する
-
-    ```json
-    {
-      "entries": [
-        {
-          "path": ".claude/skills"
-        }
-      ]
-    }
-    ```
-
-  - 既存の `.agents/skills.json` がある場合は壊さず、既存の `entries` や `inherits` を保持したまま `".claude/skills"` エントリを重複なく統合する
-  - サブディレクトリに `.claude/skills/` がある場合も、該当階層の `.agents/skills.json` またはルートからの相対パスで参照されるようにする
+- **`.agents/skills.json` の配置・統合**: `agy` は `.claude/skills/` を自動探索しない
+  - `.claude/skills/` があれば、root に `.agents/skills.json` を `{"entries": [{"path": ".claude/skills"}]}` の形で置いて登録する
+  - 既にある `.agents/skills.json` は壊さず、`entries` や `inherits` を残したまま `".claude/skills"` を重複なく足す
+  - サブディレクトリの `.claude/skills/` も、その階層の `.agents/skills.json` か root からの相対パスで参照されるようにする
 - **`SKILL.md` の frontmatter 点検**:
-  - 先頭が `---` で始まり `---` で閉じること（BOM なし・LF 改行）
-  - YAML として妥当で、キーの重複がないこと
-  - `name` がディレクトリ名と一致し、小文字ケバブケースであること
-  - `description` が空でなく、複数行なら `>-` の block scalar を使っていること
-  - frontmatter 内に `---` が混入していないこと、素の文字列中の `: `（マッピング誤認）や ` #` / 行頭 `#`（コメント扱いでの欠落）による破損がないこと
-- **`SKILL.md` 本文（および `references/`）の中立化**:
-  - Claude Code 専用の表現（`Skill tool`・`AskUserQuestion`・`Agent tool` / `run_in_background`・`Bash tool`・`~/.claude/skills/...` 直書き・特定ツール専用前提等）を洗い出し、CLI 非依存の記述または CLI 別併記へ整理する
-- **Codex CLI 向け repo skill の要否確認**:
-  - 既定では `.claude/skills/` の重複コピーは作らない（二重管理によるずれを防ぐため）
-  - Codex CLI でも repo ローカル skill を使う必要がある場合のみ、単一正本化（例: `.agents/skills/` へ集約して各設定から参照）や同期手段をユーザーへ提案して判断を仰ぐ
-- **skill の自動呼び出しの止め方**:
-  - Claude Code の frontmatter `disable-model-invocation: true` に当たるのは、Codex CLI では skill の `agents/openai.yaml` の `policy.allow_implicit_invocation: false`
-  - `agy` には同じ働きの項目が見当たらない。`agy` に Skill tool は無く、skill は `SKILL.md` を `read_file` で読んで使うので、勝手に読まれて困る手順は description で読む場面を絞る
+  - 先頭が `---` で始まり `---` で閉じ (BOM なし・LF 改行)、途中に `---` が混ざらない
+  - YAML として妥当で、キーが重複しない
+  - `name` がディレクトリ名と一致し、小文字のケバブケース
+  - `description` が空でなく、複数行なら `>-` の block scalar
+  - 素の文字列の中の `: ` (マッピングと誤認)・` #`・行頭の `#` (コメント扱いで欠ける) で壊れていない
+- **`SKILL.md` 本文 (と `references/`) の中立化**: 1. の「本文の中立化」のとおり
+- **Codex CLI 向け repo skill の要否**: 既定では `.claude/skills/` の重複コピーを作らない (二重管理でずれる)。Codex CLI でも使う必要がある場合だけ、単一正本化 (例: `.agents/skills/` へ集約して各設定から参照) や同期の手段をユーザーに提案し、判断を仰ぐ
+- **skill の自動呼び出しの止め方**: Claude Code の frontmatter `disable-model-invocation: true` に当たるのは、Codex CLI では skill の `agents/openai.yaml` の `policy.allow_implicit_invocation: false`。`agy` には当たる項目が見当たらず、`SKILL.md` を `read_file` で読んで使う (Skill tool は無い) ので、勝手に読まれて困る手順は description で読む場面を絞る
 
 ### 3. repo ローカルの rules (`.claude/rules/` → `.agents/rules/`)
 
-`.claude/rules/` および `.agents/rules/` の有無を確認する。`agy` は `.claude/rules/` をそのまま読まないため、ルールの規模と用途に応じて次のいずれかを選ぶ。
+`.claude/rules/` と `.agents/rules/` の有無を見る。`agy` は `.claude/rules/` をそのまま読まないので、ルールの規模と用途に応じてどちらかを選ぶ。
 
-- **`.agents/rules/` へ展開する**: パス限定ルールが多い・既存の `.claude/rules/` 構造を保ちたい場合。各 `.md` に `agy` 形式の frontmatter を付ける
-  - `paths:` 指定があるルール:
+- **`.agents/rules/` へ展開する**: パス限定のルールが多い・今の `.claude/rules/` の構造を保ちたい場合。各 `.md` に `agy` 形式の frontmatter を付ける。次は `paths:` のあるルールの形で、`paths:` の無い常時適用のルールは `trigger: always_on` にして `globs` を書かない
 
-    ```yaml
-    ---
-    trigger: glob
-    globs: "src/**/*.ts, tests/**/*.ts"
-    description: "ルールの簡潔な説明"
-    ---
-    ```
+  ```yaml
+  ---
+  trigger: glob
+  globs: "src/**/*.ts, tests/**/*.ts"
+  description: "ルールの簡潔な説明"
+  ---
+  ```
 
-  - `paths:` 指定がない常時適用ルール:
-
-    ```yaml
-    ---
-    trigger: always_on
-    description: "ルールの簡潔な説明"
-    ---
-    ```
-
-  - 1 ファイル 24,000 bytes 上限と、本文中の Claude Code 固有表現も点検する
-- **`AGENTS.md` へ統合する**: ルールが少ない・全ファイル共通・Codex CLI にも確実に適用したい場合は、ルートまたは該当サブディレクトリの `AGENTS.md` へ統合して二重管理を避ける
+  サイズ上限 (`agy`) と本文の中立化も、1. と同じに点検する
+- **`AGENTS.md` へ統合する**: ルールが少ない・全ファイル共通・Codex CLI にも確実に適用したい場合。root か該当するサブディレクトリの `AGENTS.md` へ統合し、二重管理を避ける
 - Codex CLI には `.claude/rules/` に当たる (指示を読ませる) 仕組みが無い (Codex の rules (`.rules`) はコマンドの許可を決める別物)。Codex でも効かせたいルールは `AGENTS.md` に書く
 
 ### 4. repo ローカルの hooks (`.claude/settings.json` → `.agents/hooks.json` / `.codex/hooks.json`)
 
-`.claude/settings.json` にプロジェクト固有の `hooks` が定義されているか確認する（`.claude/settings.local.json` は個人ローカル設定のためコミット対象にしない）。
+`.claude/settings.json` にプロジェクト固有の `hooks` があるかを見る (`.claude/settings.local.json` は個人ローカルの設定なので、コミット対象にしない)。
 
 - **移植要否の切り分け**:
-  - 誤操作防止の安全ガード・コミット前検査・禁止パス保護など、全エージェントで効かせるべきフックは `agy`（`.agents/hooks.json`）・`codex`（`.codex/hooks.json`）への対応を検討・整備する
-  - Claude Code 専用の UX 補助（通知・表示系など）や別エージェントで不要なものは無理に移植せず、対象外とした理由を計画と報告に残す
-- **3 エージェント間の主な契約差**:
-
-  | 項目 | Claude Code | Antigravity (`agy`) | Codex CLI |
-  | --- | --- | --- | --- |
-  | 設定ファイル | `.claude/settings.json` (`hooks.<Event>`) | `.agents/hooks.json` (`<hook名>.<Event>`) | `.codex/hooks.json` (`hooks.<Event>`)。ユーザー全体は `~/.codex/hooks.json` |
-  | 主なイベント | `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop` など多数 | `PreToolUse`, `PostToolUse`, `PreInvocation`, `PostInvocation`, `Stop`, `SessionStart` | `PreToolUse`, `PostToolUse`, `UserPromptSubmit`, `Stop` (ほかに `SessionStart`, `PermissionRequest`, `PreCompact`, `SubagentStop` など) |
-  | 入力 JSON | snake_case (`tool_name`, `tool_input`) | camelCase (`hookEventName`, `toolCall{id,name,args}`) | snake_case (`tool_name`, `tool_input`, `tool_response`) |
-  | シェルのツール | `Bash` (`tool_input.command`)。PowerShell の tool は `PowerShell` | `run_command` (`args.CommandLine`) | `Bash` (`tool_input.command`。Windows でも `Bash` の名で来て、中身は PowerShell。前の版の名前 `shell`・`exec_command`・`shell_command` も matcher に並べておくと古い版でも当たる) |
-  | 編集のツール | `Write`, `Edit`, `MultiEdit` | `write_file`, `edit_file`, `write_to_file`, `replace_file_content`, `multi_replace_file_content` | `apply_patch` (`tool_input.command` にパッチの文。版によって `input`・`patch` の名でも来るので併せて読む。matcher は `Edit`・`Write` の名でも当たる) |
-  | `PreToolUse` の許可 / 拒否 | 許可は無出力 exit 0。拒否は `hookSpecificOutput.permissionDecision: "deny"` | decision を出力する (省くと allow だが、いつも返しておく)。許可は `{"decision":"allow"}`、拒否は `{"decision":"deny","reason":"..."}` | 許可は無出力 exit 0。拒否は `hookSpecificOutput.permissionDecision: "deny"` (exit 2 + stderr でも止まる) |
-  | 文脈に文を差し込む | `hookSpecificOutput.additionalContext` | `PostToolUse` は `overwriteResult` だけで差し込む口が無い。差し込むなら `PreInvocation` の `injectSteps` | `PreToolUse`・`PostToolUse` の `additionalContext` |
-  | `Stop` で続けさせる | `decision: "block"` と `reason` | `decision: "continue"` と `reason` | `decision: "block"` と `reason` |
-  | 複数の hook・失敗時 | 当たる hook を並列に流す。exit 2 は止め、ほかの失敗は通す | キーの名前の順に流し、deny の後ろは呼ばない。不正な出力は記録して通す | 当たる hook を並行に起こす。`PreToolUse` の exit 2 (stderr に理由) は止め、ほかの失敗 (タイムアウト・エラー終了・読めない出力) は通す。Windows では PowerShell が終了コードを 1 に潰すことがあるので、止めるのは JSON の deny で言う |
-  | 信頼 | — | — | hook ごとに中身の hash で信頼を覚え、信頼するまで流れない。足す・中身を変えたら `/hooks` で信頼し直す。repo の `.codex/hooks.json` は信頼した project でしか読まれない |
-  | 実行時 cwd | 呼び出し元の作業ディレクトリ | `hooks.json` のあるディレクトリ（`.agents/`）。repo ルート基準の相対パスは `../` 等に注意 | session の cwd。サブディレクトリから起動されうるので、git の root から引く |
-  | Windows での command | `shell` の欄で選ぶ (`"bash"` は Git Bash、`"powershell"` は PowerShell。Git Bash が無ければ PowerShell)。`args` を書くと shell を通さず実行ファイルを直に起こす | hook の command は Go の `cmd /c` で起こす (PowerShell の書き方は使えない)。command に二重引用符を使えない。`run_command` の tool が打つコマンド (`args.CommandLine`) は PowerShell で流れる | `command` を pwsh に `-NoProfile -Command` で渡す。Windows 向けは `commandWindows` に別に書ける |
-
-- 既存のチェックスクリプトを共有する場合は、入力 JSON と終了・出力形式を変換する薄いアダプタを挟むか、判定ロジックを共通スクリプトへ分離して二重実装を避ける
-- 各エージェントの入出力の形の例と、Windows の `agy`・Codex でも効く command の書き方は `references/hooks.md`。hook を書く・移すときに読む
+  - 誤操作防止の安全ガード・コミット前検査・禁止パス保護など、全エージェントで効かせるべき hook は、`agy` (`.agents/hooks.json`)・`codex` (`.codex/hooks.json`) への対応を検討・整備する
+  - Claude Code 専用の UX 補助 (通知・表示系など) や別エージェントで不要なものは無理に移植せず、対象外とした理由を計画と報告に残す
+- **3 エージェント間の契約差**: 設定の形・入出力の JSON・ツールの名前・止め方・失敗時の扱い・cwd・Windows での command の起こし方が違う。どれかのエージェントの hook がある repo では計画を立てる前に、hook を書く・移すときも先に、`references/hooks.md` を読む (差の表・判定を 1 つにまとめる形・Windows でも効く command の書き方)
 
 ## 検証
 
-整備後、次を順に確認する。
+整備後、次を順に確かめる。
 
-1. **JSON 構文チェック**: 作成・更新した JSON（`.agents/skills.json`・`.agents/hooks.json`・`.codex/hooks.json`・`.claude/settings.json` 等）を `jq empty` や `python3 -m json.tool` で検証する
-2. **YAML frontmatter チェック**: すべての `SKILL.md` と `.agents/rules/*.md` について、frontmatter の開閉・YAML パース・`name` とディレクトリ名の一致・`---` 混入やコメント化破損がないことを検証する
-3. **サイズ上限チェック**: すべての `AGENTS.md` と `.agents/rules/*.md` のバイト数を `wc -c` で確認し、`agy` (24,000 bytes) / `codex` (32,768 bytes) 上限に収まることを確認する
-4. **repo 固有の lint / test**: 対象リポジトリに定義されたチェック・lint・テスト（frontmatter 検査スクリプトや CI 相当コマンド等）があれば実行する
-5. **エージェント認識確認（実施可能な環境のみ）**: `agy` が導入・ログイン済みの環境であれば、`.agents/skills.json` や `AGENTS.md` がエラーなく認識されるかを確認する。未導入・未ログイン等で確認できない場合はその旨を結果に記録する
+1. **JSON 構文**: 作成・更新した JSON (`.agents/skills.json`・`.agents/hooks.json`・`.codex/hooks.json`・`.claude/settings.json` など) を `jq empty` か `python3 -m json.tool` で見る
+2. **YAML frontmatter**: すべての `SKILL.md` と `.agents/rules/*.md` で、開閉・YAML パース・`name` とディレクトリ名の一致・`---` の混入やコメント化の破損が無いことを見る
+3. **サイズ上限**: すべての `AGENTS.md` と `.agents/rules/*.md` を `wc -c` で測り、「サイズ上限の確認」の `agy` / `codex` の上限に収まることを見る
+4. **repo 固有の lint / test**: 対象の repo に検査・lint・テスト (frontmatter の検査 script や CI 相当のコマンドなど) があれば実行する
+5. **エージェントの認識 (できる環境だけ)**: `agy` が導入・ログイン済みなら、`.agents/skills.json` や `AGENTS.md` がエラーなく認識されるかを見る。確かめられなければ、その旨を結果に記録する
 
 ## 報告形式
 
-最後に次の要点をまとめて返す。
+最後に次をまとめて返す。
 
-- **変更したファイル一覧**（作成・更新・移行）
-- **対象外・保留とした項目と理由**（例: Codex 用 skill の重複コピー未作成、Claude 専用 hook の未移植）
-- **検証結果**（構文チェック、`AGENTS.md` 等のバイト数、repo 固有 lint/test、`agy` 認識確認の成否または未確認理由）
-- **残課題・手動確認事項**（あれば）
+- **変更したファイル** (作成・更新・移行)
+- **対象外・保留とした項目と理由** (例: Codex 用 skill の重複コピーを作らない、Claude 専用 hook を移植しない)
+- **検証結果** (構文、`AGENTS.md` などのバイト数、repo 固有の lint / test、`agy` の認識の成否か未確認の理由)
+- **残課題・手動確認事項** (あれば)
