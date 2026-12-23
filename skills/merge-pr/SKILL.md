@@ -4,7 +4,7 @@ description: >-
   GitHub の PR・GitLab の MR を merge してほしいときに、ユーザーが slash command で打つ (引数に PR・MR の URL や番号を
   渡せる)。draft・CI・衝突・必須のレビューを確かめてから gh・glab で merge し、release の要る repo なら release まで
   進めるかを別の問いで聞き、merge の後の流れへ渡す。返答は呼んだ会話の言語のまま書く。
-  ユーザーが打ったときだけ動き、Claude は自分では呼ばない
+  ユーザーが打ったときだけ動き、自分では呼ばない
 disable-model-invocation: true
 metadata:
   pjp-pack: repo hc
