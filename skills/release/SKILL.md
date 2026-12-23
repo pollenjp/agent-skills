@@ -1,11 +1,9 @@
 ---
 name: release
 description: >-
-  repo の release (版を決める・CHANGELOG・tag・GitHub の Release・成果物の公開) を進めるときに読む。PR・MR を merge した後に
-  release まで進めると決まったとき、ユーザーが「release して」「tag を打って」「版を上げて出して」と頼んだとき、
-  pjp:merge-pr の merge の後に、その repo が release の要る repo か (release まで進めるかを聞くか) を見分けるときに使う。
-  tag の push・Release の公開の前に、tag を打つ commit・tag の保護・release の workflow の権限と secret・依存の猶予を確かめ、
-  公開の後に成果物と sha256 を確かめる
+  repo の release (版を決める・CHANGELOG・tag・GitHub の Release・成果物の公開) を進めるときに読む。「release して」「tag を打って」「版を上げて出して」と
+  頼まれたとき、PR・MR を merge した後に release まで進めると決まったとき、pjp:merge-pr の merge の後に、release の要る repo か (release まで進めるかを
+  聞くか) を見分けるときに使う
 metadata:
   pjp-pack: repo hc
 ---

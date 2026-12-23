@@ -2,24 +2,25 @@
 
 # オフライン HTML ビルドとヘッドレス書き出し (OSS repo の CLI)
 
-オフライン 1 ファイル HTML ビルド (`go tool build`) とヘッドレス書き出し (`go tool export`) の正本は OSS repo **`pollenjp/pjpd`** (pJPD) にあり、どちらも純 Go (`CGO_ENABLED=0`・標準ライブラリのみ) で Linux・macOS・WSL・Windows 共通のフラグを持つ。
+before と after を見比べる画像を作る・レイヤーを絞る・凡例や `frame` を決める・1 ファイル HTML を組むときや、ブラウザが見つからずに落ちたときに読む。OSS repo **`pollenjp/pjpd`** の `go tool export`・`go tool build` は、どちらも純 Go (`CGO_ENABLED=0`・標準ライブラリのみ) で、Linux・macOS・WSL・Windows 共通のフラグを持つ。
 
-手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。`go -C` は作業ディレクトリを `${OSS_DIR}` (`$OssDir`) に移すため、コマンドに渡す図の JSON・出力先 (`--out <dir>`・`<出力>.html`)・`--browser <path>` のファイルパスは**絶対パス** (`~/.cache/...`・`"${PWD}/..."`・`"$env:LOCALAPPDATA\..."`・`"$PWD\..."`) で指定する。ghq は無くてよい:
+OSS repo の取り方・更新と `OSS_DIR` (PowerShell は `$OssDir`) は SKILL.md の (b')。`go -C` は作業ディレクトリを移すので、図の JSON・出力先 (`--out <dir>`・`<出力>.html`)・`--browser <path>` は**絶対パス** (`~/.cache/...`・`"${PWD}/..."`・`"$env:LOCALAPPDATA\..."`・`"$PWD\..."`) で渡す。
+
+## よく使う形
+
+PowerShell では `go -C "$OssDir" tool export …`・`go -C "$OssDir" tool build …` の形にする (フラグは同じ)。
 
 ```sh
-# ghq があれば (打ち直すと最新に更新する)
-ghq get -u https://github.com/pollenjp/pjpd
-OSS_DIR="$(ghq root)/github.com/pollenjp/pjpd"
-
-# ghq が無ければ、好きな所に clone する (更新は git -C "${OSS_DIR}" pull)
-OSS_DIR="${HOME}/src/pjpd"
-git clone https://github.com/pollenjp/pjpd "${OSS_DIR}"
-```
-
-```powershell
-# Windows (PowerShell 5.1 / 7)
-$OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'   # ghq があれば
-# ghq が無ければ: git clone https://github.com/pollenjp/pjpd "$HOME\src\pjpd"; $OssDir = "$HOME\src\pjpd"
+# SVG・PNG (2 倍) を書き出す
+go -C "${OSS_DIR}" tool export --out <dir> <図>.json
+# 配線を整えてから描き、整えた関節を図の JSON に書き戻す (冪等)
+go -C "${OSS_DIR}" tool export --route --write-json --out <dir> <図>.json
+# before / after を同じ画素に重ねて見比べる (compare.html・compare.gif)
+go -C "${OSS_DIR}" tool export --align --compare --gif --out <dir> before.json after.json
+# レイヤー flow だけを目立たせ、ほかは薄く
+go -C "${OSS_DIR}" tool export --layers flow --no-base --hidden dim --out <dir> <図>.json
+# レイヤーを 1 つだけ: そのレイヤーの配置 (layerPos) で描き、隠した物の分の余白を残さない
+go -C "${OSS_DIR}" tool export --layers jobs --hidden hide --route --out <dir> <図>.json
 ```
 
 ## 2 つの画像書き出し手段
@@ -39,23 +40,13 @@ $OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'   # ghq があれば
 
 ## ヘッドレス書き出し (`go -C "${OSS_DIR}" tool export`)
 
-Linux・macOS・WSL・Windows (Bash / PowerShell) とも同じフラグを使う (`--flag value` と `--flag=value` の両方に対応):
+フラグは `--flag value` と `--flag=value` のどちらでも書ける:
 
 ```sh
-# Linux / macOS / WSL (※ <dir> や <図>.json は絶対パスで渡す)
 go -C "${OSS_DIR}" tool export \
   [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] \
   [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--legend|--no-legend] [--lang ja|en] \
   [--browser <path>] [--timeout <sec>] \
-  <図>.json...
-```
-
-```powershell
-# Windows (PowerShell 5.1 / 7。※ <dir> や <図>.json は絶対パスで渡す)
-go -C "$OssDir" tool export `
-  [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] `
-  [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--legend|--no-legend] [--lang ja|en] `
-  [--browser <path>] [--timeout <sec>] `
   <図>.json...
 ```
 
@@ -82,7 +73,7 @@ go -C "$OssDir" tool export `
 - `layout: "lr"`・`"tb"`・`"tree"` の図には、並べた座標と `layout: "keep"` も書く (これらの配置は読むたびに関節を消すため)。`tb`・`tree` には `"direction": "tb"` も書き、上→下の配線を保つ
 - 中身が変わったときだけ書く (2 回目は何も書かない)。隣に `<名前>.html` があれば組み直す。書くときは `--align` と同じく先頭に `editor` を入れ、最上位の欄ごと・配列の要素ごとに 1 行の形に書き直す
 - 書き戻した JSON をエディタで開くと、書き出した画像と同じ配線で描く。配線は線のラベルの字の幅でも変わるので、同じ環境 (OSS repo の `nix/` の devShell はフォントを固定する) で流す
-- エージェントが `tb`・`tree` の図をユーザーに開く前に関節を入れる使い方は SKILL.md の「線を整えてから開く」。書き戻した図に箱を足して並べ直すなら `layout` を元に戻す
+- 書き戻した図に箱を足して並べ直すなら、`layout` を元 (`tree` など) に戻してから足し、もう一度書き戻す (`keep` のままでは並べ直さない)
 
 ### ブラウザ検出と `nix/` devShell 自動再実行
 
@@ -94,13 +85,7 @@ go -C "$OssDir" tool export `
 ネットワークの無い環境へ 1 ファイルの HTML として渡したいときだけ使う (通常は GitHub Pages 公開サイトで手元 JSON を読み込む)。出力先を省略すると JSON の隣の `<名前>.html` に書き出し、組んだ HTML は OSS repo の `examples/*.json` (日英の見本すべて) を内蔵するため見本を選んでもネットに出ない:
 
 ```sh
-# Linux / macOS / WSL (※ パスは絶対パスで渡す)
 go -C "${OSS_DIR}" tool build <図>.json [<出力>.html]
-```
-
-```powershell
-# Windows (PowerShell 5.1 / 7。※ パスは絶対パスで渡す)
-go -C "$OssDir" tool build <図>.json [<出力>.html]
 ```
 
 詳しくは OSS repo の [`README.ja.md`](https://github.com/pollenjp/pjpd/blob/main/README.ja.md) と [`AGENTS.md`](https://github.com/pollenjp/pjpd/blob/main/AGENTS.md) を参照。

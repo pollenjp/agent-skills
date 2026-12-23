@@ -2,109 +2,76 @@
 
 # hook を 3 エージェントで効かせる
 
-`SKILL.md` の「4. repo ローカルの hooks」の表の細部。repo に hook を書く・`.claude/settings.json` の hook を `agy`・Codex CLI へ移すときに読む。
+`SKILL.md` の「4. repo ローカルの hooks」の細部。hook のある repo を点検する・hook を書く・`.claude/settings.json` の hook を `agy`・Codex CLI へ移すときに読む。
 
 ## 入力と出力の形
 
-### Claude Code
-
-- 入力: `{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push"}}`
-- 拒否: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}`。許可は何も出さず exit 0
+| 項目 | Claude Code | Antigravity (`agy`) | Codex CLI |
+| --- | --- | --- | --- |
+| 設定ファイル | `.claude/settings.json` (`hooks.<Event>`) | `.agents/hooks.json` (`<hook名>.<Event>`) | `.codex/hooks.json` (`hooks.<Event>`)。ユーザー全体は `~/.codex/hooks.json` |
+| 主なイベント | `PreToolUse`・`PostToolUse`・`UserPromptSubmit`・`Stop` など多数 | `PreToolUse`・`PostToolUse`・`PreInvocation`・`PostInvocation`・`Stop`・`SessionStart` など | `PreToolUse`・`PostToolUse`・`UserPromptSubmit`・`Stop`・`SessionStart`・`PermissionRequest`・`PreCompact`・`SubagentStop` など |
+| 入力 JSON (シェルのツール) | `{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push"}}`。PowerShell の tool は `PowerShell` | `{"hookEventName":"PreToolUse","toolCall":{"id":"...","name":"run_command","args":{"CommandLine":"git push"}}}` | snake_case。`tool_name` は `Bash`、コマンドは `tool_input.command` (`PostToolUse` は `tool_response` も)。前の版の名前 `shell`・`exec_command`・`shell_command` も matcher に並べておくと古い版でも当たる |
+| 編集のツール | `Write`・`Edit`・`MultiEdit`・`NotebookEdit` (`.ipynb`) | `write_file`・`edit_file`・`write_to_file`・`replace_file_content`・`multi_replace_file_content` | `apply_patch` (この表のすぐ下の「Codex CLI」) |
+| `PreToolUse` の許可 | 何も出さず exit 0 | `{"decision":"allow"}` (省いても allow だが、いつも返しておく) | 何も出さず exit 0 |
+| `PreToolUse` の拒否 | `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}` | `{"decision":"deny","reason":"..."}` | Claude Code と同じ JSON。exit 2 + stderr の理由でも止まる |
+| 文脈に文を差し込む | `hookSpecificOutput.additionalContext` | `PreInvocation` の `injectSteps`。`PostToolUse` の出力は `overwriteResult` (tool の結果の書き換え) だけで、差し込む口が無い | `PreToolUse`・`PostToolUse` の `hookSpecificOutput.additionalContext` |
+| `Stop` で続けさせる | `{"decision":"block","reason":"..."}` | `{"decision":"continue","reason":"..."}` | `{"decision":"block","reason":"..."}` |
+| 複数の hook | 当たるものを並列に流す | キーの名前の順に流し、deny の後ろは呼ばない。順に意味があるなら、キーの名前で順を付ける | 当たるものを並行に起こす (1 つがほかの起動を止められない) |
+| 失敗したとき | exit 2 は止め、ほかの失敗は通す | 不正な出力 (JSON でない・decision が無い) は記録して通す。安全ガードが壊れても止まらないので、出力の形を試験で確かめる | `PreToolUse` の exit 2 は止め、ほかの失敗 (タイムアウト・エラー終了・読めない出力) は通す。Windows では PowerShell が終了コードを 1 に潰すことがあるので、止めるのは JSON の deny で言う |
+| 実行時の cwd | 呼び出し元の作業ディレクトリ | `hooks.json` のあるディレクトリ (`.agents/`)。repo の root のファイルは `../` から指す | session の cwd。サブディレクトリで起動されると相対パスがずれるので、root は `git rev-parse --show-toplevel` などで引く |
 
 ### Antigravity (`agy`)
 
-- 主なイベント: `PreToolUse`・`PostToolUse`・`PreInvocation`・`PostInvocation`・`Stop` (ほかに `SessionStart` など)
-- 入力は camelCase。`PreToolUse` は `{"hookEventName":"PreToolUse","toolCall":{"id":"...","name":"run_command","args":{"CommandLine":"git push"}}}`
-  - シェルは `run_command` で、コマンドは `args.CommandLine`。Windows ではこのコマンドは PowerShell で流れる
-  - 編集は `write_file`・`edit_file`・`write_to_file`・`replace_file_content`・`multi_replace_file_content`
-- 出力: decision を返す (公式の文書では省くと allow になるが、いつも返しておくと読み違えない)。許可は `{"decision":"allow"}`、拒否は `{"decision":"deny","reason":"..."}`
-- `PostToolUse` の出力は `overwriteResult` (tool の結果の書き換え) だけで、文脈に文を差し込む口が無い。モデルに文を見せたいなら
-  `PreInvocation` の `injectSteps` を使う
-- `Stop` で続けさせるときは `{"decision":"continue","reason":"..."}`
-- 同じイベントに複数の hook があれば、キーの名前の順に流す。deny が出たら後ろの hook は呼ばない。順に意味があるなら、キーの名前で順を付ける
-- 不正な出力 (JSON でない・decision が無い) は記録して通す。安全ガードが壊れても止まらないので、出力の形を試験で確かめる
-- hook の cwd は `hooks.json` のある dir (`.agents/`)。repo の root のファイルは `../` から指す
-- Skill tool は無い。skill は `SKILL.md` を `read_file` で読む。skill を読んだことを hook で拾うなら、`read_file` の `PreToolUse`・`PostToolUse` で見る
+- Skill tool は無く、skill は `SKILL.md` を `read_file` で読む。skill を読んだことを hook で拾うなら、`read_file` の `PreToolUse`・`PostToolUse` で見る
 
 ### Codex CLI
 
-- 設定: ユーザー全体は `~/.codex/hooks.json`、repo は `.codex/hooks.json`
-- 主なイベント: `PreToolUse`・`PostToolUse`・`UserPromptSubmit`・`Stop` (ほかに `SessionStart`・`PermissionRequest`・`PreCompact`・`SubagentStop` など)
-- 入力は snake_case: `tool_name`・`tool_input`・(`PostToolUse` は) `tool_response`
-  - シェルの `tool_name` は `Bash` (コマンドは `tool_input.command`)。Windows でも `Bash` の名で来るが、中身は PowerShell のコマンド
-  - 編集は `apply_patch`。`tool_input.command` にパッチの文がある (版によって `input`・`patch` の名でも来るので併せて読む)。matcher は
-    `apply_patch` のほか `Edit`・`Write` の名でも当たる (入力の `tool_name` は `apply_patch` のまま)。触るファイルは行の頭の `*** Add File: <path>`・`*** Update File: <path>`・
-    `*** Delete File: <path>` から読む
-- 拒否: `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"..."}}`
-- `PreToolUse`・`PostToolUse` は `hookSpecificOutput.additionalContext` で文脈に文を足せる
-- `Stop` で続けさせるときは `{"decision":"block","reason":"..."}`
-- 当たる hook は並行に起こす (1 つの hook がほかの hook の起動を止められない)
-- `PreToolUse` で exit 2 を返し stderr に理由を書いても止まる。ほかの失敗 (タイムアウト・エラー終了・読めない出力) はコマンドを止めない。
-  Windows では `-Command` で起きた PowerShell が終了コードを 1 に潰すことがあるので、止めるのは JSON の deny で言う
-- 信頼: hook ごとに中身の hash で信頼を覚える。hook を足した・command を変えたら、`/hooks` で信頼し直すまで流れない。
-  repo の `.codex/hooks.json` は信頼した project でしか読まれない (ユーザー全体の hook は信頼していない project でも読まれる)。
-  repo の hook を変える PR では、使う人に `/hooks` で信頼し直すよう README か PR の本文に書く
+- `apply_patch` のパッチの文は `tool_input.command` にある (版によって `input`・`patch` の名でも来るので併せて読む)。触るファイルは、行の頭の `*** Add File: <path>`・`*** Update File: <path>`・`*** Delete File: <path>` から読む。matcher は `Edit`・`Write` の名でも当たる (入力の `tool_name` は `apply_patch` のまま)
+- 信頼: hook ごとに中身の hash で覚える。足した・中身 (command など) を変えた hook は、`/hooks` で信頼し直すまで流れない。repo の hook を変える PR では、使う人に `/hooks` で信頼し直すよう README か PR の本文に書く
+- repo の `.codex/hooks.json` は信頼した project でしか読まれない (ユーザー全体の hook は信頼していない project でも読まれる)
 
 ## 判定を 1 つにまとめる
 
-判定 (何を止めるか) は 1 本の script か program に置き、エージェントごとに入力を読み替えて出力を書き分ける。
-
-```text
-入力の JSON ─┬─ tool_name / tool_input (Claude Code・Codex)
-             └─ toolCall.name / toolCall.args (agy)
-      ↓ シェルのコマンド・編集するパスに正規化
-   共通の判定
-      ↓
-出力 ─┬─ Claude Code・Codex: deny のときだけ hookSpecificOutput.permissionDecision
-      └─ agy: いつも {"decision":"allow"|"deny"}
-```
-
+- 判定 (何を止めるか) は 1 本の script か program に置く。入力をシェルのコマンドと編集するパスの一覧に直してから判定し、出力をエージェントごとに書き分ける
+- 編集するパスは、Claude Code の `file_path` (`NotebookEdit` は `notebook_path`)・`agy` の `args` のパス・Codex の `apply_patch` の `*** … File:` の行から取る
+- 既にある検査の script を共有するなら、入力の JSON と終了コード・出力の形を変換する薄いアダプタを挟むか、判定を共通の script へ分け、二重に実装しない
 - どのエージェントから呼ばれたかは、`--agent claude|agy|codex` のような引数で command に書く (入力の形から推すより確か)
-- 編集の検査は、Claude Code の `file_path`・`agy` の `args` のパス・Codex の `apply_patch` の `*** … File:` の行を、同じ「触るパスの一覧」に直してから判定する
 
 ## Windows でも効かせる
 
-Windows で `agy` と Codex は command を別々の形で起こす。sh の書き方 (`sh -c '…'`・`$(…)`・`FOO=1 cmd`・`'…'` で囲む) をそのまま書くと、
-Windows では通らない。
+Windows では command を起こす形がエージェントごとに違い、`agy` と Codex では sh の書き方 (`sh -c '…'`・`$(…)`・`FOO=1 cmd`・`'…'` で囲む) をそのまま書くと通らない。
+
+### Claude Code
+
+- `shell` の欄で選ぶ (`"bash"` は Git Bash、`"powershell"` は PowerShell。Git Bash が無ければ PowerShell)。`args` を書くと shell を通さず実行ファイルを直に起こす
 
 ### agy
 
-- hook の command は Go の `cmd /c` で起こす。PowerShell の書き方も sh の書き方も使えない (`./scripts/foo.sh` も `cmd` では流れない)
-- command に二重引用符 `"` を使えない (cmd と Go の引数の組み立てがぶつかる)
-- そのため command は「空白の無いパスの実行ファイル + 引数」だけにする。パスに空白があるなら、8.3 の短いパス (`C:\PROGRA~1\…`) にする
-- 例 (cwd は `.agents/`): `..\tools\hook-guard.exe --agent agy`。Linux・macOS 用と同じ command にしたいなら、拡張子の無い名前で
-  両方の OS に置く・Go などで 1 つの program に書いて OS ごとに build する
+- hook の command は Go の `cmd /c` で起こす。PowerShell の書き方も sh の書き方も使えない (`./scripts/foo.sh` も流れない)。二重引用符 `"` も使えない (cmd と Go の引数の組み立てがぶつかる)
+- command は「空白の無いパスの実行ファイル + 引数」だけにする。パスに空白があるなら、8.3 の短いパス (`C:\PROGRA~1\…`) にする
+- 例 (cwd は `.agents/`): `..\tools\hook-guard.exe --agent agy`。Linux・macOS 用と同じ command にしたいなら、拡張子の無い名前で両方の OS に置く・Go などで 1 つの program に書いて OS ごとに build する
 
 ### Codex CLI
 
-- Windows では `command` を pwsh に `-NoProfile -Command` で渡す。Windows 用の command は `commandWindows` に別に書ける
-- `commandWindows` には PowerShell のコマンド行を書く。空白のあるパスは `& 'C:\path with space\hook-guard.exe' --agent codex` の形で呼ぶ
+- `command` を pwsh に `-NoProfile -Command` で渡す。Windows 用の command は `commandWindows` に別に書ける。中身は PowerShell のコマンド行で、空白のあるパスは `& 'C:\path with space\hook-guard.exe' --agent codex` の形で呼ぶ
+- 例 (root を git で引くので、サブディレクトリで起動しても当たる。上の「実行時の cwd」)
 
 ```json
 {
   "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash|shell|exec_command|shell_command|apply_patch",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "./tools/hook-guard --agent codex",
-            "commandWindows": "& ./tools/hook-guard.exe --agent codex"
-          }
-        ]
-      }
-    ]
+    "PreToolUse": [{
+      "matcher": "Bash|shell|exec_command|shell_command|apply_patch",
+      "hooks": [{
+        "type": "command",
+        "command": "\"$(git rev-parse --show-toplevel)/tools/hook-guard\" --agent codex",
+        "commandWindows": "& \"$(git rev-parse --show-toplevel)/tools/hook-guard.exe\" --agent codex"
+      }]
+    }]
   }
 }
 ```
 
-- cwd は呼び出し元の作業ディレクトリなので、サブディレクトリで起動されると相対パスがずれる。repo の root から書くなら、program の中で
-  `git rev-parse --show-toplevel` などで root を引く
-
 ### 共通
 
-- 判定は sh と PowerShell で二重に書かず、Go などで 1 つの program にして OS ごとの差を program の中で吸収すると、`cmd /c`・pwsh の
-  quote の違いを command の 1 行に閉じ込められる
-- Windows では、Codex のシェルの tool は `Bash` の名で、agy の `run_command` は `args.CommandLine` で、PowerShell のコマンドが来る。
-  コマンドの文を見る判定は、PowerShell の書き方 (`;` の区切り・`Remove-Item` など) も拾う
+- 判定は sh と PowerShell で二重に書かず、Go などで 1 つの program にして OS ごとの差を中で吸収すると、`cmd /c`・pwsh の quote の違いを command の 1 行に閉じ込められる
+- Codex の `Bash` も agy の `run_command` も、Windows では PowerShell のコマンドが来る。コマンドの文を見る判定は、PowerShell の書き方 (`;` の区切り・`Remove-Item` など) も拾う

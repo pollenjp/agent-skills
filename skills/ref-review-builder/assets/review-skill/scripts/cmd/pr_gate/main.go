@@ -1145,7 +1145,7 @@ func scanArgv(argv []string, scan *scanResult, depth int, cwd string, hasCwd boo
 	var script string
 	hasScript := false
 
-	if program == "gh" {
+	if strings.EqualFold(program, "gh") {
 		scanGh(args, scan, cwd, hasCwd)
 	} else if _, isWrapper := WrapperOptions[program]; isWrapper {
 		inner = unwrapCommand(program, args)
@@ -1479,12 +1479,32 @@ func hookMain(scriptsDir string, args []string, stdin io.Reader, stdout, stderr 
 
 // --- hook の登録 ---
 
+// earlyExit は登録の command の頭。hook の入力を i に読み、字だけで gh pr create・new・ready でありえないコマンドは、go を
+// 起こさずに pass で通す。hook はコマンドを流すたびに起きるので、ふつうのコマンドに go version と go tool の起動を払わせない。
+// 止めるかは pr_gate が決めるので、ここは広めに拾う (gh の後ろが英数字でない所と、サブコマンドの字があれば pr_gate へ渡す)。
+// 入力の cwd に入る ghq・github は、gh の後ろが英数字なので当たらない。* を 3 つ以上書いた型は長い入力で遅くなるので、1 つずつ見る。
+// 大文字の GH・Gh.exe も拾う (Windows は実行ファイルの名前の大文字と小文字を分けない)。
+func earlyExit(pass string) string {
+	words := make([]string, len(gatedSubcommands))
+	for i, sub := range gatedSubcommands {
+		words[i] = "*" + sub + "*"
+	}
+	return fmt.Sprintf(
+		`i=$(cat 2>/dev/null); case $i in *[gG][hH][!a-zA-Z0-9_]*) ;; *) %s ;; esac; case $i in %s) ;; *) %s ;; esac; `,
+		pass, strings.Join(words, "|"), pass,
+	)
+}
+
 func buildHookConfig(scriptsDir, agent, settingsPath string) (map[string]any, error) {
 	skill, err := skillNameOf(scriptsDir)
 	if err != nil {
 		return nil, err
 	}
 	allow := shellQuote(`{"decision":"allow"}`)
+	head := earlyExit("exit 0")
+	if agent == "agy" {
+		head = earlyExit("echo " + allow + "; exit 0")
+	}
 	var command string
 	switch agent {
 	case "claude":
@@ -1506,8 +1526,8 @@ func buildHookConfig(scriptsDir, agent, settingsPath string) (map[string]any, er
 			return nil, relErr
 		}
 		command = fmt.Sprintf(
-			`d="$CLAUDE_PROJECT_DIR"/%s; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; %s || exit 0; go -C "$d" tool pr_gate hook --agent claude || exit 1`,
-			shellQuote(rel), goProbe,
+			`%sd="$CLAUDE_PROJECT_DIR"/%s; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; %s || exit 0; printf '%%s' "$i" | go -C "$d" tool pr_gate hook --agent claude || exit 1`,
+			head, shellQuote(rel), goProbe,
 		)
 	case "codex":
 		top, topErr := toplevelOf(scriptsDir)
@@ -1519,8 +1539,8 @@ func buildHookConfig(scriptsDir, agent, settingsPath string) (map[string]any, er
 			return nil, relErr
 		}
 		command = fmt.Sprintf(
-			`d="$(git rev-parse --show-toplevel 2>/dev/null)"/%s; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; %s || exit 0; go -C "$d" tool pr_gate hook --agent codex || exit 0`,
-			shellQuote(rel), goProbe,
+			`%sd="$(git rev-parse --show-toplevel 2>/dev/null)"/%s; [ -f "$d/cmd/pr_gate/main.go" ] || exit 0; %s || exit 0; printf '%%s' "$i" | go -C "$d" tool pr_gate hook --agent codex || exit 0`,
+			head, shellQuote(rel), goProbe,
 		)
 	default: // agy
 		var base string
@@ -1542,8 +1562,8 @@ func buildHookConfig(scriptsDir, agent, settingsPath string) (map[string]any, er
 			return nil, relErr
 		}
 		command = fmt.Sprintf(
-			`d=%s; [ -f "$d/cmd/pr_gate/main.go" ] || { echo %s; exit 0; }; %s || { echo %s; exit 0; }; go -C "$d" tool pr_gate hook --agent agy || echo %s`,
-			shellQuote(rel), allow, goProbe, allow, allow,
+			`%sd=%s; [ -f "$d/cmd/pr_gate/main.go" ] || { echo %s; exit 0; }; %s || { echo %s; exit 0; }; printf '%%s' "$i" | go -C "$d" tool pr_gate hook --agent agy || echo %s`,
+			head, shellQuote(rel), allow, goProbe, allow, allow,
 		)
 	}
 
@@ -1814,6 +1834,15 @@ func withEnvOverride(base []string, overrides map[string]string) []string {
 	return out
 }
 
+// isSilentAllow は、登録の command が黙って通したかを見る (終了コード 0・エラーの出力なし・agy だけは allow の答えを出す)。
+func isSilentAllow(agent string, code int, out, errOut string) bool {
+	want := ""
+	if agent == "agy" {
+		want = `{"decision":"allow"}`
+	}
+	return code == 0 && out == want && errOut == ""
+}
+
 func checkWithoutGo(stdout io.Writer, agent, command, project string, env []string, payload map[string]any) bool {
 	tmp, err := os.MkdirTemp("", "pr-gate-no-go-*")
 	if err != nil {
@@ -1834,11 +1863,7 @@ func checkWithoutGo(stdout io.Writer, agent, command, project string, env []stri
 		"PATH": tmp + string(os.PathListSeparator) + curPath,
 	})
 	code, out, errOut := runRegisteredCommand(command, project, newEnv, payload)
-	want := ""
-	if agent == "agy" {
-		want = `{"decision":"allow"}`
-	}
-	ok := code == 0 && out == want && errOut == ""
+	ok := isSilentAllow(agent, code, out, errOut)
 	got := "黙って通す"
 	if !ok {
 		got = fmt.Sprintf("終了コード %d・出力 %q・エラー %q", code, out, errOut)
@@ -1851,6 +1876,36 @@ func checkWithoutGo(stdout io.Writer, agent, command, project string, env []stri
 	}
 	_, _ = fmt.Fprintf(stdout, "%s  go が動かないホストで gh pr create -> %s%s\n", status, got, suffix)
 	return ok
+}
+
+// checkEarlyExit は、gh の字の無いコマンド (ls) を、go を起こさずに黙って通すかを見る。前の版の登録は、コマンドを流すたびに go を起こしていた。
+// 頭で落ちた登録も go を起こさないので、終了コードと出力も見る。
+func checkEarlyExit(stdout io.Writer, agent, command, project string, env []string) bool {
+	tmp, err := os.MkdirTemp("", "pr-gate-early-exit-*")
+	if err != nil {
+		return false
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
+
+	called := filepath.Join(tmp, "called")
+	for _, name := range []string{"go", "python3"} {
+		body := fmt.Sprintf("#!/bin/sh\n: >%s\nexit 49\n", shellQuote(called))
+		if err := os.WriteFile(filepath.Join(tmp, name), []byte(body), 0o755); err != nil {
+			return false
+		}
+	}
+	newEnv := withEnvOverride(env, map[string]string{"PATH": tmp + string(os.PathListSeparator) + os.Getenv("PATH")})
+	code, out, errOut := runRegisteredCommand(command, project, newEnv, samplePayload(agent, "ls", project))
+	if _, err := os.Stat(called); err == nil {
+		_, _ = fmt.Fprintln(stdout, "NG  ls で go を起こす (前の版の登録。コマンドを流すたびに待たせるので、hook-config --write で書き直す)")
+		return false
+	}
+	if !isSilentAllow(agent, code, out, errOut) {
+		_, _ = fmt.Fprintf(stdout, "NG  ls を黙って通さない -> 終了コード %d・出力 %q・エラー %q (登録の command が頭で落ちているか、別の agent の形)\n", code, out, errOut)
+		return false
+	}
+	_, _ = fmt.Fprintln(stdout, "ok  ls では go を起こさない")
+	return true
 }
 
 func checkHook(stdout io.Writer, scriptsDir, agent, resolvedSettings, displaySettings string) (int, error) {
@@ -1930,6 +1985,9 @@ func checkHook(stdout io.Writer, scriptsDir, agent, resolvedSettings, displaySet
 			_, _ = fmt.Fprintf(stdout, "%s  %s -> %s%s\n", status, line, got, suffix)
 		}
 		if !checkWithoutGo(stdout, agent, reg.command, project, env, samplePayload(agent, "gh pr create", project)) {
+			failed++
+		}
+		if !checkEarlyExit(stdout, agent, reg.command, project, env) {
 			failed++
 		}
 	}

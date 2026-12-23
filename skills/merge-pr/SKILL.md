@@ -121,7 +121,7 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
    - 「する」と答えたら `pjp:release` の手順へ進む。「しない」なら何もしない。release の要らない repo では聞かない
 4. 続きは、この会話が従っている決まりに渡す。手順はここに写さないので、その skill・文書の節を読む
    - ハブの会話: skill の一覧にある方の、merge の後の流れ。`pjp-hc-hub` の「3. repo の中を変えるとき (集約)」と、
-     `pjp-hc-child` の `references/delegate.md` の「片付け」(子の報告の「merge の後にすること」を済ませてから片付ける)。
+     `pjp-hc-child` の `references/common.md` の「片付け」(子の報告の「merge の後にすること」を済ませてから片付ける)。
      Orca のハブは `pjp-orca-hub` の `references/children.md` の「5. 終わったら」
    - repo の会話: その repo の `CLAUDE.md`・`AGENTS.md`・README が決めた merge の後のこと (反映の手順・文書の同期など)
    - 続きのうち取り消せないもの・外へ出るもの (deploy・公開など) は、その決まりが確認を求めていれば聞く

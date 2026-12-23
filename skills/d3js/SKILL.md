@@ -1,11 +1,9 @@
 ---
 name: d3js
-description: D3.js / Observable Plot でデータのグラフや独自の可視化を描く・直す・書き出すときに使う。
-  計測値・推移・分布・内訳を SVG / PNG の図にするとき、力学グラフ・treemap・地図・等高線のように
-  定番の形に収まらない図を作るとき、`d3js/` ディレクトリを用意するとき、1 つの HTML のページ
-  （cc-pages の standalone ページなど）でズーム・ドラッグ・ブラシできる図を作るときに読む。Nix flake での実行環境（Node・d3・Plot・
-  linkedom・resvg・日本語フォント）、chart module の書き方、ファイル構成と出力先、白背景などの規約、
-  DOM の無い Node で踏む罠を含む
+description: >-
+  D3.js / Observable Plot でデータのグラフや独自の可視化を描く・直す・書き出すときに使う。計測値・推移・分布・内訳を SVG / PNG の図にするとき、
+  力学グラフ・treemap・地図・等高線のように定番に収まらない図を作るとき、`d3js/` ディレクトリを用意するとき、1 つの HTML のページ (cc-pages の
+  standalone など) でズーム・ドラッグ・ブラシできる図を作るときに読む
 metadata:
   pjp-pack: diagram
 ---
