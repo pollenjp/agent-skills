@@ -54,7 +54,7 @@ root だけでなく、サブディレクトリの `AGENTS.md`・`CLAUDE.md`・`
   - 素の文字列の中の `: ` (マッピングと誤認)・` #`・行頭の `#` (コメント扱いで欠ける) で壊れていない
 - **`SKILL.md` 本文 (と `references/`) の中立化**: 1. の「本文の中立化」のとおり
 - **Codex CLI 向け repo skill の要否**: 既定では `.claude/skills/` の重複コピーを作らない (二重管理でずれる)。Codex CLI でも使う必要がある場合だけ、単一正本化 (例: `.agents/skills/` へ集約して各設定から参照) や同期の手段をユーザーに提案し、判断を仰ぐ
-- **skill の自動呼び出しの止め方**: Claude Code の frontmatter `disable-model-invocation: true` に当たるのは、Codex CLI では skill の `agents/openai.yaml` の `policy.allow_implicit_invocation: false`。`agy` には当たる項目が見当たらず、`SKILL.md` を `read_file` で読んで使う (Skill tool は無い) ので、勝手に読まれて困る手順は description で読む場面を絞る
+- **skill の自動呼び出しの止め方**: frontmatter の `disable-model-invocation: true` は Claude Code と `agy` に効く (`agy` は公式の文書に無いが、1.6.3 で一覧から消え、`/<名前>` では打てることを確かめた)。Codex CLI では skill の `agents/openai.yaml` の `policy.allow_implicit_invocation: false`。`agy` と Codex は `SKILL.md` をファイルとして読めるので、勝手に進められて困る手順は本文の頭にも「名指しのときだけ」と書く
 
 ### 3. repo ローカルの rules (`.claude/rules/` → `.agents/rules/`)
 
