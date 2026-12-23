@@ -4,7 +4,7 @@
       {
         "hooks": [
           {
-            "command": "d=../.claude/skills/pjp-agent-skills-ref-review/scripts; [ -f \"$d/cmd/pr_gate/main.go\" ] || { echo '{\"decision\":\"allow\"}'; exit 0; }; go version </dev/null >/dev/null 2>&1 || { echo '{\"decision\":\"allow\"}'; exit 0; }; go -C \"$d\" tool pr_gate hook --agent agy || echo '{\"decision\":\"allow\"}'",
+            "command": "i=$(cat 2>/dev/null); case $i in *[gG][hH][!a-zA-Z0-9_]*) ;; *) echo '{\"decision\":\"allow\"}'; exit 0 ;; esac; case $i in *create*|*new*|*ready*) ;; *) echo '{\"decision\":\"allow\"}'; exit 0 ;; esac; d=../.claude/skills/pjp-agent-skills-ref-review/scripts; [ -f \"$d/cmd/pr_gate/main.go\" ] || { echo '{\"decision\":\"allow\"}'; exit 0; }; go version </dev/null >/dev/null 2>&1 || { echo '{\"decision\":\"allow\"}'; exit 0; }; printf '%s' \"$i\" | go -C \"$d\" tool pr_gate hook --agent agy || echo '{\"decision\":\"allow\"}'",
             "timeout": 30,
             "type": "command"
           }

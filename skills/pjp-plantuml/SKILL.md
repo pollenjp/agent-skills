@@ -1,10 +1,8 @@
 ---
 name: pjp-plantuml
-description: PlantUML で図を描く・直す・書き出すときに使う。`.puml` を新規に書くとき、
-  シーケンス図・クラス図・ER 図・コンポーネント図・状態遷移図などを PlantUML で作るよう
-  頼まれたとき、`plantuml/` ディレクトリを用意するとき、図を SVG / PNG へ出力するときに読む。
-  Nix flake での実行環境（PlantUML 本体・java・graphviz・日本語フォント）、ファイル構成と
-  出力先、白背景などの規約を含む
+description: >-
+  PlantUML で図を描く・直す・書き出すときに使う。`.puml` を書く・直すとき、シーケンス図・クラス図・ER 図・コンポーネント図・状態遷移図などを
+  PlantUML で作るよう頼まれたとき、`plantuml/` ディレクトリを用意するとき、図を SVG / PNG へ書き出すときに読む
 metadata:
   pjp-pack: diagram
 ---

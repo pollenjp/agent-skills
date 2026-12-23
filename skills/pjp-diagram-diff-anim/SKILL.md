@@ -1,14 +1,8 @@
 ---
 name: pjp-diagram-diff-anim
-description: >
-  アーキテクチャ図の変更を before-after のアニメーション (GIF とシークバー付き HTML) に
-  するときに使う。「図の差分をアニメにして」「この PR で構成がどう変わったか動かして見せて」
-  「.puml / .drawio / .dot が変わったので差分を可視化して」と言われたときに読む。
-  PlantUML / graphviz(DOT) / drawio の 3 形式に対応する。
-  道具は決定論的に動くが、リネームの判定・崩れた絵の作り直し・変更の要旨づけは
-  判断が要るのでこちらが引き受ける。report.json の「怪しい点」を読み、
-  **compare.png (素の書き出しと並べたもの) を実際に目で見て**、
-  mapping.json と align を決め直すループを回す。
+description: >-
+  アーキテクチャ図の変更を before-after のアニメーション (GIF とシークバー付き HTML) にするときに使う。「図の差分をアニメにして」「この PR で構成が
+  どう変わったか動かして見せて」と言われたとき、図のファイル (.puml (PlantUML)・.drawio・.dot (graphviz) の 3 形式だけ) が変わったので差分を見せたいときに読む
 metadata:
   pjp-pack: diagram
 ---

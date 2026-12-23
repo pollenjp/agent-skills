@@ -1,21 +1,10 @@
 ---
 name: pjp-diagram-pjpd
 description: >-
-  アプリやシステムの構成図 JSON を作成し、GitHub Pages で公開している OSS エディタ
-  pJPD (pollenJP Diagram、pollenjp/pjpd) に手元の JSON を読み込んでユーザーがマウスで組み替え、
-  組み替えた結果 (「変更点を出す」の文や JSON) をもとに将来の構成を相談するときに使う。
-  「構成図を手で動かして考えたい」「箱を足したり線を付け替えたりして案を描きたい」
-  「今の構成を図にして、どう変えたいかを相談したい」「pJPD で図を作りたい」と言われたとき、ネットワーク図・組織図・呼び出しや依存の木・
-  上下の層の図を自動で並べたいとき (layout の tree・tb・roots・layerPos)、ユーザーが
-  「## 構成図の変更案」で始まる文や pJPD / arch-diagram-editor / pjp-arch-editor の JSON を貼ってきたとき、
-  読む順・処理の順に沿って構成図を 1 つずつ辿らせたいとき (steps・URL の #step=N・tool open --step)、
-  構成図を SVG・PNG に書き出したいとき、before と after を同じ箱が同じ画素に重なる画像にしたいとき
-  (go tool export・frame)、AWS・Google Cloud・Azure などクラウドの構成 (アカウント・VPC・サブネットの入れ子の境界) や
-  IAM の権限・policy (許可・拒否・AssumeRole の信頼・暗号化や公開の印) を図にするとき、公式のクラウドのアイコン
-  (AWS Architecture Icons など) を図に使うとき、作った JSON を読み込んだ状態のエディタでブラウザに開くとき (go tool open・
-  URL の #load= / #file=)、GitHub の public な repo に push 済みの構成図 JSON を URL (#gh=) で開く・その URL を
-  README や PR に貼って渡すとき、エディタ本体 (pollenjp/pjpd) を直すときにも読む。
-  repo の docs の構成図・compose.yaml・deploy の設定・main.go などから箱・グループ・線を起こす
+  アプリやシステムの構成図を JSON で作り、公開のエディタ pJPD (pollenJP Diagram) に読み込んでユーザーがマウスで組み替え、その結果をもとに将来の構成を
+  相談するときに使う。「構成図を手で動かして考えたい」「今の構成を図にして相談したい」「pJPD で図を作りたい」と言われたとき、「## 構成図の変更案」で始まる文や
+  pJPD (arch-diagram-editor・pjp-arch-editor) の JSON を貼られたとき、クラウドの構成・IAM の権限を図にするとき、ネットワーク図・組織図・依存の木を自動で並べる
+  とき、処理の順に辿る図・before / after をそろえた画像・SVG や PNG の書き出し・JSON を開く URL (#load=・#gh=) が要るとき、エディタ本体を直すときも
 metadata:
   pjp-pack: diagram
 ---
@@ -23,55 +12,35 @@ metadata:
 
 # pjp-diagram-pjpd
 
-構成図の JSON を作り、公開 OSS エディタ **[pJPD](https://pollenjp.github.io/pjpd/)** (pollenJP Diagram、`pollenjp/pjpd`) でユーザーにマウスで組み替えてもらい、組み替えた結果をもとに将来の構成を相談する。
+構成図の JSON を作り、公開 OSS エディタ **[pJPD](https://pollenjp.github.io/pjpd/)** (pollenJP Diagram) でユーザーにマウスで組み替えてもらい、組み替えた結果をもとに将来の構成を相談する。
 
-エディタ本体 (`index.html`)・見本 (`examples/`)・オフライン用 CLI (`go tool build`・`go tool export`)・テスト (`go tool test`)・Nix flake の**唯一の正本 (Single Source of Truth)** は公開 OSS repo **`pollenjp/pjpd`** にある。この skill にはエージェント用の手順・スキーマ要約と、図を読み込んだ状態のエディタを開く補助ツール (`go -C @SKILL_DIR@/scripts tool open`)・ブラウザの保存から取り出す補助ツール (`go -C @SKILL_DIR@/scripts tool recover_from_chrome`) だけを置く。
+エディタ本体・見本 (`examples/`)・CLI (`go tool build`・`go tool export`)・テストの正本は、公開 OSS repo **`pollenjp/pjpd`** (下では「OSS repo」)。この skill に置くのは、手順・スキーマの要約と補助ツール (`tool open`・`tool recover_from_chrome`) だけ。
 
 ## 基本の流れ
 
 ### (a) repo を読んで構成図 JSON を作る
 
-対象の repo の構成が分かるものを読む: docs の構成図・README・`compose.yaml`・k8s / Terraform / deploy の設定・`main.go` などの入口コード・CI。そこから箱 (サービス・DB・キュー・外部 API・利用者)・グループ (層・置き場所)・線 (呼び出し・データの流れ) を決め、図の JSON を書く。形は `references/json-format.md` (書く前に読む)。要点:
+1. 対象の repo の構成が分かるものを読む: docs の構成図・README・`compose.yaml`・k8s / Terraform / deploy の設定・`main.go` などの入口コード・CI
+2. そこから箱 (サービス・DB・キュー・外部 API・利用者)・グループ (層・置き場所)・線 (呼び出し・データの流れ) を決める
+3. **JSON を書く・直す前に `references/json-format.md` を読む** (「並べ方 (`layout`) を選ぶ」・「見本 (雛形)」・欄の形)。次の図では、書く・直す前にこれも読む:
+   - クラウドの構成 (AWS・Google Cloud・Azure などのアカウント・VPC・サブネット)・IAM の権限や policy → `references/cloud.md`
+   - 公式のアイコン (AWS・Google Cloud・Azure・Kubernetes) を箱や枠に出す → `references/icons.md`
+4. 保存先 **`~/.cache/pjp-diagram-pjpd/<id>/<id>.json`** (Windows は **`%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.json`**) に書く
 
-- 先頭に `editor` (エディタの名前・repo・license。`{"name": "pJPD", "url": "https://github.com/pollenjp/pjpd", "license": "MIT"}` をそのまま写す) を書く。JSON だけを渡された人がエディタと license を辿れるように (`references/json-format.md` の「editor」)
-- `id` (ブラウザの `localStorage` 保存キー `pjpd:<id>` になる。図ごとに別にする)・`title`・`source` (repo・commit・読んだファイル。「変更点を出す」の見出しに出る)
-- 箱に `group` を書けば座標は要らない。並べ方 (`layout`) は図の種類で選び、**必ず書く** (下の「並べ方を選ぶ」。省くとどの図も左 → 右の `lr` になる)
-- 種類 (`kind`) は既定の 8 種 (`actor`・`entry`・`service`・`job`・`db`・`ai`・`unused`・`ext`)。合わなければ `kinds` で丸ごと差し替える
-- 箱や線ごとの詳しい説明 (役割・持つデータ・手順書の URL・ポリシーの JSON など) は `detail` に書く (既定はテキスト、`"detailFormat": "html"` で HTML、`"code"` でコード (JSON は整形して色分け)。HTML のリンクは新しいタブで開く。外の画像やフォントは効かず、スクリプトは見る人が「スクリプトを実行する」を押したときだけ動く。JSON では許可できない)。見る人が 📄 の箱か線を押したときだけ開く
-- 複数の観点 (権限・データの流れ・API 呼び出しなど) を重ねて切り替えたいときは、トップレベルの `layers` と各箱・線の `layers` 配列を使う (未指定は共通扱い)
-- **AWS などクラウドの構成・IAM の権限を描くとき** (雛形は見本 `aws-iam`。欄の形は `references/json-format.md`):
-  - 境界 (アカウント › リージョン › VPC › AZ › サブネット) は入れ子のグループ (`groups[].parent`) にし、境界の種類を `groupKinds` に定めてグループの `kind` で選ぶ (枠の色・線種・塗り・アイコン)
-  - 許可・拒否 (明示的な Deny)・信頼 (AssumeRole)・ポリシーの付与は、線の種類 `edgeKinds` (色・線種・両端の印。拒否は ✕ の `cross`) に定めて線の `kind` で選ぶ。通信の線と権限の線を観点で切り替えたいなら、さらにレイヤーに分ける
-  - ポリシーの JSON (アイデンティティベース・信頼ポリシー・バケットポリシー・SCP) は、許可の線か role・bucket の箱の `detail` に `"detailFormat": "code"` で持たせる (Effect の Allow / Deny を色分けする)。AssumeRole から読み取りまでのような辿る順は `steps`
-  - 暗号化 (SSE-KMS)・公開・MFA・バージョニングのような、ひと目で見せたい性質は箱の `badges`
-  - 線の種類か境界の種類を使えば凡例が既定で出る (`legend`)。読み手が色と印を読めるよう、消さない
-  - 公式のアイコン (AWS・Google Cloud・Azure・Kubernetes) を箱や枠に出すときは `references/icons.md` (使う前に読む)。エディタはアイコンを同梱せず、外の URL も読まないので、配布ページから落とした SVG を `data:` の URI で `kinds[].icon`・`groupKinds` の `icon`・`nodes[].icon` に埋める
-- 読む順・処理の順 (リクエストが届くまで・1 件の処理の流れなど) を見せたいときは、トップレベルの `steps` に手順を並べる (手順ごとに `title`・`text` と、その手順の箱 `nodes`・線 `edges` の `id`)。エディタは手順のバーで 1 つずつ送り、今の手順の箱と線を強めてほかを薄くし、本文を図の横に出す。**順は線のラベルの丸数字 (①②…) やレイヤーで代用せず `steps` で持つ** (レイヤーは観点のための仕組みで、順や章を載せると観点と取り合う)。手順で指す線には `id` を書く
+書くときの要点:
 
-#### 並べ方 (`layout`) を選ぶ (JSON を書く前に必ず)
-
-図の主な線が何を表すかで選ぶ。雛形にする見本は OSS repo の `examples/` にある (一覧と URL は `references/json-format.md` の「見本 (雛形)」)。
-
-| 図の主な線 | 例 | `layout` | 書くこと | 雛形 |
-| --- | --- | --- | --- | --- |
-| 流れ (利用者から奥へ、処理やデータが渡っていく) | Web アプリの構成・データの流れ・リクエストの経路・パイプライン | `lr` | `groups` を流れの順に (1 グループが 1 列) | `webapp` (ページに入っている既定) |
-| 層をまたぐ (上が画面の側・下が深い側の層を積む) | 画面 → API → DB の層・レイヤードアーキテクチャ・基盤の積み上げ | `tb` | `groups` を上の層から順に (1 グループが 1 行) | `webapp` を `tb` にする |
-| 流れ + 境界の入れ子 (アカウント › VPC › サブネットの中を処理や権限が渡る) | AWS などクラウドの構成・IAM の権限 | `lr` | `groups` に `parent` で入れ子を、外の境界から順に | `aws-iam` |
-| 包含・分岐 (1 つの親から下へ枝分かれ) | ネットワーク (上流 → ゲートウェイ → スイッチ → 機器)・組織図・呼び出しの木・依存の木 | `tree` | `roots` と、線を親 (`from`) → 子 (`to`) の向きで | `network-site` |
-| 人が並べた配置を保つ・どれも合わない | 「JSON を出す」で貰った図・before / after の組 | `keep` | 全部の箱とグループに `x`・`y` | `webapp-before` / `webapp-after` |
-
-- **迷ったら**: 線をたどると「次の処理へ渡る」なら `lr`、「下に何がぶら下がるか」(親がほぼ 1 つ) なら `tree`。層の上下が主で、線は層をまたいで上から下へ降りるだけなら `tb`
-- **`tree` の根**: 外から入る箱 (VPN で入る出先の端末・別の拠点など) も `roots` に入れる。入れないと、木の下の段に回る。`roots` の順に左から並ぶ
-- **`tree` の形を決める線**: レイヤーの無い線が木を作り、重ねる観点 (VPN・監視・権限など) の線は木の形を変えない。観点の線は `layers` に入れる。矢印は親 → 子に向くので、実際の流れが逆向きならラベルで補う
-- **観点ごとに並びが合わない** (リクエストの流れと非同期の処理を 1 つの図に重ねるなど): レイヤーごとの置き場所 `layerPos` を使う (見本 `webapp-layer-pos`)。レイヤーを 1 つだけ選んだときだけ効く
-- `direction` (線の向き) は手で書かない。`tb`・`tree` で既定が `tb` になり、「JSON を出す」と `--route --write-json` が書く
-- 自動配置 (`lr`・`tb`・`tree`) の図は線の関節を持たず、箱を斜めに結ぶ (`tree` では線が箱を横切ることがある)。開く前に関節を書き込む (下の (b) の「線を整えてから開く」)
-
-保存先は **`~/.cache/pjp-diagram-pjpd/<id>/<id>.json`** (Windows は **`%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.json`**)。scratchpad は消えることがあり、ユーザーは同じ図に何日も戻る。図の中身は案件の情報を含んでよい (手元ファイルのみ。この skill の repo や OSS repo には書かない)。
+- 先頭に `editor` を書く。`{"name": "pJPD", "url": "https://github.com/pollenjp/pjpd", "license": "MIT"}` をそのまま写す
+- `id` は図ごとに別にする (ブラウザの保存キー `pjpd:<id>` になる)。`title` と `source` (repo・commit・読んだファイル) も書く
+- `layout` は図の種類で選び、**必ず書く** (省くとどの図も左 → 右の `lr` になる)。箱に `group` を書けば座標は要らない
+- 読む順・処理の順は `steps` で見せる。**線のラベルの丸数字 (①②…) やレイヤーで代用しない**。レイヤー (`layers`) は観点 (権限・データの流れなど) を切り替えるために使う
+- 箱や線の詳しい説明 (役割・持つデータ・手順書の URL など) は `detail` に書く (スクリプトの入った HTML の説明を書く・動かしてよいかを聞かれたら
+  `references/detail-scripts.md`)
+- 元の JSON は必ず保存先にファイルで持つ。`#load=` の URL を開いた・会話で返したときも同じで、URL だけ・scratchpad だけにしない (URL はブラウザの履歴にしか残らず、scratchpad は消えることがあり、ユーザーは同じ図に何日も戻る)
+- 図は案件の情報を含んでよい。その図は手元のファイルだけにし、この skill の repo や OSS repo には書かない
 
 ### (b) 読み込んだ状態の公開エディタを開く (既定)
 
-図の JSON を書いたら、純 Go ツールを 1 つ打つ (Linux・macOS・WSL・Windows 共通)。JSON を URL に載せ、読み込んだ状態の公開エディタ (`https://pollenjp.github.io/pjpd/`) を既定のブラウザで開く。
+`tb`・`tree` の図と、線が混む `lr` の図は、先に下の「線を整えてから開く」をする。開くには純 Go のツールを 1 つ打つ。JSON は絶対パスで渡す (`go -C` は作業ディレクトリを移すため)。
 
 ```sh
 # Linux のデスクトップ・macOS・WSL
@@ -83,16 +52,16 @@ go -C @SKILL_DIR@/scripts tool open ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
 go -C "@SKILL_DIR@/scripts" tool open "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
 ```
 
-- 既定は `#load=` (JSON を gzip + base64url にして URL の `#` の後ろに載せる)。`#` の後ろはサーバーへ送られないが、ブラウザの履歴 (同期していればそのアカウント) には URL ごと残る。オプションは `--lang en`・`--step <N>` (手順 N を開いた状態で開く。URL に `&step=N` を付ける)・`--print` (開かずに URL を出す)・`--max-url <字数>` (OS を問わず同じフラグ名)
-- `go -C` は作業ディレクトリを移すため、JSON のパスは絶対パス (`~/.cache/...`・`$env:LOCALAPPDATA\...`) で渡す
-- `--step` の N は手順のバーと同じ番号: 0 が図の全体、1 が `steps` の 1 つ目、手順の数 M が最後。範囲の外は開かずに止まる (終了コード 2)。相談で「この手順のここ」を見せたいときに使う
-- `#load=` の URL (JSON を埋め込んだリンク) を開く・会話で返すときも、**元の JSON は上の保存先にファイルで必ず持つ**。URL だけ渡して JSON のファイルを持たない・scratchpad にだけ置く、はしない。URL はブラウザの履歴にしか残らず、相談で図を直すときに元のファイルが要り、ユーザーは何日も同じ図に戻るため (script は保存先の外のファイルを渡されると注意を出す。止めはしない)
-- URL が上限 (既定 32,000 字。Windows で既定のブラウザを引けないときは 2,000 字) を超えると、`#file=<手元の絶対パス>` で開く。ブラウザは手元のファイルを勝手に読めないので、ユーザーにこう伝える: **画面の上の帯の「このファイルを読む」を押し、開いたファイル選択で `Alt+N` → `Ctrl+V` → `Enter`** (ボタンがパスをクリップボードに写す。script も写せればクリップボードに入れておく)。ファイル選択は開いた直後にフォルダの一覧に focus があり、`Alt+N` で「ファイル名」の欄に移らないと貼れない。Windows でない手 (Linux は `Ctrl+L`、macOS は `Cmd+Shift+G` で欄に移る) は script の出力とエディタの帯に出る
-- 画面の無いマシン (SSH 先など) では開かずに URL を出すので、ユーザーに渡す。`#file=` が要る大きさなら終了コード 3 で止まる。ブラウザの動くマシンへ JSON を写し、そこで打ち直す
-- JSON として読めないファイルは開かずに止まる (終了コード 1)。直して打ち直す
-- 開き方・上限の決め方・終了コードの細部は `references/open.md` (困ったときに読む)
+- 図を URL の `#load=` に載せ、既定のブラウザで開く。`#` の後ろはサーバーへ送られないので、案件の図もそのまま開いてよい (ブラウザの履歴には URL ごと残る。同期していればそのアカウントにも)
+- オプション: `--step <N>` (手順 N を開いた状態で開く。0 が図の全体、1 が `steps` の 1 つ目。相談で「この手順のここ」を見せたいときに使う)・`--lang en`・`--print` (開かずに URL を出す)
+- 出力に `開き方: #file=` と出たら (図が大きく、URL が上限を超えた)、ブラウザにはまだ図が出ていない。**出力の最後の行の手順 (帯の「このファイルを読む」を押し、開いたファイル選択の欄にパスを貼る) をユーザーに伝える**
+- 画面の無いマシン (SSH 先など) では開かずに URL を出すので、ユーザーに渡す
+- 保存先の外のファイル (repo の docs の図など) もそのまま開ける (注意が出るだけ。開くための写しを保存先に作らない)
+- 画面に誤りの一覧が出たら、JSON を直して保存し、開き直す (手で読み込んだなら、読み込み直してもらう)
+- ブラウザが開かない・終了コードが 0 でない (画面の無いマシンでの 3 も)・`--print` の URL が `#file=` だった・URL の上限や開き方を変えたいときは `references/open.md` を読む
+- `tool open` を打てない・開いても図が読み込まれないときは、公開サイトの URL と JSON のフルパスを伝え、**「JSON を読む / Load JSON」** で取り込んでもらう (読み込み方と 2 つのモードは `references/features.md` の「JSON の読み込み・保存」)
 
-**線を整えてから開く (`tb`・`tree`。`lr` でも線が混むとき)**: 開く前に、OSS repo の `go tool export` で「配線を整える」をかけ、関節を図の JSON に書き戻す (下の (b') の取り方。画像も同時にできるので、字が重ならないかをここで見る)。
+**線を整えてから開く (`tb`・`tree`。`lr` でも線が混むとき)**: 自動配置の図は線の関節を持たず、箱を斜めに結ぶ (`tree` では線が箱を横切ることがある)。開く前に、OSS repo の CLI (取り方は (b')) で「配線を整える」をかけ、関節を図の JSON に書き戻す。画像も `img` にできるので、字が重ならないかをここで見る。
 
 ```sh
 # Linux・macOS・WSL
@@ -104,100 +73,59 @@ go -C "${OSS_DIR}" tool export --route --write-json --out ~/.cache/pjp-diagram-p
 go -C "$OssDir" tool export --route --write-json --out "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\img" "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
 ```
 
-- 書き戻すと JSON は `layout: "keep"` (と `tb`・`tree` なら `"direction": "tb"`) になり、箱とグループに座標が入る。2 回目からは何も書き換えない
-- 書き戻した後に箱を足して並べ直すなら、`layout` を元 (`tree` など) に戻してから足し、もう一度書き戻す (`keep` でないと、読むたびに座標と関節を置き直す)
-- OSS repo を取れない・Chromium を用意できないときは、開いた後にユーザーに **「配線を整える」** を押してもらう
+- 書き戻した JSON は、座標の入った `layout: "keep"` (`tb`・`tree` なら `"direction": "tb"` も) になる。箱を足して並べ直すなら、`layout` を元 (`tree` など) に戻してから足し、もう一度書き戻す
+- Chromium は、無ければ道具が OSS repo の nix の devShell に入り直して用意する (Linux・macOS・WSL)。OSS repo を取れない・それでも Chromium を用意できないときは、開いた後にユーザーに **「配線を整える」** を押してもらう
 
-**GitHub の public な repo にある図 (`#gh=`)**: 図の JSON が GitHub の **public** な repo に push 済みなら、手元に落とさず URL で開ける。図を置いた repo の README・PR・会話にリンクとして貼って渡すときに使う (script は使わない。URL を組んで渡す)。
+**GitHub の public な repo にある図 (`#gh=`)**: 図の JSON が GitHub の **public** な repo に push 済みなら、手元に落とさずに開ける URL を組んで、README・PR・会話に貼れる (`tool open` は使わない)。`<ref>` に置けるもの・push の直後に前の版が出るときの手は `references/open.md` の「#gh=」。
 
 ```text
-https://pollenjp.github.io/pjpd/?lang=ja#gh=<owner>/<repo>/<ref>/<path>
-https://pollenjp.github.io/pjpd/?lang=ja#gh=<owner>/<repo>/<ref>/<path>&step=2
+https://pollenjp.github.io/pjpd/?lang=ja#gh=<owner>/<repo>/<ref>/<path>     (手順 2 を開いた状態にするなら、後ろに &step=2)
 ```
 
-- `<ref>` は branch・tag・commit の SHA (`HEAD` は既定の branch。`/` を含む branch 名もそのまま)。github.com の blob の URL・raw.githubusercontent.com の URL を、そのままか `encodeURIComponent` して `#gh=` に置いてもよい
-- エディタの中からは **「JSON を読む」** の **「GitHub の URL」** の欄に URL を貼り、**「GitHub から開く」** (か `Enter`)
-- 開いた図は `#load=` と同じ扱い (新しい図として開く。同じ `id` の編集がブラウザに残っていれば帯で選ばせる)
-- **読めるのは public な repo だけ**。エディタは token も OAuth も扱わない。private な repo・無いファイルは 404 で「読めるのは public な repo のファイルだけ」と出る。private な repo の図は、ファイルにして `#load=` (上の script) で開く
-- push の直後 (数分) は、GitHub (raw.githubusercontent.com) のキャッシュで前の版が出ることがある。すぐ見せたいときは `<ref>` を commit の SHA にする
-- public な repo に置く図なので、案件の名前・社内の構成を書いた図は使わない (案件の図は手元のファイルで `#load=`)
-- ページが外へつなぎに行くのはこのときと、ページに入っていない見本を選んだときだけ (`raw.githubusercontent.com` からそのファイルを 1 つ取ってくる。図のデータは送らない)。URL の形の細部は `references/open.md` の「#gh=」
-
-**控えの手 (手で読む)**: script を打てないとき・エディタが `#load=` に対応していないときは、公開サイトを案内し、JSON のフルパスを伝えて **「JSON を読む / Load JSON」** で取り込んでもらう。
-
-- `.json` ファイル選択・ウィンドウへのドラッグ＆ドロップ・テキスト貼付けのどれでも読める (public な GitHub の repo のファイルなら、上の「GitHub の URL」の欄でも開ける)
-- 読み込みモードは **「新しい図として開く」** (メタ情報・カスタム `kinds`・差分基準も切替) と **「現在の図を上書き」** (`Ctrl+Z` で戻せる) から選べる
-- **すべてブラウザ内完結で、外部サーバーへ送信されることはない** (案件の構成図 JSON をそのまま読み込んでよい)。ページが外へつなぎに行くのは「GitHub から開く」・`#gh=` のときと、ページに入っていない見本 (既定の「Web アプリ (基本)」のほか) を選んだときだけで、そのときもファイルを取ってくるだけ (🔒 LOCAL ONLY の札の説明もそう書いてある)
-
-JSON に誤りがあれば画面内に誤りの一覧が出る。直して保存し直し、script で開き直す (控えの手なら読み込み直してもらう)。
+- **読めるのは public な repo だけ**。private な repo の図は、手元のファイルを `tool open` で開く
+- public になるので、案件の名前・社内の構成を書いた図には使わない
 
 ### (b') オフライン 1 ファイル HTML ビルド / ヘッドレス書き出しが要るとき
 
-ネットワーク無しの環境で 1 ファイル HTML を配布したいとき、またはエージェントがヘッドレスブラウザで SVG・PNG・before/after 比較 (`compare.html` / `compare.gif`) を自動書き出ししたいときは、正本 OSS repo **`pollenjp/pjpd`** の純 Go CLI (`go tool build`・`go tool export`。Linux・macOS・WSL・Windows 共通フラグ) を使う。
+SVG・PNG に書き出す (docs に貼る図も)・before と after を同じ画素に重ねて見比べる (`compare.html`・`compare.gif`)・ネットの無い環境へ 1 ファイルの HTML で渡すときは、OSS repo の純 Go の CLI を使う。before / after の見比べ・`frame` の位置揃え・レイヤーの絞り込み・凡例など、下の形のほかを使うときと、ブラウザが見つからずに落ちたときは `references/export.md` を読む。
 
-手元に無ければ取得 (または更新) し、置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れる。`go -C` は作業ディレクトリを `${OSS_DIR}` に移すため、渡す JSON と出力先 (`--out`・`<出力>.html`) は**絶対パス** (`~/.cache/...`・`"${PWD}/..."`・`"$env:LOCALAPPDATA\..."`・`"$PWD\..."`) で指定する。ghq は無くてよい:
+OSS repo は `ghq get -u https://github.com/pollenjp/pjpd` で取る (打ち直すと最新に更新する。ghq が無ければ、`git clone https://github.com/pollenjp/pjpd "${HOME}/src/pjpd"` のように好きな所へ取り、更新は `git pull`)。置いた所を `OSS_DIR` (PowerShell は `$OssDir`) に入れ、JSON と出力先は絶対パスで渡す。
 
 ```sh
-# ghq があれば (打ち直すと最新に更新する)
-ghq get -u https://github.com/pollenjp/pjpd
+# Linux・macOS・WSL
 OSS_DIR="$(ghq root)/github.com/pollenjp/pjpd"
-
-# ghq が無ければ、好きな所に clone する (更新は git -C "${OSS_DIR}" pull)
-OSS_DIR="${HOME}/src/pjpd"
-git clone https://github.com/pollenjp/pjpd "${OSS_DIR}"
-```
-
-```sh
-# Linux / macOS / WSL (※ <dir> や JSON は絶対パスで渡す)
-# 1 ファイル HTML に埋め込む (出力省略時は JSON の隣の .html)
-go -C "${OSS_DIR}" tool build ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
-
-# ヘッドレス Chromium で SVG・PNG (2 倍) を書き出す (Chromium が無ければ OSS 側の nix/ devShell へ自動再実行)
-go -C "${OSS_DIR}" tool export --out <dir> <図>.json
-# 配線を整えてから描き、整えた関節を図の JSON に書き戻す (冪等)
-go -C "${OSS_DIR}" tool export --route --write-json --out <dir> <図>.json
-go -C "${OSS_DIR}" tool export --layers flow --no-base --hidden dim --out <dir> <図>.json
-# レイヤーを 1 つだけ: そのレイヤーの配置 (layerPos) で描き、隠した物の分の余白を残さない
-go -C "${OSS_DIR}" tool export --layers jobs --hidden hide --route --out <dir> <図>.json
-go -C "${OSS_DIR}" tool export --align --compare --gif --out <dir> before.json after.json
-# 凡例を画像の下に入れる・入れない (どちらも無ければ図の legend に従う)
-go -C "${OSS_DIR}" tool export --legend --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --out <dir> <図>.json     # SVG・PNG (2 倍)。--route --write-json を足すと、配線を整えてから描き、関節を JSON に書き戻す (無いと、自動配置の図は箱を斜めに結ぶ)
+go -C "${OSS_DIR}" tool build <図>.json [<出力>.html]     # 1 ファイル HTML (出力を省くと JSON の隣の .html)
 ```
 
 ```powershell
-# Windows (PowerShell 5.1 / 7。フラグは Linux / macOS と共通、Edge / Chrome を自動検出。※ <dir> や JSON は絶対パスで渡す)
-$OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'   # ghq があれば
-# ghq が無ければ: git clone https://github.com/pollenjp/pjpd "$HOME\src\pjpd"; $OssDir = "$HOME\src\pjpd"
-go -C "$OssDir" tool build "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
-go -C "$OssDir" tool export --align --compare --out <dir> before.json after.json
-go -C "$OssDir" tool export --route --write-json --out <dir> <図>.json
+# Windows (PowerShell 5.1 / 7)
+$OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'
+go -C "$OssDir" tool export --out <dir> <図>.json
+go -C "$OssDir" tool build <図>.json [<出力>.html]
 ```
-
-引数・`frame` の位置揃え・レイヤー指定・`--route`・`--write-json`・`--hidden hide`・`--legend` / `--no-legend`・`compare.html` の詳細は `references/export.md` (使うときに読む)。
 
 ### (c) ユーザーに組み替えてもらう
 
-開いたら、使い方を短く伝える (詳しい操作は `references/features.md` および OSS の `README.ja.md`。聞かれたら引く):
+開いたら、使い方を短く伝える。操作の細部を聞かれた・思うように動かないと言われたら、`references/features.md` (全機能は OSS repo の `README.ja.md`) を引く。
 
-- **箱・グループ**: 箱はドラッグで移動、空いた所のダブルクリックで追加。グループは上の帯をつかむと中の箱ごと動く (`G` で囲む)。**「左→右に並べ直す」**・**「上→下に並べ直す」**・**「木の形に並べ直す」** で画面の図を並べ直せる (`Ctrl+Z` で戻る)
-- **線・PCB 風自動配線**: **「線をつなぐ」** (`E` キー) → 元 → 先。端の丸をドラッグで付け替え、線の上のダブルクリックで関節を追加/削除。**「配線を整える」** で回路基板風の直交配線に一括整形でき、**「自動配線」** トグルを ON にすると編集のたびに自動で整う (`Ctrl+Z` で戻せる)。線のラベルは箱を避けて線の横に置かれる
-- **属性・レイヤー**: 箱や線を選ぶと右パネルで名前・種類・印 (新/変/消)・所属レイヤー・メモ・説明を編集できる (線は図の `edgeKinds` から線の種類を、グループは `groupKinds` から境界の種類を選べ、箱には札を書ける)。📄 の付いた箱や線を押すと図の右に説明が開く。ツールバーの **「凡例」** で凡例を出し入れできる。レイヤーバー (「レイヤー」ボタンで開閉) で全表示・重ね表示・単独表示 (ダブルクリック / `Alt`+クリック)・共通 ON/OFF・薄く表示 (`dim`) / 完全に隠す (`hide`) を切り替えられ、表示中エッジの接続先は **「端点」** として自動強調される。レイヤーを 1 つだけ見ている間に動かした・並べ直した物は、そのレイヤーの配置 (`layerPos`) にだけ残る (**「全体の配置に戻す」** で消せる)
-- **手順** (`steps` のある図だけ): レイヤーバーの下の手順のバーの ◀ ▶・つまみ・`←` `→` キーで 1 つずつ送る。**積み上げ** (前の手順も見えたまま) と **今だけ** を切り替えられ、手順の本文は図の右に出る。レイヤーで隠した・薄くしたものは手順でも隠れたまま
-- **表示・自動保存**: 画面右上の **LANG** メニューで日英切替。編集状態はブラウザの `localStorage` に自動保存される
-- **成果物の取り出し**:
-  - 相談用に **「変更点を出す」** で差分 Markdown をコピーして会話に貼ってもらう
-  - 配置まで残す・引き継ぐなら **「JSON を出す」** でコピーまたは `.json` ダウンロードしてもらう
-  - 画像が要るなら **「画像を出す」** で白背景の SVG / PNG (1〜3 倍) を保存できる
+- **箱・グループ**: 箱はドラッグで移動、空いた所のダブルクリックで追加。グループは上の帯をつかむと中の箱ごと動く (`G` で囲む)。**「左→右に並べ直す」**・**「上→下に並べ直す」**・**「木の形に並べ直す」** で図を並べ直せる
+- **線**: **「線をつなぐ」** (`E`) → 元 → 先。端の丸をドラッグで付け替え、線の上のダブルクリックで関節を足す・消す。**「配線を整える」** で直交の配線に一括で整い、**「自動配線」** を ON にすると編集のたびに整う
+- **属性**: 箱や線を選ぶと、右パネルで名前・種類・印 (新/変/消)・所属レイヤー・メモ・説明を直せる (箱には札も書け、グループは境界の種類を選べる)。📄 の付いた箱や線を押すと図の右に説明が開く
+- **レイヤーのある図**: レイヤーバーで観点ごとの表示を切り替える。1 つだけ見ている間に動かした・並べ直した物は、そのレイヤーの配置にだけ残る (**「全体の配置に戻す」** で消せる)
+- **手順 (`steps`) のある図**: 手順のバーの ◀ ▶ か `←` `→` で 1 つずつ送る。本文は図の右に出る
+- **表示・保存**: `Ctrl+Z` で戻る。編集はブラウザに自動で保存される。日本語と英語は右上の **LANG** で切り替える
+- **終わったら**: **「変更点を出す」** の文をコピーして会話に貼ってもらう。配置まで残す・引き継ぐなら **「JSON を出す」** (コピーか `.json` のダウンロード)、画像が要るなら **「画像を出す」** (白背景の SVG / PNG、1〜3 倍)
 
 ### (d) 貼られた文や JSON で相談する
 
-「変更点を出す」の文は `## 構成図の変更案` で始まり、元の図 (`source`) と、追加・削除・印を付けた箱と線、変更した名前・置き場所 (入れ子のある図はグループの道 `アカウント › リージョン › VPC` で)・レイヤー・線の種類・札・アイコン、メモ、変更後のグループ構成、手順を足した・消した・変えたこと (本文は引かない) が並ぶ。メモはユーザーの意図・理由なので、そこから案の良し悪し・移行順・抜けを相談する。
+「変更点を出す」の文は `## 構成図の変更案` で始まり、元の図 (`source`) からの変更・メモ・変更後のグループ構成が並ぶ。手順と説明は、足した・消した・変えたことだけが出る (本文が要るなら「JSON を出す」の JSON をもらう)。メモはユーザーの意図・理由なので、そこから案の良し悪し・移行順・抜けを相談する。
 
-- 相談で図を更新するときは手元の `<id>.json` を直し、(b) の script で開き直す。ユーザーの今の配置を次の元の図にするなら、貼ってもらった「JSON を出す」の JSON (`layout: "keep"` 付き。`tb`・`tree` の図なら `"direction": "tb"` も付くので消さない) をそのまま保存して使う
-- 貼ってもらえない (「今の図を見て」とだけ言われた) ときの控えの手: `references/recover-from-browser.md` (`go -C @SKILL_DIR@/scripts tool recover_from_chrome`)
+- 図を更新するときは手元の `<id>.json` を直し、(b) で開き直す (同じ `id` の編集がブラウザに残っていると帯が出る。直した図を見せるなら「受け取った図で開く」を押してもらう)。ユーザーの今の配置を次の元の図にするなら、貼ってもらった「JSON を出す」の JSON をそのまま保存して使う (`layout: "keep"` と、`tb`・`tree` の図の `"direction": "tb"` を消さない)
+- 貼ってもらえない (「今の図を見て」とだけ言われた・席を外している) ときは、控えの手 `references/recover-from-browser.md` (`go -C @SKILL_DIR@/scripts tool recover_from_chrome`) でブラウザの保存から取り出す
 
 ## エディタ本体・補助ツールを直すとき
 
-- **エディタ本体・CLI・見本・テストの正本**: public OSS repo **`pollenjp/pjpd`** (`https://github.com/pollenjp/pjpd`)。修正・機能追加・テスト実行はそちらの repo で行う (設計とテスト手順は向こうの `AGENTS.md` を参照)
+- **エディタ本体・CLI・見本・テスト**: 修正・機能追加・テスト実行は OSS repo (`https://github.com/pollenjp/pjpd`) で行う (設計とテスト手順は向こうの `AGENTS.md` を参照)
 - **public repo の注意**: `pollenjp/pjpd` は public な repo。案件の機密情報・社名・個人環境固有の文脈・社内のチケットの ID や URL をコード・見本・文書・commit・PR に絶対に書かない (見本の図は架空の構成で作る)
 - **この skill の補助ツール (`cmd/open`・`cmd/recover_from_chrome`) を直したとき**: この skill を置いた repo の root で `CGO_ENABLED=0 go -C skills/pjp-diagram-pjpd/scripts test ./...` を流して通過を確かめる (`references/open.md` の「テスト」)
