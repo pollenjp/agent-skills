@@ -2,7 +2,7 @@
 
 # クラウドの構成と IAM の権限を図にする
 
-AWS・Google Cloud・Azure などの構成 (アカウント・VPC・サブネット) や、IAM の権限・policy (許可・拒否・AssumeRole の信頼) を図にするときに、JSON を書く前に `json-format.md` と一緒に読む。雛形は見本 `aws-iam`、欄の形は `json-format.md` の同じ名前の節。
+AWS・Google Cloud・Azure などの構成 (アカウント・VPC・サブネット) や、IAM の権限・policy (許可・拒否・AssumeRole の信頼) を図にするときに、JSON を書く前に `json-format.md` と一緒に読む。雛形は、並べ方を任せるなら見本 `aws-iam`、座標を決めて詰めて並べるなら `gcp-vaultwarden`・`matrix-gcp` (Google Cloud) と `k8s-platform` (Kubernetes)。欄の形は `json-format.md` の同じ名前の節。
 
 - **境界** (アカウント › リージョン › VPC › AZ › サブネット) は入れ子のグループ (`groups[].parent`) にし、境界の種類を `groupKinds` に定めてグループの `kind` で選ぶ (枠の色・線種・塗り・アイコン)
 - **許可・拒否 (明示的な Deny)・信頼 (AssumeRole)・ポリシーの付与**は、線の種類 `edgeKinds` (色・線種・両端の印。拒否は ✕ の `cross`) に定めて線の `kind` で選ぶ。通信の線と権限の線を観点で切り替えたいなら、さらにレイヤーに分ける
@@ -10,4 +10,4 @@ AWS・Google Cloud・Azure などの構成 (アカウント・VPC・サブネッ
 - **AssumeRole から読み取りまでのような辿る順**は `steps`
 - **暗号化 (SSE-KMS)・公開・MFA・バージョニング**のような、ひと目で見せたい性質は箱の `badges`
 - **凡例** (`legend`) は、線の種類か境界の種類を使えば既定で出る。読み手が色と印を読めるよう、消さない
-- **公式のアイコン** (AWS・Google Cloud・Azure・Kubernetes) を箱や枠に出すなら、先に `icons.md` を読む。エディタはアイコンを同梱せず、外の URL も読まないので、配布ページから落とした SVG を `data:` の URI で `kinds[].icon`・`groupKinds` の `icon`・`nodes[].icon` に埋める
+- **公式のアイコン** (AWS・Google Cloud・Azure・Kubernetes) を箱や枠に出すなら、先に `icons.md` を読む。エディタはアイコンを同梱せず、外の URL も読まないので、名前 (`iconKey`) で指して見る人に読み込んでもらうか、配布ページから落とした SVG を `icon` に埋める

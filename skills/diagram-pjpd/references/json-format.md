@@ -16,7 +16,7 @@
 | 層をまたぐ (上が画面の側・下が深い側の層を積む) | 画面 → API → DB の層・レイヤードアーキテクチャ・基盤の積み上げ | `tb` | `groups` を上の層から順に (1 グループが 1 行) | `webapp` を `tb` にする |
 | 流れ + 境界の入れ子 (アカウント › VPC › サブネットの中を処理や権限が渡る) | AWS などクラウドの構成・IAM の権限 | `lr` | `groups` に `parent` で入れ子を、外の境界から順に | `aws-iam` |
 | 包含・分岐 (1 つの親から下へ枝分かれ) | ネットワーク (上流 → ゲートウェイ → スイッチ → 機器)・組織図・呼び出しの木・依存の木 | `tree` | `roots` と、線を親 (`from`) → 子 (`to`) の向きで | `network-site` |
-| 人が並べた配置を保つ・どれも合わない | 「JSON を出す」で貰った図・before / after の組 | `keep` | 全部の箱とグループに `x`・`y` | `webapp-before` / `webapp-after` |
+| 人が並べた配置を保つ・どれも合わない | 「JSON を出す」で貰った図・before / after の組・座標を決めて詰めて並べる Google Cloud や Kubernetes の構成 | `keep` | 全部の箱とグループに `x`・`y` | `webapp-before` / `webapp-after`、`gcp-vaultwarden`・`matrix-gcp`・`k8s-platform` |
 
 - **迷ったら**: 線をたどると「次の処理へ渡る」なら `lr`、「下に何がぶら下がるか」(親がほぼ 1 つ) なら `tree`。層の上下が主で、線は層をまたいで上から下へ降りるだけなら `tb`
 - **観点ごとに並びが合わない** (リクエストの流れと非同期の処理を 1 つの図に重ねるなど): 下の「layerPos (レイヤーごとの配置)」
@@ -27,14 +27,18 @@
 図を一から書かず、図の種類に近い見本を雛形にする (どの種類にどれかは上の「並べ方 (`layout`) を選ぶ」)。見本の正本は OSS repo の
 [`examples/`](https://github.com/pollenjp/pjpd/tree/main/examples) で、この skill は写しを持たない (エディタの見本が増えても古くならないように)。
 
-- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/<名前>.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.json` を読んでもよい
-- **見せる**: `https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/<名前>.json` を渡すと、その見本を読み込んだ公開エディタが開く (`webapp` は既定なので `https://pollenjp.github.io/pjpd/?lang=ja` だけでよい)。エディタの「見本を選ぶ…」でも同じ物が出る
+- **日本語版と英語版**: どの見本も `<名前>.ja.json` (日本語) と `<名前>.json` (英語) の組で、`id` と箱は同じ、字だけが違う。**日本語の会話では、読むのも見せるのも日本語版**にする
+- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/<名前>.ja.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.ja.json` を読んでもよい
+- **見せる**: `https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/<名前>.ja.json` を渡すと、その見本を読み込んだ公開エディタが開く (`webapp` は既定なので `https://pollenjp.github.io/pjpd/?lang=ja` だけでよい。英語なら `?lang=en` と `<名前>.json`)。エディタの「見本を選ぶ…」でも、画面の言語の版が出る
 - 写したら先頭の `editor` (無ければ足す。下の「editor」) は残し、`id`・`title`・`source` を自分の図のものに替える (`id` が見本と同じだと、ブラウザの保存が見本の編集とぶつかる)。見本の箱・語は架空のものなので残さない
 
 | 名前 | `layout` | どんな図か・何の雛形か |
 | --- | --- | --- |
 | `webapp` | `lr` | 架空の Web アプリの基本 (9 箱・3 グループ)。流れの図 (`lr`) と層の図 (`tb` にする) の雛形。**ページに入っている既定**で、図を渡さずに開くとこれが出る |
 | `aws-iam` | `lr` | 架空の AWS アカウント。アカウント › リージョン › VPC › AZ › サブネットを種類のある入れ子のグループ (`parent`・`groupKinds`)、IAM の信頼・許可・拒否を線の種類 (`edgeKinds`) とレイヤー、ポリシーを `code` の形式の説明 (`detail`)、AssumeRole から S3 の読み取りまでを手順で持つ。凡例を出す (`legend`)。アイコンは自作の簡単な図形。**AWS などクラウドの構成・IAM の権限の図の雛形** |
+| `gcp-vaultwarden` | `keep` | Google Cloud でパスワード管理のサーバーを動かす架空の構成 (17 箱・9 グループ)。プロジェクト › リージョン › VPC の入れ子、月額の札と内訳の表 (HTML の説明)、手順、`iconKey` を持つ。**Google Cloud の構成・費用を添える図の雛形** |
+| `matrix-gcp` | `keep` | Google Cloud の架空のチャット基盤 (19 箱・8 グループ)。外の認証・通知の経路・IAP の SSH・月額の目安、`iconKey` を持つ |
+| `k8s-platform` | `keep` | 架空の Kubernetes のアプリ基盤 (21 箱・9 グループ)。Cluster › Namespace の入れ子、Ingress・Worker・StatefulSet・RBAC・NetworkPolicy、YAML の説明 (`code`)、`iconKey` を持つ。**Kubernetes の図の雛形** |
 | `network-site` | `tree` | 架空の拠点のネットワーク。`roots` に上流と VPN の出先、VLAN をグループ、ポートを線のラベル、アドレスを `detail`、物理の配線と VPN で届く先をレイヤーで分ける。**ネットワーク図・木の形の図の雛形** |
 | `webapp-layers` | `lr` | 権限・データの流れ・API 呼び出しの 3 レイヤーを重ねた図。観点を切り替える図の雛形 |
 | `ecommerce-layers` | `lr` | EC プラットフォーム (13 箱・4 グループ・21 線・4 レイヤー)。`detail` のテキストと HTML (スクリプトつき) の例もある |
@@ -161,6 +165,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 | `detail` | 任意。説明。箱を押したときに図の右の欄に開く (下の「説明」)。空か省くと説明なし |
 | `detailFormat` | `detail` の出し方: `"text"` (既定)・`"html"`・`"code"` |
 | `icon` | 任意。箱の左に出すアイコン。SVG のマークアップか `data:image/…` の URI (下の「アイコン」)。省くと種類のアイコン |
+| `iconKey` | 任意。公式のアイコンを指す名前 (`"gcp/cloud-run"`)。見る人がアイコンパックを読み込むと、その絵に替わる (下の「アイコン」) |
 | `badges` | 任意。箱の下端に並べる色つきの小さな札。文字列か `{"text", "color"}` の配列 (下の「札」) |
 
 ## layout (自動配置)
@@ -303,7 +308,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 }
 ```
 
-既定の 8 種: `actor` 利用者・`entry` 入口・`service` サービス・`job` ジョブ/ワーカー・`db` データ (`round: true`)・`ai` 外部 API/検索・`unused` 未使用・`ext` 外部/その他。種類の `icon` は、その種類の箱にみな出る (下の「アイコン」)。
+既定の 8 種: `actor` 利用者・`entry` 入口・`service` サービス・`job` ジョブ/ワーカー・`db` データ (`round: true`)・`ai` 外部 API/検索・`unused` 未使用・`ext` 外部/その他。種類の `icon`・`iconKey` は、その種類の箱にみな効く (下の「アイコン」)。
 
 ## 線の種類 (`edgeKinds`)
 
@@ -352,7 +357,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 | `color`・`dark` | 枠・帯・題の色と、暗い表示の色 |
 | `fill`・`fillDark` | 枠の中の塗りと、暗い表示の塗り (省くとグループの塗り) |
 | `line` | `"solid"`・`"dashed"` (既定。種類の無いグループと同じ)・`"dotted"` |
-| `icon` | 左上、題の左に出すアイコン。箱の `icon` と同じ形 (下の「アイコン」) |
+| `icon`・`iconKey` | 左上、題の左に出すアイコン。箱のものと同じ形 (下の「アイコン」) |
 
 - 既定の種類は無く、種類の無いグループは前と同じに描く。グループの横の欄で種類を選べる (なしも選べる)
 - アイコンのある種類は、並べ方が題に残す幅を広げ、線のラベルはアイコンも避ける
@@ -370,24 +375,26 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 - 箱の中の下端に書いた順に並び、入りきらなければ上の行へ折り返す。字は札の色と見分けやすい白か黒になる
 - 箱の横の欄で、札を `,` か `、` で区切った 1 行で書ける。「JSON を出す」「画像を出す」「変更点を出す」も札を残す・描く・書く
 
-## アイコン (`icon`)
+## アイコン (`icon`・`iconKey`)
 
-箱の左 (と境界の種類の題の左) に小さな絵を出す。`kinds` の種類に付ける (その種類の箱にみな出る) か、箱に付ける (種類のものより先に効く)。グループには `groupKinds` の種類に付ける。正本は OSS repo の [`docs/json-format.ja.md` の「アイコン」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#アイコン-icon)。
+箱の左 (と境界の種類の題の左) に小さな絵を出す。`kinds` の種類に付ける (その種類の箱にみな出る) か、箱に付ける (種類のものより先に効く)。グループには `groupKinds` の種類に付ける。正本は OSS repo の [`docs/json-format.ja.md` の「アイコンと公式アイコンパック」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#アイコンと公式アイコンパック-icon-iconkey)。
 
 ```json
 "kinds": {
   "store": { "name": "保管", "color": "#fbf3dc", "icon": "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"3\" width=\"12\" height=\"10\" rx=\"2\" fill=\"#ca8a04\"/></svg>" }
 },
 "nodes": [
+  { "id": "api", "label": "Cloud Run", "kind": "service", "iconKey": "gcp/cloud-run", "icon": "<svg viewBox=\"0 0 16 16\"><polygon points=\"3,2.5 13.5,8 3,13.5 5.5,8\" fill=\"#2563eb\"/></svg>" },
   { "id": "fn", "label": "resize", "kind": "service", "icon": "data:image/svg+xml;base64,PD94bWwg…" }
 ]
 ```
 
-- 値は `<svg` で始まり (前に XML 宣言とコメントがあってもよい) `</svg>` で終わる SVG のマークアップか、画像の `data:` の URI (`data:image/svg+xml`・`png`・`jpeg`・`gif`・`webp`)
+- `icon` の値は `<svg` で始まり (前に XML 宣言とコメントがあってもよい) `</svg>` で終わる SVG のマークアップか、画像の `data:` の URI (`data:image/svg+xml`・`png`・`jpeg`・`gif`・`webp`)
 - **ほかは誤り**: ほかのサイトの URL (`https://…`) や相対パスは使えない。エディタはアイコンをどこからも読みに行かない
 - 画像 (`<image href="data:…">`) としてだけ描くので、スクリプトは動かず、SVG が指す外の画像・フォントも取りに行かない。箱の左に最大 28px で描き、字・札・📄 💬 はその右へ寄る
 - アイコンは JSON に書く (エディタでは直さない)。「JSON を出す」は残し、「画像を出す」は描き、「変更点を出す」は箱のアイコンを足した・外した・変えたことを書く
-- **エディタも見本も、どの会社のアイコンも持たない**。AWS・Google Cloud・Azure・Kubernetes の公式のアイコンを使うときは、公式の配布ページから落として埋める (`icons.md`。使う前に読む)
+- **`iconKey`** (`"<会社>/<名前>"`) は、公式のアイコンを名前で指す。見る人が自分のブラウザにアイコンパックを読み込んでいればその絵、いなければ控えの `icon` (無ければ種類のアイコン) が出る
+- **エディタも見本も、どの会社のアイコンも持たない**。AWS・Google Cloud・Azure・Kubernetes の公式のアイコンを使うときは、`iconKey` で指すか、配布ページから落として埋める (`icons.md`。使う前に読む)
 
 ## 凡例 (`legend`)
 
@@ -408,5 +415,5 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## バリデーションと「JSON を出す」
 
-- 読み込み時に検証され、誤り (JSON 構文エラー・`nodes` 欠落・重複 `id`・未定義の `kind` / `group` / `from` / `to` / `layers`・不正な `color` / `layout` / `frame`・`keep` の座標不足・`detail` が文字列でない・`detailFormat` が `text` / `html` / `code` でない・`edgeKinds` / `groupKinds` の形 (色・`line`・`width`・印) が違うか線・グループの `kind` がそのキーに無い・`badges` が空の札か色の読めない札を持つ・`icon` が SVG のマークアップでも `data:image/…` の URI でもない (外の URL もここ)・`legend` が真偽値でない・グループの `parent` が無いグループを指すか輪になる・`steps` がオブジェクトの配列でない・手順の `id` が空か重複・`title` / `text` が文字列でない・`nodes` / `edges` が配列でないか知らない箱・線の `id` を指す) は画面内に一覧で表示される
+- 読み込み時に検証され、誤り (JSON 構文エラー・`nodes` 欠落・重複 `id`・未定義の `kind` / `group` / `from` / `to` / `layers`・不正な `color` / `layout` / `frame`・`keep` の座標不足・`detail` が文字列でない・`detailFormat` が `text` / `html` / `code` でない・`edgeKinds` / `groupKinds` の形 (色・`line`・`width`・印) が違うか線・グループの `kind` がそのキーに無い・`badges` が空の札か色の読めない札を持つ・`icon` が SVG のマークアップでも `data:image/…` の URI でもない (外の URL もここ)・`iconKey` が英小文字の `<会社>/<名前>` の形でない・`legend` が真偽値でない・グループの `parent` が無いグループを指すか輪になる・`steps` がオブジェクトの配列でない・手順の `id` が空か重複・`title` / `text` が文字列でない・`nodes` / `edges` が配列でないか知らない箱・線の `id` を指す) は画面内に一覧で表示される
 - **「JSON を出す」**: 先頭の `editor` (上の「editor」。エディタにこの変更が入った版から)・`layout: "keep"` (向きが `tb` なら続けて `"direction": "tb"`) と現在の座標・印・メモ・説明 (`detail`・`detailFormat`)・線の種類 (`edgeKinds` と線の `kind`)・札・アイコン・`legend` (JSON にあれば)・`layers`・`pts`・`layerPos`・`steps` (`edges` の後ろ) を含む JSON を出力する (コピーまたは `.json` ダウンロード)。そのまま次の元の図として読み込める
