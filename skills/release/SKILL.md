@@ -2,8 +2,8 @@
 name: release
 description: >-
   repo の release (版を決める・CHANGELOG・tag・GitHub の Release・成果物の公開) を進めるときに読む。「release して」「tag を打って」「版を上げて出して」と
-  頼まれたとき、PR・MR を merge した後に release まで進めると決まったとき、pjp:merge-pr の merge の後に、release の要る repo か (release まで進めるかを
-  聞くか) を見分けるときに使う
+  頼まれたとき、版を上げる PR を作る前、PR・MR を merge した後に release まで進めると決まったとき、pjp:merge-pr の merge の後に、release の要る
+  repo か (release まで進めるかを聞くか) を見分けるときに使う
 metadata:
   pjp-pack: repo hc
 ---
@@ -59,15 +59,43 @@ repo ごとに 1 つ問いを出す。
 
 - **merge の承認とは別の問いにする。** merge の問いの選択肢に「merge して release も」を並べない。merge を頼んだことは
   release の承認にならない
-- 問いに書くもの: repo・型 (2.)・前の版 (最新の Release か tag)・次の版の案とわけ (4.)・入る変更 (前の版からの PR の数と題。
-  多ければ頭の数件)。見分けがつかない repo なら、そう書く
-- 選択肢: 「release する (<次の版>)」・「今回はしない」。版を変えたいならユーザーが書く。推奨は、repo の文書が決めていれば
-  それ。無ければ、入る変更に使う人に届くもの (機能・修正・依存の更新) があれば「する」、文書・CI・試験だけなら「しない」
+- 問いに書くもの: repo・型 (2.)・前の版 (最新の Release か tag)・次の版の見込みとわけ (4.)・入る変更 (前の版からの PR の数と題。
+  多ければ頭の数件)。版上げ PR (4.) を作る repo なら、その merge もこの承認に含むと書く。見分けがつかない repo なら、そう書く
+- 選択肢 (版を変えたいならユーザーが書く):
+
+  | 選択肢 | すること | ハブの会話で使う answer |
+  | --- | --- | --- |
+  | まとめて出す | 同じ repo のほかの release の要求と 1 回にまとめる。版は見込みで、minor まで上がってよい | `<PR の id> release -> まとめて出す` |
+  | 単独で今すぐ出す | merge の直後に、問いに書いた版で切る。tag が出るまで、ほかの merge を待たせる | `<PR の id> release -> 単独で出す` |
+  | 今回はしない | 何もしない (次の merge でまた聞く) | `<PR の id> release -> しない` |
+
+- 推奨は、repo の文書が決めていればそれ。無ければ、入る変更に使う人に届くもの (機能・修正・依存の更新) があれば「まとめて出す」、
+  文書・CI・試験だけなら「今回はしない」。まとめるのは minor までなので、最初の release・major を上げる・pre-release のときは、
+  「まとめて出す」を並べず、「単独で今すぐ出す」をその位置に置く
+- 前の形の答え「する」(`<PR の id> release -> する`) は、「まとめて出す」として受ける
 - ハブの会話 (子の agent に repo の作業を任せる会話) では、問いはハブの決まり (skill の一覧にある `pjp-hc-hub` などの、問いの
   出し方) で出す
-- 「する」なら 4. へ。「しない」なら何もしない (次の merge でまた聞く)
 
-ユーザーが自分から release を頼んだときは、この問いを飛ばし、版が決まっていなければ 4. の版だけを聞く。
+出すと決まったら「1 本ずつ出す」へ。ユーザーが自分から release を頼んだときは、この問いを飛ばし (「単独で」「今すぐ」と言われて
+いなければ「まとめて出す」)、版が決まっていなければ 4. の版だけを聞く。
+
+## 1 本ずつ出す
+
+同じ repo の release は、会話をまたいで 1 本ずつ出す。並べて進めると、版上げ PR の作り直しや二重の release になる。4. へ進む前に、
+上から順に見る (コマンドは `${CLAUDE_SKILL_DIR}/references/github.md`)。
+
+1. **順番を取る。** github.com の repo で、環境変数 `PJP_MQ` が `off` でなく、`pjp mq --help` が成功する (終了コード 0) なら、
+   「`pjp mq` で順番を取る」のとおりに要求を積んで待つ。代表になったら 2. へ進み、どう終わっても最後に札を返す。使えなければ、
+   そのまま 2. へ
+2. **もう出ていないかを見る。** 最新の版の tag が、出したい PR の merge commit (PR が決まっていなければ既定の branch の先) を含んで
+   いれば、もう出ている。自分では切らず、その版の Release ができたのを見て (落ちていればそう書く)、版と URL を報告して終わる
+   (5.〜7. は、出した会話がする)
+3. **進行中の release に合流する。** 「進行中の release を見る」で、ほかの会話の版上げ PR が open か、merge から 1 時間以内でその版の
+   tag がまだ無ければ、release が進んでいる。自分では版上げ PR も tag も出さず、その tag が出たら 2. を見直す。入っていなければ、
+   次の release として 4. へ進む。待ち始めて 30 分で出なければ、止めて状況を伝える
+
+版上げ PR は、版のファイル (`VERSION`・`Cargo.toml` など) と `CHANGELOG.md` を上げる PR (branch は `release/*`・`chore/release-*` など)。
+bot の release PR (release-please・changesets) は、開いたままが普通なので数えない。
 
 ## 4. 版を決める
 
@@ -76,9 +104,19 @@ repo ごとに 1 つ問いを出す。
   機能を足した → minor、ほか → patch。`0.y.z` の間は、破壊的な変更で minor、ほかで patch
 - tag の名前の形 (`v` の有無・monorepo の `pkg@1.2.3`・`pkg-v1.2.3`) と、annotated か lightweight かは前の tag に合わせる
 - 最初の release・major を上げる・pre-release (`-rc.1` など) は、版を問いに出して決めてもらう
-- **版のファイル・CHANGELOG を直す要る repo** (tag で出る型・手で出す型で、文書がそう決めている): release の PR を作る。既定の
-  branch へ直に push しない。この PR は agent が書いた変更なので、merge はふつうの PR と同じく merge の承認を取る (`pjp:merge-pr`)。
-  merge されたら、release はもう承認されているので聞き直さずに 5. へ進む
+- **版のファイル・CHANGELOG を直す要る repo** (tag で出る型・手で出す型で、文書がそう決めている): 版上げ PR を作る。既定の branch へ
+  直に push しない
+  - 変えるのは、版のファイル (差分が版の数字だけ。lock の自分の package の行も) と `CHANGELOG.md` だけにする
+  - 出した直後と、止めた続きを再開するときに、「1 本ずつ出す」の 3. をもう一度見る。open の版上げ PR が重なっていたら、番号の
+    小さい方が進み、大きい方は閉じて合流する
+  - 別の PR が merge されて、衝突した・既定の branch が進んだら、手で merge して直さず、最新の既定の branch から作り直す (入る変更・
+    版・CHANGELOG も見直す)
+  - **この PR の merge は、release の承認に含む。** `pjp:merge-pr` の「4. merge の前の確かめ」と同じ確かめが通れば、聞き直さず、
+    `pjp mq` にも積まずに merge して、5. へ進む。次のどれかなら、版が決まっていても必ず止めて聞く: 最初の release・major を上げる・
+    pre-release・CI が落ちた・版のファイルと `CHANGELOG.md` のほかの変更がある
+  - 5. のうち tag を打つ commit によらないもの (tag の保護・workflow・依存など) は、merge の前に見ておく (merge の後に引っかかると、
+    版だけ上がって tag の無い既定の branch が残る)
+  - ほかの release に合流した・release を取りやめたら、この PR を閉じる (open のままだと、ほかの会話の merge が待ち続ける)
 
 ## 5. 出す前の確かめ
 
@@ -87,7 +125,8 @@ repo ごとに 1 つ問いを出す。
 
 - **tag を打つ commit**: 既定の branch の上にあり、merge した PR を含み、その commit の CI が通っている。commit は SHA で
   名指しし、手元の `HEAD`・branch を使わない
-- **同じ名前の tag・Release が無い**: あれば止める。tag を動かす・消す・force push しない
+- **同じ名前の tag・Release が無い**: あれば止める (ほかの会話が出したものなら、「1 本ずつ出す」の 2. から見直す)。tag を動かす・
+  消す・force push しない
 - **tag の保護と署名**: tag にかかる ruleset (作れる人・署名の要求)・`tag.gpgSign`・前の tag が署名されているか。署名が要り、
   鍵の pass phrase を聞かれる形なら、tag を打つコマンドはユーザーに `! <コマンド>` で打ってもらう
 - **release の workflow** (tag を打つ commit の版を読む。その版が走る): trigger・`permissions:` が要る所だけ広い・使う secret
@@ -102,9 +141,10 @@ repo ごとに 1 つ問いを出す。
 
 - 外へ出す操作 (2. の表の右の列・下書きの公開) の直前に、何を出すかを 1 行で書く。例:
   「<repo> の <短い SHA> に tag v1.4.0 を打って push します (release.yml が Release と成果物を作る)」
-- **承認の範囲**: 3. で release を承認された (か、ユーザーが自分から頼んだ) なら、その版の tag の push・bot の release PR の
-  merge・workflow の起動・Release の作成・下書きの公開 (7. の確かめが通ったもの) まで、聞き直さずに進めてよい。聞き直すのは、
-  版が問いで示したものと変わった・5. か 7. で引っかかった・手元から公開する型・repo の文書が確認を求めるとき
+- **承認の範囲**: 3. で release を承認された (か、ユーザーが自分から頼んだ) なら、版上げ PR の merge (4. の条件のとおり)・tag の
+  push・bot の release PR の merge・workflow の起動・Release の作成・下書きの公開 (7. の確かめが通ったもの) まで、聞き直さずに
+  進めてよい。聞き直すのは、版が承認を超えた (「まとめて出す」は minor を超えた・「単独で今すぐ出す」は問いで示した版から変わった)・
+  5. か 7. で引っかかった・手元から公開する型・repo の文書が確認を求めるとき
 - bot の release PR の merge は、`pjp:merge-pr` の「4. merge の前の確かめ」と同じ確かめをしてから打つ (CI・衝突・必須のレビュー。
   中身が版と CHANGELOG だけか)
 - **手元から公開する型**: 打つ前に聞く (承認の範囲の外)。認証はユーザーの手元のもの (`npm login` など) を使い、token の値を
@@ -139,6 +179,7 @@ repo・版・tag と commit (短い SHA)・Release の URL・run の URL・成�
 ## しないこと
 
 - 承認の無い release (tag の push・Release の作成と公開・release PR の merge・workflow の起動・公開のコマンド)
+- 進行中の release と並べて、別の版上げ PR や tag を出す (「1 本ずつ出す」)
 - 既にある tag・Release を動かす・消す・上書きする (`git push --force` の tag・`gh release delete`・`gh release upload --clobber`)
 - `git push --tags` (手元のほかの tag も出る)。tag は 1 つずつ `refs/tags/<tag>` で push する
 - 既定の branch へ直に push する・手元の checkout の branch を切り替える

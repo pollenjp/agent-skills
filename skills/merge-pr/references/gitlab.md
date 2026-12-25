@@ -46,6 +46,22 @@ glab ci status --repo <R> --branch <source_branch> --wait
 
 済んだら `glab mr view` で読み直し、上の表で決め直す。
 
+## 進行中の release を見る
+
+```sh
+glab mr list --repo <R> --per-page 100 --output json \
+  --jq '.[] | [.iid, .source_branch, .title, .web_url] | @tsv'                    # open
+glab mr list --repo <R> --merged --order merged_at --sort desc --per-page 10 --output json \
+  --jq '.[] | [.iid, .merged_at, .source_branch, .title, .web_url] | @tsv'        # 直近に merge されたもの
+glab mr diff <IID> --repo <R>                                                     # 版上げ MR らしいものの中身
+glab api projects/<project の path を URL encode した字>/repository/tags/<版の tag>   # 404 なら、まだ出ていない
+```
+
+- 版上げ MR とみなすのは、source の branch が `release/*`・`chore/release-*` の MR と、変更が版のファイル (`VERSION`・`Cargo.toml` など) と
+  `CHANGELOG.md` だけの MR。merge されたものは、1 時間以内のものだけを見る
+- 待つときは、30 秒〜1 分おきに、その版の tag を見る。MR が merge されずに閉じたら、作り直しか取りやめなので、一覧から見直す
+- `pjp mq` は GitHub だけの道具なので、GitLab では使わない
+
 ## merge する
 
 project の `merge_method` (`merge`・`rebase_merge`・`ff`) は project で決まっていて、merge のときに選べない。選ぶのは

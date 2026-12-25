@@ -20,6 +20,71 @@ git ls-remote --tags --refs --sort=-v:refname origin | head
 - 手元の clone が古いことがあるので、workflow は既定の branch の先で読む (`git fetch origin <default>` の後に
   `git show origin/<default>:.github/workflows/<file>`)
 
+## `pjp mq` で順番を取る (SKILL.md の「1 本ずつ出す」)
+
+`pjp mq` は、同じ repo の PR の merge と release を、会話をまたいで 1 本ずつ進める道具 (公開の `pollenjp/dotfiles` にある)。次が `mq` と
+出せば使える。何も出なければ (入っていない・`PJP_MQ=off`)、この節を飛ばす。
+
+```sh
+[ "${PJP_MQ:-}" != off ] && pjp mq --help >/dev/null 2>&1 && echo mq
+```
+
+承認の届いた release を積み、順番を待つ。
+
+```sh
+pjp mq submit release <R> --mode train --requires <PR>[,<PR>…] --max-level minor --evidence '<ユーザーの答えの字>'
+pjp mq wait <R> --mine      # 積んだときに出た id で待つなら --id <intent_id>
+```
+
+- `--mode` は、「まとめて出す」なら `train`、「単独で今すぐ出す」なら `now`。`--requires` は、この会話が出したい PR の番号
+  (決まっていなければ、前の版より後に merge された PR のうち、いちばん新しいもの)
+- `--max-level` は、承認された上限 (`patch`・`minor`)。最初の release・major・pre-release は、`--mode now` にして `--max-level` を省く。
+  `--via` に承認の届いた道を書ける (`pjp mq submit --help`)
+- `wait` は長い (ほかの release を待つと 30 分ほど) ので、裏で流す。途中で切れても要求は残っているので、積み直さずに `wait` を打ち直す
+- 要求と札の控えは、積んだマシンにある。積む・待つ・札を返すのは、承認を受けた同じ会話がする。ハブの会話なら、代表になってから
+  repo の作業 (「1 本ずつ出す」の 2. から 7. まで) を子に頼み、報告を受けて札を返す (頼まれた子は積まない)
+
+| `wait` の終了コード | 意味 | すること |
+| --- | --- | --- |
+| `0` | ほかの会話の release に合流し、もう出た | 自分では出さない (札も持っていない)。自分の版上げ PR が open なら閉じ、出力の版と URL で SKILL.md の 8. の報告を書く |
+| `30` (`release-turn`) | この会話が代表。release の札 (lease) を持っている | 「1 本ずつ出す」の 2. から 7. までを進め、札を返す (下) |
+| `22` (`blocked`)・`23` (`escalated`)・`24` (`expired`・`canceled`) | 進められない・人の判断が要る・期限切れか取り消し | 出たわけをユーザーに伝えて止まる |
+| `124` (`timeout`) | まだ順番が来ない | `pjp mq status <R>` の状況をユーザーに伝え、`wait` を打ち直す (やめるなら `pjp mq cancel` で取り消す) |
+| ほか | 道具が落ちた | `wait` を 1 回だけ打ち直す。また落ちたら、出た文と、積んだ要求が残っていることを伝えて止まる。`pjp mq` を通さない手順へ勝手に替えない (ほかの会話の順番に割り込む) |
+
+代表になったら (`30`)、どう終わっても札を返す。
+
+```sh
+pjp mq lease release <R> --purpose release      # 道具が GitHub を見て、待っている会話へ知らせる
+```
+
+- 返すのは、release が済んだとき・ほかの release に合流したとき・止めたとき・ユーザーに聞いてターンを終えるとき。持ったままだと、
+  ほかの会話の merge と release が止まる。答えを受けて続けるときは、積み直して順番を取り直す
+- 札を持つ間の版上げ PR・bot の release PR の merge は、`pjp mq submit merge` に積まず、`gh pr merge` で直に打つ (積むと、自分の
+  release が終わるのを待って進まない)
+
+## 進行中の release を見る (SKILL.md の「1 本ずつ出す」)
+
+open の PR と、merge から 1 時間以内の PR を並べる (番号・状態・branch・題・URL・変更ファイルの頭の 6 つ)。この中の版上げ PR を探す。
+
+```sh
+gh pr list --repo <R> --state all --limit 100 --json number,state,headRefName,title,url,closedAt,mergedAt,files \
+  --jq '.[] | select(.closedAt == null or (.mergedAt != null and (.mergedAt | fromdateiso8601) > now - 3600))
+    | [.number, .state, .headRefName, .title, .url, ([.files[0:6][].path] | @json)] | @tsv'
+```
+
+- 版上げ PR とみなすのは、branch が `release/*`・`chore/release-*` の PR と、変更が版のファイルと `CHANGELOG.md` だけの PR。依存の更新や
+  機能の PR が `Cargo.toml`・`package.json` を触っているだけなら違う
+- 待つときは、30 秒〜1 分おきに、その版の tag を見る。版上げ PR が merge されずに閉じたら、作り直しか取りやめなので、一覧から見直す
+
+```sh
+gh api repos/<R>/git/ref/tags/<版の tag> --jq .object.sha                   # 404 なら、まだ出ていない
+gh pr view <PR> --repo <R> --json mergeCommit --jq .mergeCommit.oid         # 出したい PR の merge commit
+gh api repos/<R>/compare/<merge commit>...<版の tag> --jq .status           # ahead・identical なら、その版に入っている
+```
+
+clone があれば、`git fetch origin --tags` の後の `git merge-base --is-ancestor <merge commit> <版の tag>` でも見られる。
+
 ## 版と入る変更 (SKILL.md の 3. と 4.)
 
 ```sh
@@ -33,13 +98,34 @@ git cat-file -t <prev>                                          # tag なら ann
 - `generate-notes` は Release を作らずに、GitHub が作る notes (入る PR の一覧) を返す。問いと版の案に使う
 - monorepo で tag が package ごとなら、`git describe --match '<pkg>@*'` のように形で絞る
 
+## 版上げ PR を作る・作り直す (SKILL.md の 4.)
+
+手元の checkout の branch を切り替えないよう、worktree で作る (もう自分の worktree にいるなら、そこで branch を切ってよい)。
+
+```sh
+git fetch origin <default>
+git worktree add --no-track -b <branch> <空のディレクトリ> origin/<default>   # <branch> は前の版上げ PR に合わせる (chore/release-v1-4-0 など)
+# そこで版のファイルと CHANGELOG.md を直して commit し、push して PR を出す
+gh pr diff <PR> --repo <R>                                                     # 版の数字と CHANGELOG.md だけか
+```
+
+既定の branch が進んだ (`git merge-base --is-ancestor origin/<default> <branch>` が落ちる) ら、同じ branch を最新の先から切り直して
+書き直す。PR の番号が変わらないので、待っている会話が見失わない。
+
+```sh
+git fetch origin <default>
+git switch --no-track -C <branch> origin/<default>
+# 版のファイルと CHANGELOG.md を書き直して commit する
+git push --force-with-lease origin <branch>
+```
+
 ## 出す前の確かめ (SKILL.md の 5.)
 
 ### tag を打つ commit
 
 ```sh
 git fetch origin <default> --tags
-sha=$(git rev-parse origin/<default>)                          # 既定は既定の branch の先
+sha=$(git rev-parse origin/<default>)                          # 既定は既定の branch の先。版上げ PR を出したなら、その merge commit
 git merge-base --is-ancestor <merge した PR の merge commit> "$sha" && echo 含む
 git merge-base --is-ancestor "$sha" origin/<default> && echo 既定の branch の上
 gh api repos/<R>/commits/"$sha"/check-runs --jq '.check_runs[] | {name, status, conclusion}'
@@ -48,7 +134,7 @@ gh api repos/<R>/commits/"$sha"/status --jq .state             # commit status (
 
 - check run の `conclusion` が `success`・`skipped`・`neutral` 以外 (`failure`・`cancelled`・`timed_out`) なら止める。
   `status` が `completed` でないものがあれば待つ
-- merge の後に別の PR が merge されて先が進んでいたら、その commit も入ることを問いか 6. の 1 行に書く
+- 版上げ PR を出さない型で、merge の後に別の PR が merge されて先が進んでいたら、その commit も入ることを問いか 6. の 1 行に書く
 
 ### 同じ名前の tag・Release
 

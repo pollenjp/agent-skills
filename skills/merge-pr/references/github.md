@@ -41,6 +41,62 @@ gh pr checks <PR> --repo <R> --watch --fail-fast --interval 30
 済んだら `gh pr view` で読み直し、上の表で決め直す。check が 1 つも無い repo (CI の無い repo) では、`gh pr checks` は
 `no checks reported` で終わる。待たずに `mergeStateStatus` で決める。
 
+## 進行中の release を見る
+
+open の PR と、merge から 1 時間以内の PR を並べる (番号・状態・branch・題・URL・変更ファイルの頭の 6 つ)。この中の版上げ PR を探す。
+
+```sh
+gh pr list --repo <R> --state all --limit 100 --json number,state,headRefName,title,url,closedAt,mergedAt,files \
+  --jq '.[] | select(.closedAt == null or (.mergedAt != null and (.mergedAt | fromdateiso8601) > now - 3600))
+    | [.number, .state, .headRefName, .title, .url, ([.files[0:6][].path] | @json)] | @tsv'
+```
+
+- 版上げ PR とみなすのは、branch が `release/*`・`chore/release-*` の PR と、変更が版のファイル (`VERSION`・`Cargo.toml` など) と
+  `CHANGELOG.md` だけの PR。依存の更新や機能の PR が `Cargo.toml`・`package.json` を触っているだけなら違う
+- 待つときは、30 秒〜1 分おきに、その版の tag を見る (tag の形は `gh release list --repo <R> --limit 5` の前の版に合わせる)。版上げ PR が
+  merge されずに閉じたら、作り直しか取りやめなので、一覧から見直す
+
+```sh
+gh api repos/<R>/git/ref/tags/<版の tag> --jq .object.sha   # 404 なら、まだ出ていない
+```
+
+## `pjp mq` に積む
+
+`pjp mq` は、同じ repo の PR の merge と release を、会話をまたいで 1 本ずつ進める道具 (公開の `pollenjp/dotfiles` にある)。次が `mq` と
+出せば使える。何も出なければ (入っていない・`PJP_MQ=off`)、この節を飛ばす。
+
+```sh
+[ "${PJP_MQ:-}" != off ] && pjp mq --help >/dev/null 2>&1 && echo mq
+```
+
+`gh pr merge` の代わりに、承認された対象を積んで待つ。
+
+```sh
+pjp mq submit merge <R> <PR> --head <headRefOid> --method <方式> --evidence '<ユーザーの承認の字>'
+pjp mq wait <R> --id <積んだときに出た intent_id>
+```
+
+- `--head` は、読んだときの `headRefOid` (40 字)。`--method` は、SKILL.md の 5. で決めた `merge`・`squash`・`rebase`。`--via` に承認の届いた
+  道を書ける (`pjp mq submit --help`)
+- CI と進行中の release は道具が待つので、どちらかの途中でもすぐ積む。`wait` は長いので、裏で流す。途中で切れても積んだものは
+  残っているので、積み直さずに `wait` を打ち直す
+- 積んだものと札の控えは、積んだマシンにある。積む・待つ・札を返すのは、同じ会話がする
+- 複数の対象は、1 つ積んで済むのを待ち、次を読み直してから積む
+
+| `wait` の終了コード | 意味 | すること |
+| --- | --- | --- |
+| `0` | 道具が merge した | 出力の merge commit を控え、SKILL.md の 6. へ |
+| `31` (`merge-turn`) | 順番 (merge の札) だけを受け取った。merge はこの会話がする | 状態を読み直して SKILL.md の 4. で決め直す (進行中の release も見る)。通れば下の「merge する」を打って札を返し、6. へ。通らなければ札を返して止める。release が進行中なら札を返し、tag が出てから積み直す |
+| `20` (`needs-fix`) | 衝突・必須の check の失敗 | merge せず、わけを出して止める (直すのは、その PR を持つ会話) |
+| `21` (`stale-approval`) | 積んだ後に push があり、head が変わった | 増えた差分を見て、merge してよいかをユーザーに聞き直す。よければ新しい head で積み直す |
+| `22` (`blocked`)・`23` (`escalated`)・`24` (`expired`・`canceled`・`withdrawn`) | 進められない・人の判断が要る・期限切れか取り消し | わけを出して止める |
+| `124` (`timeout`) | まだ順番が来ない | `pjp mq status <R>` の状況を出して止める (積んだものは残っていて、後で merge されることがあると伝える)。続けるなら `wait` を打ち直し、やめるなら `pjp mq cancel` で取り消す |
+| ほか | 道具が落ちた | `wait` を 1 回だけ打ち直す。また落ちたら、出た文と、積んだものが残っていることを伝えて止める。直に `gh pr merge` へ勝手に替えない (ほかの会話の順番に割り込む) |
+
+```sh
+pjp mq lease release <R> --purpose merge   # 札を返す (31 のとき)
+```
+
 ## merge する
 
 方式は `--squash`・`--merge`・`--rebase` のどれか (SKILL.md の 5.)。許されているかは `gh repo view` の

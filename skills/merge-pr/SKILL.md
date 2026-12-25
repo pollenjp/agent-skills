@@ -68,8 +68,9 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
 
 | 状態 | すること |
 | --- | --- |
-| open・draft でない・CI が通った・衝突が無い・必須のレビューと branch の保護の条件を満たす | merge する (5.) |
+| open・draft でない・CI が通った・衝突が無い・必須のレビューと branch の保護の条件を満たす・進行中の release が無い | merge する (5.) |
 | CI (checks・pipeline) が走っている | 待つ (下)。済んだら読み直して、この表で決め直す |
+| release が進行中 (版上げ PR が open か、merge から 1 時間以内でその版の tag がまだ無い) | その tag が出るまで待つ (下)。対象が版上げ PR 自身なら待たない |
 | CI が落ちた・取り消された | 止める |
 | 衝突がある | 止める |
 | draft | 止める (ready にするかはユーザーが決める) |
@@ -82,6 +83,14 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
 - **CI を待つ**: 既定は、この会話で済むまで待ってから merge する。auto-merge (`gh pr merge --auto`・glab の既定の
   auto-merge) は、引数か会話でユーザーが頼んだときだけ使う (merge が会話の外で起き、6. の確かめと続きを拾えない)。
   長くかかるなら裏で待ち、待っていることを伝えてよい。30 分を超えても済まなければ、止めて状況を伝える
+- **進行中の release を待つ**: release の途中に merge が割り込むと、版上げ PR (版のファイルと `CHANGELOG.md` を上げる PR) が作り直しに
+  なる。毎回、`references/` の「進行中の release を見る」で確かめる (release-please などの bot の PR は、開いたままが普通なので
+  数えない)。待つなら、相手 (番号・題・URL) を先に伝える。tag が出たら、読み直してこの表で決め直す。待ち始めて 30 分で出なければ
+  止め、待ち続けるか、先に merge するか (版上げ PR は作り直し)、止まった版上げ PR を閉じるかを聞く
+- **`pjp mq` に任せる**: github.com の PR で、環境変数 `PJP_MQ` が `off` でなく、`pjp mq --help` が成功する (終了コード 0) なら、
+  CI と進行中の release は道具が見て待つ。止める行に当たらなければ、すぐ 5. の方式を決め、`references/github.md` の
+  「`pjp mq` に積む」へ進む (`gh pr merge` を直に打たない)。使えない環境・ユーザーが auto-merge や管理者の権限の merge を名指し
+  したとき・release の代表が自分の版上げ PR を merge するときは、積まずに進む
 - **複数をまとめて merge する**: 引数の順 (文脈から決めたなら、base が別の対象の head の branch になっているものは
   その対象の後ろ、ほかは番号の小さい順)。1 つ merge するたびに、次の対象をその直前に読み直す (前の merge で衝突・遅れが
   出ることがある)。1 つでも止まったら、残りは merge せず、merge したもの・止まったもの (わけ)・残りを並べて聞く
@@ -97,7 +106,7 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
 
 - gh は非対話で方式の flag (`--squash`・`--merge`・`--rebase`) が要る。merge queue を求める branch では、gh が queue に
   入れる (merged になるのは後。6. で待つ)
-- 確かめた head の commit だけを merge する (gh の `--match-head-commit`・glab の `--sha`)。確かめの後に push が
+- 確かめた head の commit だけを merge する (gh の `--match-head-commit`・`pjp mq` の `--head`・glab の `--sha`)。確かめの後に push が
   あれば merge が断られるので、読み直して 4. からやり直す
 
 ### head の branch
@@ -118,7 +127,8 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
    release まで進めるかを聞く
    - merge の承認とは別の問いにする。この skill を打ったこと (merge の承認) は release の承認にならない
    - ハブの会話では、問いはハブの決まり (skill の一覧にある方のハブの skill の、問いの出し方) で出す
-   - 「する」と答えたら `pjp:release` の手順へ進む。「しない」なら何もしない。release の要らない repo では聞かない
+   - 答えが「まとめて出す」「単独で今すぐ出す」なら、`pjp:release` の「1 本ずつ出す」へ進む。「今回はしない」なら何もしない。
+     release の要らない repo では聞かない
 4. 続きは、この会話が従っている決まりに渡す。手順はここに写さないので、その skill・文書の節を読む
    - ハブの会話: skill の一覧にある方の、merge の後の流れ。`pjp-hc-hub` の「3. repo の中を変えるとき (集約)」と、
      `pjp-hc-child` の `references/common.md` の「片付け」(子の報告の「merge の後にすること」を済ませてから片付ける)。
