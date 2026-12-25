@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# pjp-release と pjp-merge-pr が、互いの節を見出しの字で指している所を確かめる。見出しを変えたら、指す側の字も直す。
+# pjp-release と pjp-merge-pr が、字で結ばれている所を確かめる。見出し・コマンド・選択肢の名前を変えたら、もう片方の字も直す。
 #
 #   bash skills/pjp-release/tests/test_docs.sh [<skills のディレクトリ>]
 #
 # ## 確かめること
 #
-#   - pjp-merge-pr の SKILL.md が指す pjp-release の節 (「1. release の要る repo か」「3. merge の後に聞く」) が、
-#     pjp-release の SKILL.md に見出しとしてある
-#   - pjp-release の文書が指す pjp-merge-pr の節 (SKILL.md の「1. 返答の言語」「4. merge の前の確かめ」「6. merge の後」、
-#     references/github.md の「読む」「状態の読み方」「merge する」) が、pjp-merge-pr に見出しとしてある
-#   - 指す側に、その字が今も書いてある (指すのをやめたら、この試験から外す)
+#   - 互いの節を見出しの字で指している所: 指す先に見出しとしてあり、指す側に、その字が今も書いてある (指すのをやめたら、この試験から外す)
+#   - release の問いの選択肢の名前: pjp-release の「3. merge の後に聞く」と、答えを受ける pjp-merge-pr の「6. merge の後」で同じ
+#   - 進行中の release を見るコマンド: どちらの references/github.md でも同じ字で、絞り込みの jq が、open の PR と、merge から 1 時間
+#     以内の PR だけを出す (ほかの会話の release を見落とすと、merge が割り込む)。jq に二重引用符を使わない (Windows PowerShell 5.1 が、
+#     外のコマンドに渡す引数の中の二重引用符を落とす)
 
 set -eu -o pipefail
 
@@ -27,6 +27,13 @@ fail() {
   printf '!! %s\n' "$*" >&2
 }
 
+# <ファイル> <書いてあるはずの字>
+has() {
+  if ! grep -qF -- "$2" "$1"; then
+    fail "${1#"${skills_dir}"/} が「$2」を書いていない"
+  fi
+}
+
 # <見出しを持つファイル> <見出しの字 (# の後。後ろの「 (…)」の補いは除く)> <指す側のファイル> <指す側に書いてある字>
 expect() {
   local target=$1 heading=$2 referrer=$3 ref_text=$4
@@ -40,13 +47,22 @@ expect() {
   if ((! found)); then
     fail "${target#"${skills_dir}"/} に見出し「${heading}」が無い"
   fi
-  if ! grep -qF -- "${ref_text}" "${referrer}"; then
-    fail "${referrer#"${skills_dir}"/} が「${ref_text}」を書いていない"
-  fi
+  has "${referrer}" "${ref_text}"
+}
+
+# <ファイル> <見出しの字 (後ろの補いは除く)> の節の、最初の ```sh の中身
+first_block() {
+  awk -v heading="$2" '
+    in_block && /^```$/ { exit }
+    in_block { print; next }
+    /^#+ / { title = $0; sub(/^#+ /, "", title); in_section = (title == heading || index(title, heading " (") == 1); next }
+    in_section && /^```sh$/ { in_block = 1 }
+  ' "$1"
 }
 
 expect "${release}/SKILL.md" "1. release の要る repo か" "${merge}/SKILL.md" "「1. release の要る repo か」"
 expect "${release}/SKILL.md" "3. merge の後に聞く" "${merge}/SKILL.md" "「3. merge の後に聞く」"
+expect "${release}/SKILL.md" "1 本ずつ出す" "${merge}/SKILL.md" "「1 本ずつ出す」"
 
 expect "${merge}/SKILL.md" "1. 返答の言語" "${release}/SKILL.md" "\`pjp-merge-pr\` の 1."
 expect "${merge}/SKILL.md" "4. merge の前の確かめ" "${release}/SKILL.md" "「4. merge の前の確かめ」"
@@ -55,7 +71,49 @@ for h in 読む 状態の読み方 "merge する"; do
   expect "${merge}/references/github.md" "${h}" "${release}/references/github.md" "「${h}」"
 done
 
+in_flight="進行中の release を見る"
+for skill in "${release}" "${merge}"; do
+  expect "${skill}/references/github.md" "${in_flight}" "${skill}/SKILL.md" "「${in_flight}」"
+done
+expect "${merge}/references/gitlab.md" "${in_flight}" "${merge}/SKILL.md" "「${in_flight}」"
+expect "${release}/references/github.md" "\`pjp mq\` で順番を取る" "${release}/SKILL.md" "「\`pjp mq\` で順番を取る」"
+expect "${merge}/references/github.md" "\`pjp mq\` に積む" "${merge}/SKILL.md" "「\`pjp mq\` に積む」"
+
+for choice in まとめて出す 単独で今すぐ出す 今回はしない; do
+  has "${release}/SKILL.md" "${choice}"
+  has "${merge}/SKILL.md" "${choice}"
+done
+
+block=$(first_block "${release}/references/github.md" "${in_flight}")
+if [[ ${block} != *"gh pr list"*"--jq '"* ]]; then
+  fail "pjp-release/references/github.md の「${in_flight}」に、gh pr list … --jq '…' の塊が無い"
+else
+  if [[ ${block} != "$(first_block "${merge}/references/github.md" "${in_flight}")" ]]; then
+    fail "「${in_flight}」のコマンドが、pjp-release と pjp-merge-pr の references/github.md で違う"
+  fi
+  filter=${block#*--jq \'}
+  filter=${filter%%\'*}
+  if [[ ${filter} == *'"'* ]]; then
+    fail "「${in_flight}」の jq に二重引用符がある"
+  fi
+  prs=$(jq -n '
+    def ago($sec): (now | floor) - $sec | todateiso8601;
+    def pr($number; $state; $closed; $merged):
+      {$number, $state, headRefName: "b", title: "t", url: "u", closedAt: $closed, mergedAt: $merged,
+        files: [range(8) | {path: "f\(.)"}]};
+    [
+      pr(1; "OPEN"; null; null),
+      pr(2; "MERGED"; ago(600); ago(600)),
+      pr(3; "MERGED"; ago(7200); ago(7200)),
+      pr(4; "CLOSED"; ago(60); null)
+    ]')
+  got=$(jq -r "${filter}" <<<"${prs}" | cut -f 1 | paste -s -d ' ' -)
+  if [[ ${got} != "1 2" ]]; then
+    fail "「${in_flight}」の jq が出した PR: ${got} (open の 1 と、10 分前に merge した 2 だけのはず)"
+  fi
+fi
+
 if ((failed)); then
   exit 1
 fi
-echo "pjp-release と pjp-merge-pr の節の参照: どれもある"
+echo "pjp-release と pjp-merge-pr の字の結び: どれもある"
