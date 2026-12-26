@@ -97,6 +97,24 @@ pjp mq wait <R> --id <積んだときに出た intent_id>
 pjp mq lease release <R> --purpose merge   # 札を返す (31 のとき)
 ```
 
+### `pjp mq` の状態表示・操作・ミラーリング
+
+- **`pjp-hub-panel` の自動 `mq` 節 (`id: "mq-auto"`) からのボタン回答**:
+  - `pjp hub panel push` は、その会話に関係する active な repo があると、herdr-app の panel に `type: "mq"` 節 (`id: "mq-auto"`) を自動注入する (正本に `type: "mq"` 節があれば正本を優先)
+  - ユーザーが panel のボタンを押すと、会話 (ハブ) に次のテキスト回答が届く:
+    - `pjp mq pause --repo <R> して`
+    - `pjp mq resume --repo <R> して`
+    - `pjp mq flush --repo <R> して`
+  - これらが届いたら、確認を挟まずにそのまま該当の `pjp mq` コマンドを実行し、実行結果 (必要なら `pjp mq status <R>` の要旨も) を会話の言語で簡潔に返す (PR の merge 承認とは別扱いとし、勝手に merge は始めない)
+- **`pjp.mq` 端末ラベルの見方 (`pjp-spaces` / `pjp-convo-tree`)**:
+  - `pjp mq` は未完了の依頼・占有札・未読の要対応イベントがある端末に label `pjp.mq` を付け、ゼロになったら外す (付いている間は `🗑️` は出ない)。印の意味は次のとおり (ホバーに件数と要旨が出る):
+    - `🚦` (`waiting`): キュー待機中 (CI 待ち・順番待ち・debounce 待ちなど)
+    - `🚀` (`running`): merge または release 実行中 (占有札保持中・専用ワーカー稼働中を含む)
+    - `⚠️` (`action`): 要対応 (`escalated`・`needs-fix`・`stale-approval`・`blocked`・`release-turn`・`merge-turn` の未読あり)
+- **PR label ミラーリング (`[mirror]`) による別マシン横断合流**:
+  - repo の `.pjp/mq.toml` で `[mirror]` が有効 (`enabled = true`・既定 `false` のオプトイン) な repo では、PR の label (`<prefix>merge`・`<prefix>release-train`・`<prefix>release-now`。既定の prefix は `pjp-mq:`) を介して別マシンの会話の承認を横断合流できる
+  - ミラーされた label は、GraphQL の `LABELED_EVENT` で付与した actor (許可された承認者か) と PR の head 鮮度 (ラベル付与後に新しい push が無いか) を検証したうえで取り込まれる。actor 不一致や head 鮮度切れなど検証を通らない label は無視される (手動で無理に取り込まず、必要なら元会話やユーザーに確認して最新の head で承認を取り直す)。設定の細部は `pjp mq doctor <R>` と公開の `pollenjp/dotfiles` の `assets/mq.toml` を見る
+
 ## merge する
 
 方式は `--squash`・`--merge`・`--rebase` のどれか (SKILL.md の 5.)。許されているかは `gh repo view` の

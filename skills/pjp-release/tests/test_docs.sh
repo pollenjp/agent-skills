@@ -77,7 +77,9 @@ for skill in "${release}" "${merge}"; do
 done
 expect "${merge}/references/gitlab.md" "${in_flight}" "${merge}/SKILL.md" "「${in_flight}」"
 expect "${release}/references/github.md" "\`pjp mq\` で順番を取る" "${release}/SKILL.md" "「\`pjp mq\` で順番を取る」"
+expect "${release}/references/github.md" "release 専用ワーカー" "${release}/SKILL.md" "「release 専用ワーカー」"
 expect "${merge}/references/github.md" "\`pjp mq\` に積む" "${merge}/SKILL.md" "「\`pjp mq\` に積む」"
+expect "${merge}/references/github.md" "\`pjp mq\` の状態表示・操作・ミラーリング" "${merge}/SKILL.md" "「\`pjp mq\` の状態表示・操作・ミラーリング」"
 
 for choice in まとめて出す 単独で今すぐ出す 今回はしない; do
   has "${release}/SKILL.md" "${choice}"
