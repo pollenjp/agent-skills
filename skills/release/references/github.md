@@ -46,9 +46,9 @@ pjp mq wait <R> --mine      # 積んだときに出た id で待つなら --id <
 
 | `wait` の終了コード | 意味 | すること |
 | --- | --- | --- |
-| `0` | ほかの会話の release に合流し、もう出た | 自分では出さない (札も持っていない)。自分の版上げ PR が open なら閉じ、出力の版と URL で SKILL.md の 8. の報告を書く |
-| `30` (`release-turn`) | この会話が代表。release の札 (lease) を持っている | 「1 本ずつ出す」の 2. から 7. までを進め、札を返す (下) |
-| `22` (`blocked`)・`23` (`escalated`)・`24` (`expired`・`canceled`) | 進められない・人の判断が要る・期限切れか取り消し | 出たわけをユーザーに伝えて止まる |
+| `0` | 機械 release が完了した、またはほかの会話の release に合流してもう出た (`released`) | 自分では出さない (札も持っていない)。自分の版上げ PR が open なら閉じ、出力の版と URL で SKILL.md の 8. の報告を書く |
+| `30` (`release-turn`) | この会話が代表。release の札 (lease) を持っている (`strategy = "ai"`、または `bump-pr` で版上げ PR 未作成かつ専用ワーカー無効のとき) | 「1 本ずつ出す」の 2. から 7. までを進め、札を返す (下) |
+| `22` (`blocked`)・`23` (`escalated`)・`24` (`expired`・`canceled`) | 進められない・人の判断が要る (初回・major・pre-release・`--max-level` 超過・設定不備・日次上限・遮断器など)・期限切れか取り消し | 出たわけをユーザーに伝えて止まる |
 | `124` (`timeout`) | まだ順番が来ない | `pjp mq status <R>` の状況をユーザーに伝え、`wait` を打ち直す (やめるなら `pjp mq cancel` で取り消す) |
 | ほか | 道具が落ちた | `wait` を 1 回だけ打ち直す。また落ちたら、出た文と、積んだ要求が残っていることを伝えて止まる。`pjp mq` を通さない手順へ勝手に替えない (ほかの会話の順番に割り込む) |
 
@@ -62,6 +62,36 @@ pjp mq lease release <R> --purpose release      # 道具が GitHub を見て、�
   ほかの会話の merge と release が止まる。答えを受けて続けるときは、積み直して順番を取り直す
 - 札を持つ間の版上げ PR・bot の release PR の merge は、`pjp mq submit merge` に積まず、`gh pr merge` で直に打つ (積むと、自分の
   release が終わるのを待って進まない)
+
+### 機械 release と `.pjp/mq.toml`
+
+repo の `.pjp/mq.toml` の `[release].strategy` に応じて、`pjp mq` は条件を満たす release を機械実行し、完了後に `released` (`0`) を
+全参加会話へ通知する (初回 release・major 上げ・pre-release・`--max-level` 超過・設定不備・連続失敗時は `escalated` (`23`) で元会話へ返す)。
+
+| `strategy` | `pjp mq` の挙動 |
+| --- | --- |
+| `tag` | 対象全 PR が既定の branch へ merge 済み・head の全非 advisory check 通過を確認し、SemVer 次版を計算して annotated tag を機械作成し、`released` を通知 (`release_workflow` 指定時はその完了も待つ) |
+| `release-pr-bot` | `bot_pr_authors` / `bot_pr_labels` に合う単一の open な bot release PR が版/CHANGELOG 系のみ・全非 advisory check 通過・SemVer 安全性確認を満たせば `--match-head-commit` で自動 merge し、tag 出現後に `released` を通知 |
+| `workflow-dispatch` | 既定の branch の check 全通過後、`workflow` (`workflow_ref` 省略時は既定の branch) を占有札に記録してから 1 回だけ起動し (二重発火防止)、tag 出現または run 成功で `released` を通知 |
+| `bump-pr` | 版上げ PR 作成後の後半を機械実行する。`bump_pr_auto_merge = true`・全変更が `bump_pr_patterns` 内・非 draft・衝突無し・全非 advisory check 通過・非 major・`--max-level` 以内なら自動 merge し、merge commit と版上げ PR head の tree が一致し第 1 親の CI も通っていれば `skip_main_ci_on_same_tree` で main CI 二重待ちを省略して annotated tag を作成する (異 tree や `false` なら main head CI 通過後に作成) → `released` 通知。未作成時は `[release.worker]` が有効なら専用ワーカーを起動し、無効なら代表会話へ `release-turn` (`30`) を返す |
+| `ai` (既定) / `none` | `ai` は代表会話へ `release-turn` (`30`) を返す。`none` は release しない |
+
+`.pjp/mq.toml` の `[release]` (`tag_prefix`・`workflow`・`workflow_ref`・`bot_pr_authors`・`bot_pr_labels`・`skip_main_ci_on_same_tree`・
+`release_workflow` 等) と `[release.worker]` の全キー・既定値・手元設定 (`~/.config/pjp/mq.toml`) の上書き規則は、公開の `pollenjp/dotfiles` の
+`nix/pkgs/pjp-tools/crates/pjp-mq/assets/mq.toml` を正本とする。対象 repo で実際に効いている設定は `pjp mq doctor <R>` で確かめる。
+
+### release 専用ワーカー (`[release.worker]`・`pjp.role=mq-worker`)
+
+`strategy = "bump-pr"` で版上げ PR が未作成のとき、repo の `[release.worker]` が `enabled = true` (既定 `false`・明示オプトイン) なら、
+`pjp mq` は可視 space 付きで release 専用ワーカー (`pjp.role=mq-worker`・`pjp.mq.repo=<slug>`) を自動起動する。
+
+- **起動条件と安全制約**:
+  - 遮断器が閉じ、日次起動回数 (日本時間の日付境界) が `daily_limit` (既定 `3`、`0` は起動不可) 未満で、非 major・非 pre-release・検証済みの基準 SemVer tag があるときだけ起動する。日次上限到達・遮断器オープン・起動失敗時は `escalated` (`23`) で元会話へ返す
+  - **GitHub 生文字列の完全非注入**: ワーカーへ渡すのは検証済み・構造化済みデータ (repo・既定の branch・対象 PR 番号の整数一覧・`max_level`・基準 tag・`bump_pr_patterns`) のみ。PR のタイトル・本文・コメント・branch 名・commit message・`evidence` の生文字列は渡さない
+  - 自己修正 PR (道具自身や落ちた CI を直す PR) は自動起動しない
+- **`pjp.role=mq-worker` として呼ばれた子会話側の振る舞い**:
+  - 最新の既定の branch から版上げ branch を切り、ローカルの `git log` と repo のリリース手順を読んで `max_level` 以下の次版を決め、`bump_pr_patterns` に一致するファイルだけを編集して版上げ PR を作成・push し、CI が通ることを確認して完了報告を出して止まる
+  - 版上げ PR の merge・tag 作成と push・GitHub Release 作成・再帰的な `pjp mq submit`・自己修正 PR 作成・`bump_pr_patterns` 外の編集はしない (以降の merge・tag・通知は `pjp mq` が自動で引き取る)
 
 ## 進行中の release を見る (SKILL.md の「1 本ずつ出す」)
 

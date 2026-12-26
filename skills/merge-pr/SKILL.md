@@ -90,7 +90,8 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
 - **`pjp mq` に任せる**: github.com の PR で、環境変数 `PJP_MQ` が `off` でなく、`pjp mq --help` が成功する (終了コード 0) なら、
   CI と進行中の release は道具が見て待つ。止める行に当たらなければ、すぐ 5. の方式を決め、`references/github.md` の
   「`pjp mq` に積む」へ進む (`gh pr merge` を直に打たない)。使えない環境・ユーザーが auto-merge や管理者の権限の merge を名指し
-  したとき・release の代表が自分の版上げ PR を merge するときは、積まずに進む
+  したとき・release の代表が自分の版上げ PR を merge するときは、積まずに進む。`pjp-hub-panel` の自動 `mq` 節 (`mq-auto`) のボタン回答や
+  `pjp.mq` 端末ラベル・PR label ミラーリング (`[mirror]`) の扱いは、`references/github.md` の「`pjp mq` の状態表示・操作・ミラーリング」を見る
 - **複数をまとめて merge する**: 引数の順 (文脈から決めたなら、base が別の対象の head の branch になっているものは
   その対象の後ろ、ほかは番号の小さい順)。1 つ merge するたびに、次の対象をその直前に読み直す (前の merge で衝突・遅れが
   出ることがある)。1 つでも止まったら、残りは merge せず、merge したもの・止まったもの (わけ)・残りを並べて聞く

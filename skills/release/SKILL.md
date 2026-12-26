@@ -85,8 +85,9 @@ repo ごとに 1 つ問いを出す。
 上から順に見る (コマンドは `${CLAUDE_SKILL_DIR}/references/github.md`)。
 
 1. **順番を取る。** github.com の repo で、環境変数 `PJP_MQ` が `off` でなく、`pjp mq --help` が成功する (終了コード 0) なら、
-   「`pjp mq` で順番を取る」のとおりに要求を積んで待つ。代表になったら 2. へ進み、どう終わっても最後に札を返す。使えなければ、
-   そのまま 2. へ
+   「`pjp mq` で順番を取る」のとおりに要求を積んで待つ。repo の `.pjp/mq.toml` に応じて、機械 release (`tag`・`release-pr-bot`・
+   `workflow-dispatch`・`bump-pr` の後半) や release 専用ワーカー (`[release.worker]`) が進めて `released` (`0`) を返すことがある。
+   代表の番 (`30`) になったときだけ 2. へ進み、どう終わっても最後に札を返す。使えなければ、そのまま 2. へ
 2. **もう出ていないかを見る。** 最新の版の tag が、出したい PR の merge commit (PR が決まっていなければ既定の branch の先) を含んで
    いれば、もう出ている。自分では切らず、その版の Release ができたのを見て (落ちていればそう書く)、版と URL を報告して終わる
    (5.〜7. は、出した会話がする)
@@ -96,6 +97,18 @@ repo ごとに 1 つ問いを出す。
 
 版上げ PR は、版のファイル (`VERSION`・`Cargo.toml` など) と `CHANGELOG.md` を上げる PR (branch は `release/*`・`chore/release-*` など)。
 bot の release PR (release-please・changesets) は、開いたままが普通なので数えない。
+
+### release 専用ワーカー (`pjp.role=mq-worker`) として呼ばれたとき
+
+`strategy = "bump-pr"` で `[release.worker]` が有効な repo では、版上げ PR が未作成のときに `pjp mq` が可視 space 付きで専用ワーカー
+(`pjp.role=mq-worker`) を自動起動する。この立場で呼ばれた会話は、次の範囲で止まる (起動条件と安全制約の細部は
+`${CLAUDE_SKILL_DIR}/references/github.md` の「release 専用ワーカー」):
+
+- **やること**: 最新の既定の branch から版上げ branch を切り、`git log` と repo の手順を読んで `max_level` 以下の次版を決め、
+  許可された `bump_pr_patterns` に一致するファイルだけを編集して版上げ PR を作成・push し、CI が通ることを確認して完了報告を出して終了する
+- **やらないこと**: 版上げ PR の merge・tag 作成と push・GitHub Release 作成・再帰的な `pjp mq submit`・自己修正 PR 作成・
+  `bump_pr_patterns` 外の編集。以降の merge・tag・通知は `pjp mq` が自動で引き取る。`max_level` 超過 (特に major) や判断不能時は
+  PR を作らず理由を報告して終了する
 
 ## 4. 版を決める
 
