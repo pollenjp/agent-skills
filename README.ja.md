@@ -24,7 +24,7 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:cc-pages-tracker` | 外部のタスク管理が無い環境で、会話の進捗・決定事項・調査結果・設計メモ・関連リンク (PR・issue・セッション) を `cc-pages` に残して管理する (`cc-pages` が要る) |
 | `/pjp:dep-tools` | repo や script が要る道具を用意する。ランタイム・CLI は mise (`mise.toml` に版を固定し `mise.lock` を置く) で、mise で用意できないもの (Chromium・フォントなど) だけを極小の Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる。CI の例と、既存の flake のランタイムを mise へ移す決め方も持つ |
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
-| `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定を 2 つ on にする |
+| `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定 2 つと GitHub Actions で action のフル長 commit SHA 固定を必須にする設定を on にする |
 | `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に既定のユーザー (環境変数 `PJP_PR_ASSIGNEE`、未設定なら自分 `@me`) を付ける |
 | `/pjp:merge-pr` | GitHub の PR・GitLab の MR を、CI・衝突・必須のレビューを確かめてから merge してもらうときに打つ。release の要る repo なら、merge の後に release まで進めるかを別に聞く。返答は会話の言語のまま (打ったときだけ動く) |
 | `/pjp:release` | merge の後の release (版・CHANGELOG・tag・GitHub の Release) を repo の形に合わせて進め、出す前に tag を打つ commit・tag の保護・workflow の権限と secret・依存の猶予を、出した後に成果物と sha256 を確かめる |
