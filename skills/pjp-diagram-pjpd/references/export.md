@@ -82,7 +82,7 @@ go -C "${OSS_DIR}" tool export \
 
 ## 1 ファイル HTML ビルド (`go -C "${OSS_DIR}" tool build`)
 
-ネットワークの無い環境へ 1 ファイルの HTML として渡したいときだけ使う (通常は GitHub Pages 公開サイトで手元 JSON を読み込む)。出力先を省略すると JSON の隣の `<名前>.html` に書き出し、組んだ HTML は OSS repo の `examples/*.json` (日英の見本すべて) を内蔵するため見本を選んでもネットに出ない:
+ネットワークの無い環境へ 1 ファイルの HTML として渡したいときだけ使う (通常は GitHub Pages 公開サイトで手元 JSON を読み込む)。出力先を省略すると JSON の隣の `<名前>.html` に書き出し、組んだ HTML は OSS repo の `examples/*.pjpd.json` (日英の見本すべて) を内蔵するため見本を選んでもネットに出ない:
 
 ```sh
 go -C "${OSS_DIR}" tool build <図>.json [<出力>.html]
