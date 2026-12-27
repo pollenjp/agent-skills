@@ -18,7 +18,7 @@ Kubernetes の公式のアイコンは、次のどちらかで出す。欄の形
 ```
 
 - **付ける所**は `icon` と同じ (箱・`kinds` の種類・`groupKinds` の種類)。値は `<会社>/<名前>` で、会社は `aws`・`gcp`・`azure`・`k8s`
-- **控えの `icon` も必ず書く** (自作の簡単な図形。見本 `gcp-vaultwarden.ja.json`・`k8s-platform.ja.json` の形)。アイコンを読み込んでいない人には控えが出る。
+- **控えの `icon` も必ず書く** (自作の簡単な図形。見本 `gcp-vaultwarden.ja.pjpd.json`・`k8s-platform.ja.pjpd.json` の形)。アイコンを読み込んでいない人には控えが出る。
   控えも種類の `icon` も無い箱には、何も出ない
 - **名前**は、公式のファイル名を英小文字とハイフンにし、大きさと頭の `Amazon`・`AWS`・`Azure` を外したもの。よく使う略称でも当たる:
 

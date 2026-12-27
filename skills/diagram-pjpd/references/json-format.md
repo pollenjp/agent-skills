@@ -27,9 +27,9 @@
 図を一から書かず、図の種類に近い見本を雛形にする (どの種類にどれかは上の「並べ方 (`layout`) を選ぶ」)。見本の正本は OSS repo の
 [`examples/`](https://github.com/pollenjp/pjpd/tree/main/examples) で、この skill は写しを持たない (エディタの見本が増えても古くならないように)。
 
-- **日本語版と英語版**: どの見本も `<名前>.ja.json` (日本語) と `<名前>.json` (英語) の組で、`id` と箱は同じ、字だけが違う。**日本語の会話では、読むのも見せるのも日本語版**にする
-- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/<名前>.ja.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.ja.json` を読んでもよい
-- **見せる**: `https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/<名前>.ja.json` を渡すと、その見本を読み込んだ公開エディタが開く (`webapp` は既定なので `https://pollenjp.github.io/pjpd/?lang=ja` だけでよい。英語なら `?lang=en` と `<名前>.json`)。エディタの「見本を選ぶ…」でも、画面の言語の版が出る
+- **日本語版と英語版**: どの見本も `<名前>.ja.pjpd.json` (日本語) と `<名前>.pjpd.json` (英語) の組で、`id` と箱は同じ、字だけが違う。**日本語の会話では、読むのも見せるのも日本語版**にする
+- **読む (雛形にする)**: raw の URL `https://raw.githubusercontent.com/pollenjp/pjpd/main/examples/<名前>.ja.pjpd.json` を取る (`curl -fsSL <URL>`)。OSS repo を手元に取ってあれば (取り方は SKILL.md の (b') の `OSS_DIR`) `${OSS_DIR}/examples/<名前>.ja.pjpd.json` を読んでもよい
+- **見せる**: `https://pollenjp.github.io/pjpd/?lang=ja#gh=pollenjp/pjpd/main/examples/<名前>.ja.pjpd.json` を渡すと、その見本を読み込んだ公開エディタが開く (`webapp` は既定なので `https://pollenjp.github.io/pjpd/?lang=ja` だけでよい。英語なら `?lang=en` と `<名前>.pjpd.json`)。エディタの「見本を選ぶ…」でも、画面の言語の版が出る
 - 写したら先頭の `editor` (無ければ足す。下の「editor」) は残し、`id`・`title`・`source` を自分の図のものに替える (`id` が見本と同じだと、ブラウザの保存が見本の編集とぶつかる)。見本の箱・語は架空のものなので残さない
 
 | 名前 | `layout` | どんな図か・何の雛形か |
@@ -257,7 +257,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 
 ## layerPos (レイヤーごとの配置)
 
-観点の違うレイヤー (リクエストの流れと非同期の処理など) を 1 つの図に重ね、レイヤーごとに並びを変えたいときに、箱・グループ・線の関節の置き場所をレイヤーごとに上書きする。正本は OSS repo の [`docs/json-format.ja.md` の「レイヤーごとの配置」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#レイヤーごとの配置-layerpos)、見本は `webapp-layer-pos.json`。
+観点の違うレイヤー (リクエストの流れと非同期の処理など) を 1 つの図に重ね、レイヤーごとに並びを変えたいときに、箱・グループ・線の関節の置き場所をレイヤーごとに上書きする。正本は OSS repo の [`docs/json-format.ja.md` の「レイヤーごとの配置」](https://github.com/pollenjp/pjpd/blob/main/docs/json-format.ja.md#レイヤーごとの配置-layerpos)、見本は `webapp-layer-pos.pjpd.json`。
 
 | 置く所 | 中身 |
 | --- | --- |
@@ -416,4 +416,4 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 ## バリデーションと「JSON を出す」
 
 - 読み込み時に検証され、誤り (JSON 構文エラー・`nodes` 欠落・重複 `id`・未定義の `kind` / `group` / `from` / `to` / `layers`・不正な `color` / `layout` / `frame`・`keep` の座標不足・`detail` が文字列でない・`detailFormat` が `text` / `html` / `code` でない・`edgeKinds` / `groupKinds` の形 (色・`line`・`width`・印) が違うか線・グループの `kind` がそのキーに無い・`badges` が空の札か色の読めない札を持つ・`icon` が SVG のマークアップでも `data:image/…` の URI でもない (外の URL もここ)・`iconKey` が英小文字の `<会社>/<名前>` の形でない・`legend` が真偽値でない・グループの `parent` が無いグループを指すか輪になる・`steps` がオブジェクトの配列でない・手順の `id` が空か重複・`title` / `text` が文字列でない・`nodes` / `edges` が配列でないか知らない箱・線の `id` を指す) は画面内に一覧で表示される
-- **「JSON を出す」**: 先頭の `editor` (上の「editor」。エディタにこの変更が入った版から)・`layout: "keep"` (向きが `tb` なら続けて `"direction": "tb"`) と現在の座標・印・メモ・説明 (`detail`・`detailFormat`)・線の種類 (`edgeKinds` と線の `kind`)・札・アイコン・`legend` (JSON にあれば)・`layers`・`pts`・`layerPos`・`steps` (`edges` の後ろ) を含む JSON を出力する (コピーまたは `.json` ダウンロード)。そのまま次の元の図として読み込める
+- **「JSON を出す」**: 先頭の `editor` (上の「editor」。エディタにこの変更が入った版から)・`layout: "keep"` (向きが `tb` なら続けて `"direction": "tb"`) と現在の座標・印・メモ・説明 (`detail`・`detailFormat`)・線の種類 (`edgeKinds` と線の `kind`)・札・アイコン・`legend` (JSON にあれば)・`layers`・`pts`・`layerPos`・`steps` (`edges` の後ろ) を含む JSON を出力する (コピーまたは `<id>.pjpd.json` のダウンロード)。そのまま次の元の図として読み込める
