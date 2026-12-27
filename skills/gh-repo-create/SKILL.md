@@ -16,40 +16,49 @@ private な repo を作って CI を用意する場合、self-hosted runner の�
 
 ## 設定
 
-| 画面での名前 (Settings → General → Pull Requests) | API のフィールド | `gh repo edit` のフラグ |
+| 画面での場所と名前 | API のフィールド | 変える方法 |
 | --- | --- | --- |
-| Always suggest updating pull request branches | `allow_update_branch` | `--allow-update-branch` |
-| Automatically delete head branches | `delete_branch_on_merge` | `--delete-branch-on-merge` |
+| Settings → General → Pull Requests → Always suggest updating pull request branches | `allow_update_branch` | `gh repo edit --allow-update-branch` |
+| Settings → General → Pull Requests → Automatically delete head branches | `delete_branch_on_merge` | `gh repo edit --delete-branch-on-merge` |
+| Settings → Actions → General → Actions permissions → Require actions to be pinned to a full-length commit SHA | `sha_pinning_required` | `PUT /repos/{owner}/{repo}/actions/permissions` |
 
-項目を増やすときは、この表と下の 2 つのコマンドに足す。
+項目を増やすときは、この表と下の手順のコマンドに足す。
 
 ## 手順
 
-`gh repo create` にはこのフラグが無いので、作ってから `gh repo edit` で入れる (2 段になる)。
-`gh api` やテンプレートから作ったときも同じ (作成の API も `allow_update_branch` を受けない)。
+`gh repo create` にはこれらのフラグが無いので、作ってから続けて入れる。
+`gh api` やテンプレートから作ったときも同じ (作成の API も受けない)。
 
-1. repo を作ったら、続けて入れる (`gh repo create NAME` のように OWNER を省いたら、OWNER は自分のアカウント)
+1. repo を作ったら、続けて 3 つの設定を入れる (`gh repo create NAME` のように OWNER を省いたら、OWNER は自分のアカウント。Actions の `PUT` では `-F` で JSON boolean として渡す)
 
    ```sh
    gh repo edit OWNER/REPO --allow-update-branch --delete-branch-on-merge
+   gh api -X PUT repos/OWNER/REPO/actions/permissions \
+     -F enabled=true \
+     -f allowed_actions=all \
+     -F sha_pinning_required=true
    ```
 
-2. 読み直して、両方 `true` なのを確かめる
+2. 読み直して、3 つとも `true` なのを確かめる
 
    ```sh
    gh api repos/OWNER/REPO --jq '{allow_update_branch, delete_branch_on_merge}'
    # {"allow_update_branch":true,"delete_branch_on_merge":true}
+   gh api repos/OWNER/REPO/actions/permissions --jq '{enabled, allowed_actions, sha_pinning_required}'
+   # {"enabled":true,"allowed_actions":"all","sha_pinning_required":true}
    ```
 
-3. repo を作ったと報告するときに、この 2 つを on にしたことを添える
+3. repo を作ったと報告するときに、この 3 つを on にしたことを添える
 
 ## 認証
 
 通常の gh の認証 (`gh auth login` の OAuth トークン。`repo` スコープ) で足りる。設定を変える
-`PATCH /repos/{owner}/{repo}` は repo の admin 権限が要り、自分のアカウントの下に作った repo なら admin を持つ。
+`PATCH /repos/{owner}/{repo}` と `PUT /repos/{owner}/{repo}/actions/permissions` はどちらも repo の admin 権限
+(fine-grained PAT なら Administration の write) が要り、自分のアカウントの下に作った repo なら admin を持つ。
 
-`gh repo edit` が権限で落ちたら (HTTP 403。admin でない org の repo・`GH_TOKEN` の fine-grained PAT に
-Administration の write が無い)、別の認証に切り替えて回り込まない (`gh auth refresh`・`gh auth switch`・
-`GH_TOKEN` を外す・別のトークンを使う、のどれもしない)。repo は作れたこと・2 つの設定は入っていないこと・
-エラーの文をユーザーに伝える。読み直しで `null` が出るのも権限が足りない印 (書き込みの権限が無いと、
-この 2 つは返らない)。
+`gh repo edit` や `gh api -X PUT repos/OWNER/REPO/actions/permissions` が権限や org のポリシーで落ちたら
+(HTTP 403 等。admin でない org の repo・`GH_TOKEN` の fine-grained PAT に Administration の write が無い・
+org 側の Actions 設定で縛られている)、別の認証に切り替えて回り込まない (`gh auth refresh`・`gh auth switch`・
+`GH_TOKEN` を外す・別のトークンを使う、のどれもしない)。repo は作れたこと・3 つの設定のうち入らなかったもの・
+エラーの文をユーザーに伝える。読み直しで `allow_update_branch` や `delete_branch_on_merge` が `null` に
+なる・`actions/permissions` が HTTP 403 で読めないのも権限が足りない印。
