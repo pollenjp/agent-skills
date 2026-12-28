@@ -100,7 +100,7 @@ func DefaultDeps() Deps {
 		DefaultBrowser:  defaultBrowser,
 		StartDetached:   defaultStartDetached,
 		OpenShell:       defaultOpenShell,
-		JSONFormatDoc:   defaultJSONFormatDoc,
+		JSONFormatDoc:   JSONFormatDoc,
 		ExpandWinEnv:    defaultExpandWinEnv,
 		StatRegularFile: defaultStatRegularFile,
 	}
@@ -111,7 +111,8 @@ func defaultStatRegularFile(p string) bool {
 	return err == nil && !info.IsDir()
 }
 
-func defaultJSONFormatDoc() string {
+// JSONFormatDoc は、図の JSON の形を書いた references/json-format.md のパスを返す。
+func JSONFormatDoc() string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		return "references/json-format.md"
@@ -397,12 +398,13 @@ func ResolveBrowserCommand(commandLine string, expandEnv func(string) string, fi
 	}
 }
 
-func resolveInputPath(jsonPath string, d Deps) (string, error) {
+// ResolveInputPath は、引数の図のパスを、symlink を解いた絶対パスにする。図のファイルが無ければ誤り。
+func ResolveInputPath(jsonPath string, getenv func(string) string) (string, error) {
 	candidate := jsonPath
 	if !filepath.IsAbs(candidate) {
 		// go -C <scripts> で cwd が変わった場合でも、Unix シェルが設定した PWD に元のファイルがあれば拾う
 		if info, err := os.Stat(candidate); err != nil || info.IsDir() {
-			if pwd := d.Getenv("PWD"); pwd != "" {
+			if pwd := getenv("PWD"); pwd != "" {
 				alt := filepath.Join(pwd, candidate)
 				if info2, err2 := os.Stat(alt); err2 == nil && !info2.IsDir() {
 					candidate = alt
@@ -422,6 +424,11 @@ func resolveInputPath(jsonPath string, d Deps) (string, error) {
 		return resolved, nil
 	}
 	return abs, nil
+}
+
+// MissingEditorNote は、図のトップに editor が無いことを知らせる文。
+func MissingEditorNote(absPath, formatDoc string) string {
+	return fmt.Sprintf(`%s のトップに editor がありません。先頭に "editor": {"name": "pJPD", "url": "https://github.com/pollenjp/pjpd", "license": "MIT"} を足してください (%s の「editor」)`, absPath, formatDoc)
 }
 
 func detectOpener(opts Options, d Deps) (opener string, browser *BrowserCommand) {
@@ -495,7 +502,8 @@ func checkSaveRoot(absPath string, d Deps, stderr io.Writer) {
 	if resolved, err := filepath.EvalSymlinks(saveRoot); err == nil {
 		saveRootReal = resolved
 	}
-	inSave := strings.HasPrefix(absPath, saveRoot+"/") || strings.HasPrefix(absPath, saveRootReal+"/")
+	sep := string(os.PathSeparator)
+	inSave := strings.HasPrefix(absPath, saveRoot+sep) || strings.HasPrefix(absPath, saveRootReal+sep)
 	if !inSave {
 		_, _ = fmt.Fprintf(stderr, "open: 注意: %s は保存先 (%s/<id>/<id>.json) の外にあります。開いた後も、元の JSON を保存先に置いてください (URL はブラウザの履歴にしか残らない)\n", absPath, saveRoot)
 	}
@@ -531,7 +539,7 @@ func Run(args []string, stdout, stderr io.Writer, d Deps) int {
 		return 0
 	}
 
-	absPath, err := resolveInputPath(opts.JSONPath, d)
+	absPath, err := ResolveInputPath(opts.JSONPath, d.Getenv)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "open: %s\n", err.Error())
 		return 1
@@ -581,7 +589,7 @@ func Run(args []string, stdout, stderr io.Writer, d Deps) int {
 	}
 
 	if !hasEditor {
-		_, _ = fmt.Fprintf(stderr, `open: 注意: %s のトップに editor がありません。先頭に "editor": {"name": "pJPD", "url": "https://github.com/pollenjp/pjpd", "license": "MIT"} を足してください (%s の「editor」)`+"\n", absPath, d.JSONFormatDoc())
+		_, _ = fmt.Fprintf(stderr, "open: 注意: %s\n", MissingEditorNote(absPath, d.JSONFormatDoc()))
 	}
 	checkSaveRoot(absPath, d, stderr)
 
