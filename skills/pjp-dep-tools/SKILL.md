@@ -3,7 +3,7 @@ name: pjp-dep-tools
 description: >-
   repo や script が手元に無い外部ツール (node・python・go・pnpm などのランタイムと CLI・共有ライブラリ・フォント・Chromium) を要求するとき、mise・nix flake・
   system のどれで用意するかを選ぶ・書くときに読む。`pip install`・`npm install -g`・`apt install`・`brew install` を打ちたくなったとき、
-  mise.toml・mise.lock・flake.nix・devShell を書く・直すとき、CI や Windows で道具を入れる形を決めるとき、flake の道具に CVE が出た・mise へ移すか決めるとき、
+  mise.toml・mise.lock・flake.nix・devShell を書く・直すとき、CI (nix-installer-action・magic-nix-cache-action のテレメトリ遮断など) や Windows で道具を入れる形を決めるとき、flake の道具に CVE が出た・mise へ移すか決めるとき、
   `nix flake update` で flake.lock を上げるとき (release-age.nix の例外・CI の lock-age が落ちたときも)、devShell に `.env` を読ませるとき、/nix/store に repo の
   写しがたまるときに使う
 metadata:
@@ -142,10 +142,8 @@ nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- update nix
 `/nix/store` へ写してから評価する。** 写すのは git で追っているファイル（commit していない変更も）で、作業ツリーが
 変わるたびに別の写しになる。テストや script を流し直すうちに repo の写しがたまり、大きい repo ではディスクが一杯になる。
 
-Determinate Nix の lazy-trees（Determinate の既定）と upstream の Nix 2.35 以降は、評価の前に写さず、derivation が
-参照した分だけを写す。source を参照しない道具だけの devShell なら、素のパスで読んでも写らない。ただし derivation に
-`self` を入れる・`nix flake archive` を打つ（nix-direnv の `use flake` は devShell を作り直すたびに打ち、最新の写しを
-GC root にする）と、どの nix でも repo 全体が写る。
+Determinate Nix の lazy-trees と upstream の Nix 2.35 以降は評価前に写さないが、`self` の参照や
+`nix flake archive`（nix-direnv の `use flake` が再構築ごとに打つ）ではどの nix でも repo 全体が写る。
 
 道具だけの devShell は、どの nix でも、`flake.nix` と `flake.lock` だけのディレクトリ（例: `<repo>/nix/`）に置き、
 `path:` と絶対パスで読む（script からは下の「script から devShell へ入り直す」。direnv なら `use flake path:./nix`）。
@@ -250,19 +248,9 @@ nix run "${FLA}" -- check     # 今の flake.lock を検査 (CI 用)
 `nix flake update` し、`flake.lock` を戻すので、git の repo の中の flake でも repo は写らない
 （相対パスの input（`path:./x` など）を持つ flake だけは、その場で update する）。
 
-`update` は lock を書いたあと、その lock で実際に入る閉包のスキャン
-（`closure-scan`、OSV / GHSA / NVD 照合）を自動で差し込む。whitelist
-（`<flake>/vulnxscan-whitelist.csv`）が無いうちは表示だけで落ちないが、
-**表に目を通してからツールを実行する**こと（そのための差し込み。初回の lock で
-特に効く）。`--no-scan` で飛ばせる。理由と whitelist の作り方は
-`references/lock-age.md`。スキャンは flake を評価するので、flake だけのディレクトリ
-（下にディレクトリを持たない）は `path:` で読む（ほかは素のパスで読み、git の repo の中なら
-Nix 2.34 までの nix などで repo が写る）。
-
-スキャナ（sbomnix）は、その flake の pin から組む。pin で組めなければ（nixpkgs で
-sbomnix の依存が壊れた時期）、`flake-lock-age` を配る dotfiles の pin、その flake の `flake.lock` の git の
-履歴にある前の pin の順に退いて照らし、警告を出す（どれも遅延を守った pin。findings
-の判定は変わらない）。前の pin の sbomnix を PATH に置く回り道は要らない。
+`update` は lock を書いたあと、入る閉包のスキャン（`closure-scan`、OSV / GHSA / NVD 照合）を自動で差し込む。
+whitelist（`<flake>/vulnxscan-whitelist.csv`）が無いうちは表示だけで落ちないが、**表に目を通してからツールを実行する**こと
+（`--no-scan` で飛ばせる。スキャナ sbomnix の退避順や whitelist の作り方は `references/lock-age.md`）。
 
 対象は root の直下 input **すべて**。1 つでも先端に張り付いていれば意味がない。
 input ごとに測り方が変わる（nixpkgs はチャンネル公開時刻、その他の GitHub input は
@@ -274,6 +262,9 @@ commit 時刻）が、それは script 側が `flake.lock` を読んで判断す
 
 ```yaml
 - uses: DeterminateSystems/nix-installer-action@<pin>
+  env:
+    OTEL_SDK_DISABLED: "true"
+    INPUT_DIAGNOSTIC-ENDPOINT: ""
 - run: nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- check
 ```
 
@@ -303,17 +294,10 @@ nix run "${FLA}" -- update   # nixpkgs を date までの公開から選び直�
 git add release-age.nix flake.lock
 ```
 
-- 書けるのは `minimumReleaseAgeDays` (普段の日数) と `exceptions.all` だけ。`fromNixpkgs`・
-  `fromUpstream` は道具を配る dotfiles の home 専用の欄で、書くと止まる
-- `date` は `"YYYY-MM-DD"` (その日 Asia/Tokyo の終わりまで) か、時差を書いた timestamp
-  (`"2026-10-23T18:20:00+09:00"`・`"…Z"`。その時刻まで)。`resolve`・`update` の
-  `公開 … JST (… UTC)` の行から、JST の日付か、時刻に `+09:00` を付けて写す
-- 時差の無い timestamp・今より先・暦に無い日付・空の `reason`・知らない欄は止まる
-- 消し時は `date` + 猶予の日数のあと。`update`・`check` の出力に `何もしない (… 消してよい)`
-  と出たら PR で消す
-- 直したいのが flake に置いた単体のランタイム・CLI（node・pnpm など）なら、例外で nixpkgs ごと新しくする前に、その道具を
-  mise へ移す（上の「既存の flake から mise へ移す」）。例外は閉包の全部を動かし、直しが nixpkgs の channel に入るまでは
-  書いても効かない
+- 書けるのは `minimumReleaseAgeDays` と `exceptions.all` だけ（`date` は `"YYYY-MM-DD"` か時差つき timestamp。
+  `resolve`・`update` の `公開 … JST` の行から写す）。消し時は `date` + 猶予の日数のあと（`消してよい` と出たら PR で消す）
+- 直したいのが flake に置いた単体のランタイム・CLI（node・pnpm など）なら、例外で nixpkgs ごと新しくする前に mise へ移す
+  （上の「既存の flake から mise へ移す」）
 
 根拠・新規リポジトリへの入れ方・例外の細部・効かない範囲 → `references/lock-age.md`
 
@@ -380,7 +364,29 @@ error: access to absolute path '/nix/store/...' is forbidden in pure evaluation 
 いつも付けてよい）。skill に flake を持たせる場合の置き場と形は、この skill を配る
 [pollenjp/agent-skills](https://github.com/pollenjp/agent-skills) の `CONTRIBUTING.md` の「skill に flake を持たせる」を参照。
 
+## CI の Nix Action
+
+GitHub Actions で `DeterminateSystems/nix-installer-action`・`DeterminateSystems/magic-nix-cache-action` を使うときは、
+2 系統の外部テレメトリ (OTLP と診断バッチ) を止めるため、どちらの step にも **step レベルの `env:`** を付ける。
+
+```yaml
+- uses: DeterminateSystems/nix-installer-action@<sha> # vNN
+  env:
+    OTEL_SDK_DISABLED: "true"
+    INPUT_DIAGNOSTIC-ENDPOINT: ""
+```
+
+- `with: { diagnostic-endpoint: "" }` は GitHub Actions Runner が `action.yml` の `default: "-"` で上書きするため効かない
+  (ハイフン表記の `INPUT_DIAGNOSTIC-ENDPOINT: ""` を `env:` に書く)
+- `magic-nix-cache-action` 導入時は上の `env:` に加えて `with: { use-flakehub: false }` を指定し、`id-token: write` を足さずに
+  `permissions: contents: read` を保つ。GitHub-hosted で `cache.nixos.org` に無い重いビルドが毎回走る repo 向け
+  (軽量 `devShell` / `lock-age` や self-hosted runner 主体の repo には不要)
+- 2 系統の仕組み・設定例・導入判断基準の細部 → `references/ci.md`
+
 ## その他
+
+CI の DeterminateSystems 系 Nix Action（2 系統テレメトリ遮断の仕組み・`with:` の罠・`magic-nix-cache-action` の
+設定と判断基準）→ `references/ci.md`
 
 mise の細部（script の雛形・trust・版の上げ方・CI（mise + 極小の nix）・flake から移す手順・Windows・
 flake との使い分け）→ `references/mise.md`
