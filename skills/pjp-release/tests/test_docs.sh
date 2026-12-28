@@ -80,6 +80,7 @@ expect "${release}/references/github.md" "\`pjp mq\` で順番を取る" "${rele
 expect "${release}/references/github.md" "release 専用ワーカー" "${release}/SKILL.md" "「release 専用ワーカー」"
 expect "${merge}/references/github.md" "\`pjp mq\` に積む" "${merge}/SKILL.md" "「\`pjp mq\` に積む」"
 expect "${merge}/references/github.md" "\`pjp mq\` の状態表示・操作・ミラーリング" "${merge}/SKILL.md" "「\`pjp mq\` の状態表示・操作・ミラーリング」"
+expect "${merge}/references/github.md" "merge の後の事後チェックを監視する" "${merge}/SKILL.md" "「merge の後の事後チェックを監視する」"
 
 for choice in まとめて出す 単独で今すぐ出す 今回はしない; do
   has "${release}/SKILL.md" "${choice}"
