@@ -19,7 +19,7 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:plantuml` | PlantUML で図を描き、SVG / PNG に書き出す (Nix が要る) |
 | `/pjp:diagram-diff-anim` | PlantUML・Graphviz (DOT)・draw.io の図の変更を、before-after のアニメ (GIF とシークバー付きの HTML) にし、素の書き出しと並べて確かめる (Nix が要る) |
 | `/pjp:diagram-motion` | HTML の図に、雛形から動きを付ける (線に沿って流れる点・変わった所の点滅・タブと自動再生で案を切り替える・箱の詳細のポップアップ)。README に置く動く SVG も作る |
-| `/pjp:diagram-pjpd` | 構成図を JSON で書き、ブラウザのエディタ pJPD (pollenJP Diagram) で開いてマウスで組み替えてもらい、貼ってもらった変更点から次の構成を相談する。クラウドのアカウントやネットワークを入れ子の境界で、IAM の権限と policy も描け、各社の配布ページから落とした公式のクラウドのアイコンも埋められる。SVG / PNG にも書き出し、before と after は同じ箱が同じ画素に重なる |
+| `/pjp:diagram-pjpd` | 構成図を JSON で書き、エディタ pJPD (pollenJP Diagram) の Windows のデスクトップアプリかブラウザで開いてマウスで組み替えてもらい、貼ってもらった変更点や、アプリの窓から送られた文をもとに次の構成を相談する。クラウドのアカウントやネットワークを入れ子の境界で、IAM の権限と policy も描け、各社の配布ページから落とした公式のクラウドのアイコンも埋められる。SVG / PNG にも書き出し、before と after は同じ箱が同じ画素に重なる |
 | `/pjp:cc-page` | 長い答え・比較・調べた結果を、ローカルの web ビューア cc-pages のページに書き出し、ターミナルには短い要点とリンクだけを残す (`cc-pages` が要る) |
 | `/pjp:cc-pages-tracker` | 外部のタスク管理が無い環境で、会話の進捗・決定事項・調査結果・設計メモ・関連リンク (PR・issue・セッション) を `cc-pages` に残して管理する (`cc-pages` が要る) |
 | `/pjp:dep-tools` | repo や script が要る道具を用意する。ランタイム・CLI は mise (`mise.toml` に版を固定し `mise.lock` を置く) で、mise で用意できないもの (Chromium・フォントなど) だけを極小の Nix flake で用意し、`flake.lock` を公開から 7 日の猶予つきで上げる。CI の例と、既存の flake のランタイムを mise へ移す決め方も持つ |
@@ -83,6 +83,10 @@ claude plugin install pjp@pollenjp-agent-skills
   エディタ [pJPD](https://github.com/pollenjp/pjpd) (GitHub Pages) を開く。控えの `recover_from_chrome` ツールも同じ形で
   動かす。SVG / PNG の書き出しとオフラインの 1 ファイルの HTML は、pJPD の clone の Go ツール (`go tool export`・
   `go tool build`) を使う
+- **pJPD のデスクトップアプリ** (0.3.0 以降。[Releases](https://github.com/pollenjp/pjpd/releases) から入れる)
+  (Windows の `diagram-pjpd`): あれば、同梱の `launch` ツールが、ブラウザの代わりにアプリで図を開く。Claude Code・
+  Antigravity・Codex CLI が [herdr](https://herdr.dev) か [Orca](https://orca.dev) の端末で動いていれば、アプリの
+  「agent に送る」に書いた文が、その端末に打ち込まれる。ほかの端末では文がコピーされるので、会話に貼る
 - **GitHub CLI** (`gh`) (`gh-repo-create`・`gh-pr-create`・`merge-pr`・`release`)
 - **GitLab CLI** (`glab`) (`merge-pr` で GitLab の MR を merge するとき)
 - **Go** (1.24 以降。標準ライブラリだけ) と **git** (`ref-review-builder`): repo に入れる hook と印の検査が使う。`go` が
