@@ -24,7 +24,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # 外部テレメトリ (OTLP・診断バッチ) を遮断する (with の空文字は action.yml の default で上書きされるため env で渡す)
       - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+        env:
+          OTEL_SDK_DISABLED: "true"
+          INPUT_DIAGNOSTIC-ENDPOINT: ""
 
       - name: mise (Go・静的解析ツール)
         env:
@@ -47,7 +51,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # 外部テレメトリ (OTLP・診断バッチ) を遮断する (with の空文字は action.yml の default で上書きされるため env で渡す)
       - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+        env:
+          OTEL_SDK_DISABLED: "true"
+          INPUT_DIAGNOSTIC-ENDPOINT: ""
 
       - name: d3js-export.sh・d3js-vendor.sh
         run: ./skills/pjp-d3js/tests/run.sh
@@ -63,7 +71,11 @@ jobs:
         with:
           persist-credentials: false
 
+      # 外部テレメトリ (OTLP・診断バッチ) を遮断する (with の空文字は action.yml の default で上書きされるため env で渡す)
       - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+        env:
+          OTEL_SDK_DISABLED: "true"
+          INPUT_DIAGNOSTIC-ENDPOINT: ""
 
       - name: test.mjs・anim-one.sh
         run: ./skills/pjp-diagram-diff-anim/tests/run.sh
