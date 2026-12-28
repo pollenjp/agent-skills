@@ -95,8 +95,14 @@ master の履歴そのもの（ブランチは Hydra を通った commit へ早�
      steps:
        - uses: actions/checkout@<pin>
        - uses: DeterminateSystems/nix-installer-action@<pin>
+         env:
+           OTEL_SDK_DISABLED: "true"
+           INPUT_DIAGNOSTIC-ENDPOINT: ""
        - run: nix run 'github:pollenjp/dotfiles?dir=nix#flake-lock-age' -- check
    ```
+
+   `DeterminateSystems/nix-installer-action` の step レベル `env:` は 2 系統の外部テレメトリを遮断するための設定
+   （理由と `with:` の罠は `references/ci.md` の「2 系統のテレメトリを遮断する」）。
 
 4. `flake.lock` を commit する
 
