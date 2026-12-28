@@ -160,6 +160,9 @@ jobs:
           persist-credentials: false
 
       - uses: DeterminateSystems/nix-installer-action@ef8a148080ab6020fd15196c2084a2eea5ff2d25 # v22
+        env:
+          OTEL_SDK_DISABLED: "true"
+          INPUT_DIAGNOSTIC-ENDPOINT: ""
 
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
@@ -175,6 +178,8 @@ jobs:
 - `mise.lock` に CI の OS の分 (`linux-x64` など) を入れておく (`--locked` は lock に無い道具を落とす)
 - 極小の flake の `flake.lock` の番人 (`flake-lock-age check`) は別の job に置く
   (`references/lock-age.md` の「新しいリポジトリへ入れる」)。mise の道具の版は、`mise.lock` と猶予の設定が守る
+- `DeterminateSystems/nix-installer-action` の `env:` は 2 系統テレメトリ遮断。理由と `magic-nix-cache-action` の扱いは
+  `references/ci.md`
 
 ### mise の無い runner
 
@@ -210,7 +215,8 @@ jobs:
 - nixpkgs の mise は nixpkgs の遅れに乗るが、mise は道具を入れる役だけで、道具の版は `mise.lock` が決める
 - NixOS の runner で mise の prebuilt (動的リンクの binary) を動かすには、nix-ld が要る (上の「node を mise で入れる」)
 - GitHub の runner と self-hosted の runner の両方で回す job は、`DeterminateSystems/nix-installer-action` の step に
-  `if: runner.environment == 'github-hosted'` を付け、どちらでも mise だけの devShell から mise を起こす
+  `if: runner.environment == 'github-hosted'` とテレメトリ遮断の `env:` (`OTEL_SDK_DISABLED: "true"`・
+  `INPUT_DIAGNOSTIC-ENDPOINT: ""`。`references/ci.md` の「2 系統のテレメトリを遮断する」) を付け、どちらでも mise だけの devShell から mise を起こす
 
 ## flake から移す
 
