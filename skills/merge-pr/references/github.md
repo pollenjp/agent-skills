@@ -140,3 +140,45 @@ gh pr view <PR> --repo <R> --json state,mergedAt,mergeCommit,headRefName --jq '{
 
 `state` が `MERGED` なら済み。queue・auto-merge で `OPEN` のままなら、merged になるまで間をおいて読み直すか、待っていると
 伝える。head の branch が消えたかは `gh api repos/<R>/branches/<headRefName>` (消えていれば 404)。
+
+### merge の後の事後チェックを監視する
+
+PR 時は軽量チェックのみとし、重い CI を既定の branch (`<base>`) への `push` トリガーで事後実行する repo で行う。PR で全チェック済み、
+または `push` の事後チェックが無い repo では不要。
+
+1. **起動を確認する**: merge commit の SHA (`<merge_sha>`。上の `mergeCommit.oid` か `pjp mq wait` の出力) に対して `push` の
+   workflow が走っているかを見る (merge 直後は登録まで数秒〜十数秒かかることがある)
+
+   ```sh
+   gh run list --repo <R> --commit <merge_sha> --event push --json databaseId,workflowName,status,conclusion,url
+   gh api repos/<R>/commits/<merge_sha>/check-runs --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'
+   ```
+
+2. **完了まで裏で監視する**: 事後チェックの対象 workflow が走っている間は、担当会話が裏で完了まで見届ける (複数 workflow が
+   あれば、対象をすべて監視する)
+
+   ```sh
+   gh run watch <run_id> --repo <R> --interval 30
+   ```
+
+3. **`cancel-in-progress: true` で `cancelled` になったとき**: 後続 PR の連続 merge で `<merge_sha>` の run が `cancelled` に
+   なった場合は、完了とも失敗ともみなさない。同じ workflow の既定の branch (`<base>`) の最新 `push` run (`<head_sha>`) を引き、
+   その `<head_sha>` が `<merge_sha>` を包含していることを確かめたうえで、その最新 run の完了まで見届ける (さらに `cancelled` に
+   なったら同じ手順で追従する)
+
+   ```sh
+   gh run list --repo <R> --branch <base> --event push --limit 10 --json databaseId,workflowName,headSha,status,conclusion,url
+   gh api repos/<R>/compare/<merge_sha>...<head_sha> --jq .status   # ahead または identical なら包含している
+   ```
+
+4. **失敗したとき**: `failure`・`timed_out` 等で落ちたら、落ちた job とログを確認する
+
+   ```sh
+   gh run view <run_id> --repo <R> --log-failed
+   ```
+
+   - 連続 merge で複数 PR が束ねられた run が落ちた場合は、失敗箇所と commit 履歴から原因 commit を切り分ける
+   - 自分の変更が原因 (または関連) なら、即座に修正 PR または revert PR を出して復旧する。既定の branch への無断 force push や
+     管理者権限のバイパス (`--admin`) はしない
+   - 自分の変更と無関係な他 PR 起因と特定できたら、原因と根拠を添えて報告する
+   - 同じ repo で進行中・待機中の release があれば、緑に戻るまで止める

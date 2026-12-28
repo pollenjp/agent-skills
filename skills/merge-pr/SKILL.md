@@ -123,14 +123,24 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
 
 1. merged になったかを読み直して確かめる (merge queue・auto-merge なら、merged になるまで待つか、待っていると伝える)
 2. 報告する: 対象 (URL)・方式・merge の commit (短い SHA)・head の branch を消したか (repo の設定で消えたかも)
-3. **release まで進めるかを聞く**: skill の一覧に `pjp:release` があれば、merge した PR・MR の repo ごとに、その skill の
+3. **既定の branch の事後チェックを監視する (該当する repo だけ)**:
+   - 重い CI を PR から `push` トリガー (既定の branch への merge 後) の事後チェックへ分離している repo では、担当会話が
+     merge commit に対する事後チェックの完了まで裏で監視する (手順とコマンドは `references/github.md` の
+     「merge の後の事後チェックを監視する」。GitLab は既定の branch の pipeline を見る)
+   - **`cancel-in-progress: true` 対策**: 後続 PR の連続 merge で自分の merge commit の run が `cancelled` になった場合は、
+     完了とも失敗ともみなさず、自分の merge commit を包含する後続の最新 run の完了まで見届ける
+   - **落ちたとき**: 落ちた job とログを確認し (複数 PR が束ねられていれば原因 commit を切り分け)、自分の変更が原因なら即座に
+     修正 PR または revert PR で対応する (既定の branch への無断 force push や管理者権限のバイパスはしない)。同じ repo で進行中・
+     待機中の release があれば止める
+   - PR で全チェック済み、または `push` の事後チェックが無い repo では監視不要
+4. **release まで進めるかを聞く**: skill の一覧に `pjp:release` があれば、merge した PR・MR の repo ごとに、その skill の
    「1. release の要る repo か」で見分ける。要る repo と見分けがつかない repo なら、同じ skill の「3. merge の後に聞く」の形で、
    release まで進めるかを聞く
    - merge の承認とは別の問いにする。この skill を打ったこと (merge の承認) は release の承認にならない
    - ハブの会話では、問いはハブの決まり (skill の一覧にある方のハブの skill の、問いの出し方) で出す
    - 答えが「まとめて出す」「単独で今すぐ出す」なら、`pjp:release` の「1 本ずつ出す」へ進む。「今回はしない」なら何もしない。
      release の要らない repo では聞かない
-4. 続きは、この会話が従っている決まりに渡す。手順はここに写さないので、その skill・文書の節を読む
+5. 続きは、この会話が従っている決まりに渡す。手順はここに写さないので、その skill・文書の節を読む
    - ハブの会話: skill の一覧にある方の、merge の後の流れ。`pjp-hc-hub` の「3. repo の中を変えるとき (集約)」と、
      `pjp-hc-child` の `references/common.md` の「片付け」(子の報告の「merge の後にすること」を済ませてから片付ける)。
      Orca のハブは `pjp-orca-hub` の `references/children.md` の「5. 終わったら」
