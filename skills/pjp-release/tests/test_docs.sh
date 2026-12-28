@@ -9,6 +9,8 @@
 #
 #   - 互いの節を見出しの字で指している所: 指す先に見出しとしてあり、指す側に、その字が今も書いてある (指すのをやめたら、この試験から外す)
 #   - release の問いの選択肢の名前: pjp-release の「3. merge の後に聞く」と、答えを受ける pjp-merge-pr の「6. merge の後」で同じ
+#   - `pjp mq` が、自分で進めるよう返す文の頭: どちらの references/github.md でも同じ字 (dotfiles の `pjp mq` が出す字。`escalated` のうち、
+#     止まらずに進めてよいのはこの字で始まるものだけなので、違う字にすると、返された会話が止まるか、止まるはずの release を進める)
 #   - 進行中の release を見るコマンド: どちらの references/github.md でも同じ字で、絞り込みの jq が、open の PR と、merge から 1 時間
 #     以内の PR だけを出す (ほかの会話の release を見落とすと、merge が割り込む)。jq に二重引用符を使わない (Windows PowerShell 5.1 が、
 #     外のコマンドに渡す引数の中の二重引用符を落とす)
@@ -78,6 +80,13 @@ done
 expect "${merge}/references/gitlab.md" "${in_flight}" "${merge}/SKILL.md" "「${in_flight}」"
 expect "${release}/references/github.md" "\`pjp mq\` で順番を取る" "${release}/SKILL.md" "「\`pjp mq\` で順番を取る」"
 expect "${release}/references/github.md" "release 専用ワーカー" "${release}/SKILL.md" "「release 専用ワーカー」"
+by_hand="自分で進めるよう返ったとき"
+for referrer in "${release}/SKILL.md" "${release}/references/github.md" "${merge}/references/github.md"; do
+  expect "${release}/references/github.md" "${by_hand}" "${referrer}" "「${by_hand}」"
+done
+for skill in "${release}" "${merge}"; do
+  has "${skill}/references/github.md" "「この会話で自分で merge・release を進める」で始まる"
+done
 expect "${merge}/references/github.md" "\`pjp mq\` に積む" "${merge}/SKILL.md" "「\`pjp mq\` に積む」"
 expect "${merge}/references/github.md" "\`pjp mq\` の状態表示・操作・ミラーリング" "${merge}/SKILL.md" "「\`pjp mq\` の状態表示・操作・ミラーリング」"
 expect "${merge}/references/github.md" "merge の後の事後チェックを監視する" "${merge}/SKILL.md" "「merge の後の事後チェックを監視する」"
