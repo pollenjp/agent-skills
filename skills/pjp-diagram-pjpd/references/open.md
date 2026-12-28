@@ -100,4 +100,4 @@ URL を組んでリンクとして渡す (README・PR・会話)。
 ## テスト
 
 この skill を置いた repo の root で `CGO_ENABLED=0 go -C skills/pjp-diagram-pjpd/scripts test ./...` を打つと、
-`open_test.go`・`internal/open`・`internal/recover` の単体テストが流れる (URL の組み立て・上限で `#file=` に替わる・`--print`・画面の無いマシン・偽の `xdg-open` と `xclip`・`--step` の `&step=N` と範囲の外・WSL 委譲・Windows コマンド解決・CRLF 入力)。Windows 上で実行すると `AssocQueryStringW` の実機テストも流れる。
+`open_test.go`・`internal/open`・`internal/launch`・`internal/recover` の単体テストが流れる (URL の組み立て・上限で `#file=` に替わる・`--print`・画面の無いマシン・偽の `xdg-open` と `xclip`・`--step` の `&step=N` と範囲の外・WSL 委譲・Windows コマンド解決・CRLF 入力・`tool launch` の送り先の決め方と橋の守り)。Windows 上で実行すると `AssocQueryStringW` の実機テストと、`tool launch` と橋を本物のプロセスの親子で通す試験 (端末の道具・agent・アプリは偽物) も流れる。
