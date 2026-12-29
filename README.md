@@ -26,13 +26,14 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:dep-release-age` | Use only package versions published at least 7 days ago when adding or updating dependencies |
 | `/pjp:gh-repo-create` | Turn on two pull request settings and require GitHub Actions to be pinned to a full-length commit SHA right after creating a GitHub repository |
 | `/pjp:gh-pr-create` | Assign the default user (`PJP_PR_ASSIGNEE`, or yourself via `@me` when unset) to the pull requests you create with `gh` |
-| `/pjp:merge-pr` | Type it to have a GitHub pull request or a GitLab merge request merged, after checking CI, conflicts and required reviews. In a repository that makes releases, it then asks separately whether to go on to a release. Replies stay in the language of the conversation (only runs when you type it) |
-| `/pjp:release` | Make a release after a merge (version, changelog, tag, GitHub Release) the way the repository does it, checking the commit to tag, tag protection, the release workflow's permissions and secrets and the dependencies' release age before publishing, and the assets and their SHA-256 after |
+| `/pjp:merge-pr` | Type it to have a GitHub pull request or a GitLab merge request merged, after checking CI, conflicts and required reviews. In a repository that makes releases, you can also say whether to release; if you do not, it asks once after the merge. Replies stay in the language of the conversation (only runs when you type it) |
+| `/pjp:release` | Ask whether to merge a pull request and whether to release it in one question, then make the release after the merge (version, changelog, tag, GitHub Release) the way the repository does it, checking the commit to tag, tag protection, the release workflow's permissions and secrets and the dependencies' release age before publishing, and the assets and their SHA-256 after |
 | `/pjp:repo-multi-agent` | Prepare a repository for Claude Code, Antigravity and Codex CLI (AGENTS.md, skills, rules, hooks) |
 | `/pjp:ref-review-builder` | Add a review skill to a repository that checks callers and string-coupled code before a pull request (AGENTS.md rules, a hook before `gh pr create`, an optional `LINT.IfChange`-style check) |
 
 Claude also loads a skill by itself when the task matches its description, so you rarely type these names. `merge-pr` is the
-exception: it runs only when you type `/pjp:merge-pr` (optionally followed by the pull request's URL or number).
+exception: it runs only when you type `/pjp:merge-pr` (optionally followed by the pull request's URL or number, and whether
+to release).
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.ja.md:skills) -->
 <!-- pjp-agent-skills-ref-review.LINT.IfChange(install) -->

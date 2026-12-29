@@ -36,7 +36,9 @@ pjp mq submit release <R> --mode train --requires <PR>[,<PR>…] --max-level min
 pjp mq wait <R> --mine      # 積んだときに出た id で待つなら --id <intent_id>
 ```
 
-- `--mode` は、「まとめて出す」なら `train`、「単独で今すぐ出す」なら `now`。`--requires` は、この会話が出したい PR の番号
+- 積むのは、`--requires` の PR が merge されてから (1 回の答えで merge と release の両方を承認されたときも)。先に積むと、merge できなかった
+  ときに release の要求だけが残り、後で誰かがその PR を merge したときに出てしまう
+- `--mode` は、まとめて出すなら `train`、単独で出すなら `now`。`--requires` は、この会話が出したい PR の番号
   (決まっていなければ、前の版より後に merge された PR のうち、いちばん新しいもの)
 - `--max-level` は、承認された上限 (`patch`・`minor`)。最初の release・major・pre-release は、`--mode now` にして `--max-level` を省く。
   `--via` に承認の届いた道を書ける (`pjp mq submit --help`)
@@ -117,6 +119,7 @@ repo の `.pjp/mq.toml` の `[release].strategy` に応じて、`pjp mq` は条�
 - **`pjp.role=mq-worker` として呼ばれた子会話側の振る舞い**:
   - 最新の既定の branch から版上げ branch を切り、ローカルの `git log` と repo のリリース手順を読んで `max_level` 以下の次版を決め、`bump_pr_patterns` に一致するファイルだけを編集して版上げ PR を作成・push し、CI が通ることを確認して完了報告を出して止まる
   - 版上げ PR の merge・tag 作成と push・GitHub Release 作成・再帰的な `pjp mq submit`・自己修正 PR 作成・`bump_pr_patterns` 外の編集はしない (以降の merge・tag・通知は `pjp mq` が自動で引き取る)
+  - `max_level` 超過 (特に major) や判断不能のときは、PR を作らずに理由を報告して止まる
 
 ## 進行中の release を見る (SKILL.md の「1 本ずつ出す」)
 
@@ -151,6 +154,7 @@ git cat-file -t <prev>                                          # tag なら ann
 ```
 
 - `generate-notes` は Release を作らずに、GitHub が作る notes (入る PR の一覧) を返す。問いと版の案に使う
+- merge の前に聞くとき (3.) は、これから merge する PR がどちらの一覧にもまだ出ないので、足して数える
 - monorepo で tag が package ごとなら、`git describe --match '<pkg>@*'` のように形で絞る
 
 ## 版上げ PR を作る・作り直す (SKILL.md の 4.)

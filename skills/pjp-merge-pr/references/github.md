@@ -88,7 +88,7 @@ pjp mq wait <R> --id <積んだときに出た intent_id>
 | `0` | 道具が merge した | 出力の merge commit を控え、SKILL.md の 6. へ |
 | `31` (`merge-turn`) | 順番 (merge の札) だけを受け取った。merge はこの会話がする | 状態を読み直して SKILL.md の 4. で決め直す (進行中の release も見る)。通れば下の「merge する」を打って札を返し、6. へ。通らなければ札を返して止める。release が進行中なら札を返し、tag が出てから積み直す |
 | `20` (`needs-fix`) | 衝突・必須の check の失敗 | merge せず、わけを出して止める (直すのは、その PR を持つ会話) |
-| `21` (`stale-approval`) | 積んだ後に push があり、head が変わった | 増えた差分を見て、merge してよいかをユーザーに聞き直す。よければ新しい head で積み直す |
+| `21` (`stale-approval`) | 積んだ後に push があり、head が変わった | 増えた差分を見て、merge してよいかをユーザーに聞き直す (SKILL.md の 4. の、止めるときの聞き方)。よければ新しい head で積み直す |
 | `23` (`escalated`) で、わけの次の行が「この会話で自分で merge・release を進める」で始まる | この merge でなく、この会話が前に積んだ release の返事 (`wait` は `--id` を付けても、この会話宛ての知らせなら出す) | release を、`pjp-release` の `references/github.md` の「自分で進めるよう返ったとき」のとおりに進める。merge は、結果の知らせが一緒に出ていなければ積まれたままなので、札を返した後に `wait` を打ち直す |
 | `22` (`blocked`)・ほかの `23` (`escalated`)・`24` (`expired`・`canceled`・`withdrawn`) | 進められない・人の判断が要る・期限切れか取り消し | わけを出して止める |
 | `124` (`timeout`) | まだ順番が来ない | `pjp mq status <R>` の状況を出して止める (積んだものは残っていて、後で merge されることがあると伝える)。続けるなら `wait` を打ち直し、やめるなら `pjp mq cancel` で取り消す |
