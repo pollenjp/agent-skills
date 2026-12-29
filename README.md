@@ -19,7 +19,7 @@ pollenjp's agent skills (`pjp-*`) for Claude Code, Antigravity and Codex CLI. In
 | `/pjp:plantuml` | Draw diagrams with PlantUML, and export them to SVG / PNG (needs Nix) |
 | `/pjp:diagram-diff-anim` | Turn a change to a PlantUML, Graphviz (DOT) or draw.io diagram into a before-after animation (a GIF and an HTML page with a seek bar), and check it side by side with the plain export (needs Nix) |
 | `/pjp:diagram-motion` | Add motion to HTML diagrams (dots flowing along lines, flashing what changed, switching options with tabs and autoplay, details in a popup) from templates, and make animated SVGs for READMEs |
-| `/pjp:diagram-pjpd` | Write an architecture diagram as JSON and open it in the editor pJPD (pollenJP Diagram), in its desktop app on Windows or in the browser, for you to rearrange with the mouse, then plan the next design from the changes you paste back or the messages you send from the app's window. It also draws cloud accounts and networks as nested boundaries and IAM permissions and policies, can embed the official cloud icons downloaded from the vendors' pages, and exports SVG / PNG, with before and after images that line up |
+| `/pjp:diagram-pjpd` | Write an architecture diagram as JSON for you to rearrange with the mouse in the editor pJPD (pollenJP Diagram), then plan the next design from the changes you paste back or the messages you send from the window of its desktop app. On Windows, the diagram opens in the app. Where the app cannot open it, you get the JSON file and a command that opens it in your browser. It also draws cloud accounts and networks as nested boundaries and IAM permissions and policies, can embed the official cloud icons downloaded from the vendors' pages, and exports SVG / PNG, with before and after images that line up |
 | `/pjp:cc-page` | Write long answers, comparisons and findings as pages of the local web viewer cc-pages, leaving a short summary and the link in the terminal (needs `cc-pages`) |
 | `/pjp:cc-pages-tracker` | Track conversation status, decisions, investigation notes, design memos and related links (PRs, issues, sessions) in `cc-pages` when no external task tracker is configured (needs `cc-pages`) |
 | `/pjp:dep-tools` | Provide the tools a repository or a script needs: runtimes and CLIs with mise (exact versions in `mise.toml`, `mise.lock`), and only what mise cannot provide (Chromium, fonts) with a minimal Nix flake whose `flake.lock` is updated with a minimum release age. Includes a CI example and when to move runtimes out of an existing flake |
@@ -79,16 +79,18 @@ Then run `/reload-plugins` in a running session, or start a new one. On Claude C
   `cc-page` skill for the same job: install only one of them
 - **A headless Chrome or Chromium** (and Node.js 22 or later for its check script) for `diagram-motion` to check the pages
   it makes, if you have them. The templates themselves need nothing
-- **A web browser** and **Go** (1.24 or later, standard library only) for `diagram-pjpd`: its bundled
-  `open` tool (`go -C <skill>/scripts tool open`, on Linux, macOS, WSL and Windows) checks the diagram's JSON and
-  opens the public editor [pJPD](https://github.com/pollenjp/pjpd) (GitHub Pages) with the diagram loaded, and the
-  fallback `recover_from_chrome` tool runs the same way. SVG / PNG exports and offline single-file HTML builds use
-  the Go tools (`go tool export`, `go tool build`) in a clone of pJPD
+- **A web browser** and **Go** (1.24 or later, standard library only) for `diagram-pjpd`: the agent hands you the
+  diagram's JSON file and a command to run, the bundled `open` tool (`go -C <skill>/scripts tool open`, on Linux, macOS,
+  WSL and Windows). It opens the public editor [pJPD](https://github.com/pollenjp/pjpd) (GitHub Pages) in your browser
+  with the diagram loaded. The agent runs it itself only when you ask it to, or to show you one step of the diagram. The
+  fallback `recover_from_chrome` tool runs the same way. SVG / PNG exports, which the agent also uses to check a diagram
+  before handing it to you, and offline single-file HTML builds use the Go tools (`go tool export`, `go tool build`) in a
+  clone of pJPD. The exports need Chrome, Chromium or Edge
 - **The pJPD desktop app** (0.3.0 or later, from its [releases](https://github.com/pollenjp/pjpd/releases)) for
-  `diagram-pjpd` on Windows, if you have it: the bundled `launch` tool opens the diagram in the app instead of the browser.
-  When Claude Code, Antigravity or Codex CLI runs in a terminal of [herdr](https://herdr.dev) or [Orca](https://orca.dev),
-  the app's **Send to agent** box types your message into that terminal. Elsewhere the box copies the message for you to
-  paste
+  `diagram-pjpd` on Windows, if you have it: the agent opens the diagram in the app with the bundled `launch` tool,
+  instead of handing you the command. When Claude Code, Antigravity or Codex CLI runs in a terminal of
+  [herdr](https://herdr.dev) or [Orca](https://orca.dev), the app's **Send to agent** box types your message into that
+  terminal. Elsewhere the box copies the message for you to paste
 - **GitHub CLI** (`gh`) for `gh-repo-create`, `gh-pr-create`, `merge-pr` and `release`
 - **GitLab CLI** (`glab`) for `merge-pr` on GitLab merge requests
 - **Go** (1.24 or later, standard library only) and **git** for `ref-review-builder`: the hook and the check it adds to a
