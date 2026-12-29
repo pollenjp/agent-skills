@@ -1,9 +1,9 @@
 ---
 name: release
 description: >-
-  repo の release (版を決める・CHANGELOG・tag・GitHub の Release・成果物の公開) を進めるときに読む。「release して」「tag を打って」「版を上げて出して」と
-  頼まれたとき、版を上げる PR を作る前、PR・MR を merge した後に release まで進めると決まったとき、pjp:merge-pr の merge の後に、release の要る
-  repo か (release まで進めるかを聞くか) を見分けるときに使う
+  repo の release (版を決める・CHANGELOG・tag・GitHub の Release・成果物の公開) を進めるときと、PR・MR を merge してよいかをユーザーに聞く前
+  (release の要る repo かで聞き方が変わる) に読む。「release して」「tag を打って」「版を上げて出して」と頼まれたとき、版を上げる PR を作る前、
+  PR・MR を merge した後に release まで進めると決まったとき、pjp:merge-pr の merge の後に release するかを聞くか見分けるときも
 metadata:
   pjp-pack: repo hc
 ---
@@ -37,7 +37,7 @@ GitHub のコマンドは `${CLAUDE_SKILL_DIR}/references/github.md` にある�
 
 - 上の 3 つのどれかがある、または Release がある → **release の要る repo**
 - 版の形の tag だけ・CHANGELOG と版のファイルだけ → **見分けがつかない**。聞く (3. の問いに、そう添える)
-- どれも無い → **release の要らない repo**。聞かない (ユーザーが頼めば 2. から進める)
+- どれも無い → **release の要らない repo**。release のことは聞かない (ユーザーが頼めば 2. から進める)
 
 ## 2. 型
 
@@ -52,32 +52,53 @@ repo の文書が手順を決めていれば、それに従う (この表より�
 | tag だけ | Release も workflow も無く、tag だけを打ってきた | tag の push |
 | 手元から公開する | 文書が手元の `npm publish`・`cargo publish` などを書く | 公開のコマンド (6. の「手元から公開する型」) |
 
-## 3. merge の後に聞く
+## 3. merge と release を 1 つの問いで聞く
 
-`pjp:merge-pr` の「6. merge の後」から来たとき (merge した repo が 1. で release の要る repo か、見分けがつかない repo)。
-repo ごとに 1 つ問いを出す。
+release の要る repo (見分けがつかない repo も) の PR・MR を merge してよいか聞くときは、release するかも同じ問いで聞き、1 回の答えで
+両方を決める。答えの字だけで何を承認したかが読めるよう、merge に進む選択肢には、どれにも merge と release の両方を書く。
 
-- **merge の承認とは別の問いにする。** merge の問いの選択肢に「merge して release も」を並べない。merge を頼んだことは
-  release の承認にならない
-- 問いに書くもの: repo・型 (2.)・前の版 (最新の Release か tag)・次の版の見込みとわけ (4.)・入る変更 (前の版からの PR の数と題。
-  多ければ頭の数件)。版上げ PR (4.) を作る repo なら、その merge もこの承認に含むと書く。見分けがつかない repo なら、そう書く
-- 選択肢 (版を変えたいならユーザーが書く):
+- 先に調べて、問い (ハブの panel の段の札で聞くなら、返答の文) に書く: repo・型 (2.)・前の版 (最新の Release か tag)・次の版の見込みと
+  わけ (4.)・入る変更 (前の版からの PR と、これから merge する PR の数と題。多ければ頭の数件)。版上げ PR (4.) を作る repo なら、その
+  merge も承認に含むと書く。見分けがつかない repo なら、そう書く
+- 選択肢 (版を変えたいならユーザーが書く。`<PR の id>` は `widget#12` の形):
 
-  | 選択肢 | すること | ハブの会話で使う answer |
+  | 選択肢 | 答えの字 (ハブの会話の answer) | すること |
   | --- | --- | --- |
-  | まとめて出す | 同じ repo のほかの release の要求と 1 回にまとめる。版は見込みで、minor まで上がってよい | `<PR の id> release -> まとめて出す` |
-  | 単独で今すぐ出す | merge の直後に、問いに書いた版で切る。tag が出るまで、ほかの merge を待たせる | `<PR の id> release -> 単独で出す` |
-  | 今回はしない | 何もしない (次の merge でまた聞く) | `<PR の id> release -> しない` |
+  | `merge + まとめて release` | `<PR の id> -> merge して release はまとめて出す` | merge し、同じ repo のほかの release とまとめて 1 回で出す。版は見込みで、minor まで上がってよい |
+  | `merge + 単独で release` | `<PR の id> -> merge して release は単独で出す` | merge し、ほかを待たずに、この PR までで今すぐ 1 回、問いに書いた版で出す。tag が出るまで、ほかの merge を待たせる |
+  | `merge だけ` | `<PR の id> -> merge だけして release はしない` | merge し、release は次の版に溜める (次の merge でまた聞く) |
+  | `まだ merge しない` | `<PR の id> -> まだ merge しない` | どちらもしない (並べないのは、ハブの panel の段の札で聞くときだけ。札は押さなければ済む) |
 
-- 推奨は、repo の文書が決めていればそれ。無ければ、入る変更に使う人に届くもの (機能・修正・依存の更新) があれば「まとめて出す」、
-  文書・CI・試験だけなら「今回はしない」。まとめるのは minor までなので、最初の release・major を上げる・pre-release のときは、
-  「まとめて出す」を並べず、「単独で今すぐ出す」をその位置に置く
-- 前の形の答え「する」(`<PR の id> release -> する`) は、「まとめて出す」として受ける
+- 推すものを先頭に置く。repo の文書が決めていればそれ。無ければ、入る変更に使う人に届くもの (機能・修正・依存の更新) があれば
+  「まとめて」、文書・CI・試験だけなら「merge だけ」。まとめるのは minor までなので、最初の release・major を上げる・pre-release の
+  ときは、「まとめて」を並べず、「単独で」をその位置に置く
+- PR が 2 本以上なら、同じ repo のものは id を `・` で並べて (`widget#12・widget#14`) 1 つの問いにし、違う repo は repo ごとに問いを
+  分ける
+- merge できなければ release もしない。組の一部だけ merge できたら、止まったわけと一緒に、できた分を release するかも聞く
 - ハブの会話 (子の agent に repo の作業を任せる会話) では、問いはハブの決まり (skill の一覧にある `pjp-hc-hub` などの、問いの
   出し方) で出す
 
-出すと決まったら「1 本ずつ出す」へ。ユーザーが自分から release を頼んだときは、この問いを飛ばし (「単独で」「今すぐ」と言われて
-いなければ「まとめて出す」)、版が決まっていなければ 4. の版だけを聞く。
+### merge だけを先に頼まれたとき
+
+release するかを言わずに merge を頼まれたら (「merge して」・対象だけの `pjp:merge-pr` など。上の問いにそう返ったときも)、merge は承認済み
+なので問い直さず、merge の後に (`pjp:merge-pr` の「6. merge の後」)、release するかだけを 1 回聞く。merge を頼んだことは release の承認に
+ならず、答えが無ければ release しない。問いに書くもの・意味・推し方は上と同じで、選択肢はこの 3 つ:
+
+| 選択肢 | 答えの字 (ハブの会話の answer) |
+| --- | --- |
+| まとめて出す | `<PR の id> release -> まとめて出す` |
+| 単独で今すぐ出す | `<PR の id> release -> 単独で出す` |
+| 今回はしない | `<PR の id> release -> しない` |
+
+前の形の答え `<PR の id> release -> する` は、「まとめて出す」として受ける。
+
+### 答えの後
+
+merge は `pjp:merge-pr` の「4. merge の前の確かめ」と同じ確かめをしてから打ち、出す答えなら、merge が済んでから「1 本ずつ出す」へ進む。
+release のことは聞き直さない (6. の「承認の範囲」に書いたときを除く)。
+
+ユーザーが自分から release を頼んだときは、問いを飛ばす (「単独で」「今すぐ」と言われていなければ「まとめて出す」)。聞くのは、4. の決まりで
+版を決めてもらうときだけ。
 
 ## 1 本ずつ出す
 
@@ -101,15 +122,9 @@ bot の release PR (release-please・changesets) は、開いたままが普通�
 
 ### release 専用ワーカー (`pjp.role=mq-worker`) として呼ばれたとき
 
-`strategy = "bump-pr"` で `[release.worker]` が有効な repo では、版上げ PR が未作成のときに `pjp mq` が可視 space 付きで専用ワーカー
-(`pjp.role=mq-worker`) を自動起動する。この立場で呼ばれた会話は、次の範囲で止まる (起動条件と安全制約の細部は
-`${CLAUDE_SKILL_DIR}/references/github.md` の「release 専用ワーカー」):
-
-- **やること**: 最新の既定の branch から版上げ branch を切り、`git log` と repo の手順を読んで `max_level` 以下の次版を決め、
-  許可された `bump_pr_patterns` に一致するファイルだけを編集して版上げ PR を作成・push し、CI が通ることを確認して完了報告を出して終了する
-- **やらないこと**: 版上げ PR の merge・tag 作成と push・GitHub Release 作成・再帰的な `pjp mq submit`・自己修正 PR 作成・
-  `bump_pr_patterns` 外の編集。以降の merge・tag・通知は `pjp mq` が自動で引き取る。`max_level` 超過 (特に major) や判断不能時は
-  PR を作らず理由を報告して終了する
+`pjp mq` に自動で起こされた会話。許可されたファイルだけを直した版上げ PR を作り、CI が通ったら完了報告を出して終わる。その PR の
+merge・tag・Release の作成・`pjp mq submit` はしない (`pjp mq` が引き取る)。`max_level` を超える・判断できないときは、PR を作らずに
+わけを報告して終わる。細部は、依頼文と `${CLAUDE_SKILL_DIR}/references/github.md` の「release 専用ワーカー」。
 
 ## 4. 版を決める
 
@@ -157,7 +172,7 @@ bot の release PR (release-please・changesets) は、開いたままが普通�
   「<repo> の <短い SHA> に tag v1.4.0 を打って push します (release.yml が Release と成果物を作る)」
 - **承認の範囲**: 3. で release を承認された (か、ユーザーが自分から頼んだ) なら、版上げ PR の merge (4. の条件のとおり)・tag の
   push・bot の release PR の merge・workflow の起動・Release の作成・下書きの公開 (7. の確かめが通ったもの) まで、聞き直さずに
-  進めてよい。聞き直すのは、版が承認を超えた (「まとめて出す」は minor を超えた・「単独で今すぐ出す」は問いで示した版から変わった)・
+  進めてよい。聞き直すのは、版が承認を超えた (「まとめて」は minor を超えた・「単独で」は問いで示した版から変わった)・
   5. か 7. で引っかかった・手元から公開する型・repo の文書が確認を求めるとき
 - bot の release PR の merge は、`pjp:merge-pr` の「4. merge の前の確かめ」と同じ確かめをしてから打つ (CI・衝突・必須のレビュー。
   中身が版と CHANGELOG だけか)

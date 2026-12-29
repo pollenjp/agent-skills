@@ -1,9 +1,9 @@
 ---
 name: merge-pr
 description: >-
-  GitHub の PR・GitLab の MR を merge してほしいときに、ユーザーが slash command で打つ (引数に PR・MR の URL や番号を
-  渡せる)。draft・CI・衝突・必須のレビューを確かめてから gh・glab で merge し、release の要る repo なら release まで
-  進めるかを別の問いで聞き、merge の後の流れへ渡す。返答は呼んだ会話の言語のまま書く。
+  GitHub の PR・GitLab の MR を merge してほしいときに、ユーザーが slash command で打つ (引数に PR・MR の URL や番号と、
+  release するかを渡せる)。draft・CI・衝突・必須のレビューを確かめてから gh・glab で merge し、merge の後の流れへ渡す
+  (release の要る repo で、release するかがまだ決まっていなければ、そこで 1 回聞く)。返答は呼んだ会話の言語のまま書く。
   ユーザーが打ったときだけ動き、自分では呼ばない
 disable-model-invocation: true
 metadata:
@@ -15,7 +15,7 @@ metadata:
 
 ユーザーが PR (GitHub)・MR (GitLab) の merge を頼むときに打つ skill。打ったこと自体を、その対象の merge の承認として
 扱い、確認を取らずに進める。merge について聞くのは、対象が決まらないとき (2.) と、確かめで止まったとき (4.) だけ。
-merge の後に、release まで進めるかを別の問いで聞くことがある (6.)。
+release の要る repo で、release するかがまだ決まっていなければ、merge の後に 1 回だけ聞く (6.)。
 
 ## 1. 返答の言語
 
@@ -50,6 +50,17 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
 
 候補が 2 つ以上で絞れない・1 つも無いときは、merge せずに候補 (番号・題・URL) を並べて聞く。
 
+### release するかの答え
+
+引数に添えた字か、merge してよいかを聞いた問いの答えに、release のことがあれば、それを答えとして受ける (merge の後に聞き直さない)。
+
+| 届いた字 | release |
+| --- | --- |
+| `<PR の id> -> merge して release はまとめて出す`・「release まで」「release も」 | まとめて出す |
+| `<PR の id> -> merge して release は単独で出す`・「単独で release」「今すぐ release」 | 単独で今すぐ出す |
+| `<PR の id> -> merge だけして release はしない`・「merge だけ」「release はしない」 | 今回はしない |
+| release のことが無い (対象だけ・「merge して」) | まだ決まっていない (6. で聞く) |
+
 ## 3. GitHub か GitLab か
 
 - URL ならホストで決める。番号だけなら cwd の origin の URL のホストで決める
@@ -63,8 +74,9 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
 
 ## 4. merge の前の確かめ
 
-対象ごとに PR・MR の状態を読み、次の表で決める。止めるときは merge せず、わけ (落ちた check の名前と URL・衝突・足りない
-レビュー) を出して聞く。
+対象ごとに PR・MR の状態を読み、次の表で決める。止めるときは merge も release もせず、わけ (落ちた check の名前と URL・衝突・足りない
+レビュー) を出して聞く。release の要る repo なら、merge に進む選択肢に、release するかも書く
+(`pjp:release` の「3. merge と release を 1 つの問いで聞く」)。
 
 | 状態 | すること |
 | --- | --- |
@@ -133,13 +145,13 @@ merge の後に、release まで進めるかを別の問いで聞くことがあ
      修正 PR または revert PR で対応する (既定の branch への無断 force push や管理者権限のバイパスはしない)。同じ repo で進行中・
      待機中の release があれば止める
    - PR で全チェック済み、または `push` の事後チェックが無い repo では監視不要
-4. **release まで進めるかを聞く**: skill の一覧に `pjp:release` があれば、merge した PR・MR の repo ごとに、その skill の
-   「1. release の要る repo か」で見分ける。要る repo と見分けがつかない repo なら、同じ skill の「3. merge の後に聞く」の形で、
-   release まで進めるかを聞く
-   - merge の承認とは別の問いにする。この skill を打ったこと (merge の承認) は release の承認にならない
+4. **release する**: skill の一覧に `pjp:release` があれば、merge した PR・MR の repo ごとに、release するかを決めて進める
+   - 2. の「release するかの答え」で決まっていれば、それに従い、聞き直さない
+   - まだ決まっていなければ、`pjp:release` の「1. release の要る repo か」で見分け、要る repo と見分けがつかない repo なら、同じ skill の
+     「merge だけを先に頼まれたとき」の形で、release するかだけを 1 回聞く。この skill を打ったこと (merge の承認) は release の承認に
+     ならないので、答えが無ければ release しない。release の要らない repo では聞かない
    - ハブの会話では、問いはハブの決まり (skill の一覧にある方のハブの skill の、問いの出し方) で出す
-   - 答えが「まとめて出す」「単独で今すぐ出す」なら、`pjp:release` の「1 本ずつ出す」へ進む。「今回はしない」なら何もしない。
-     release の要らない repo では聞かない
+   - 「まとめて出す」「単独で今すぐ出す」なら、`pjp:release` の「1 本ずつ出す」へ進む。「今回はしない」なら何もしない
 5. 続きは、この会話が従っている決まりに渡す。手順はここに写さないので、その skill・文書の節を読む
    - ハブの会話: skill の一覧にある方の、merge の後の流れ。`pjp-hc-hub` の「3. repo の中を変えるとき (集約)」と、
      `pjp-hc-child` の `references/common.md` の「片付け」(子の報告の「merge の後にすること」を済ませてから片付ける)。
