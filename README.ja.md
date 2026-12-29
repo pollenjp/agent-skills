@@ -26,13 +26,13 @@ pollenjp の agent skill (`pjp-*`)。Claude Code・Antigravity・Codex CLI 向�
 | `/pjp:dep-release-age` | 依存を足す・上げるときに、公開から 7 日以上たった版だけを使う |
 | `/pjp:gh-repo-create` | GitHub に repo を作った直後に、PR の設定 2 つと GitHub Actions で action のフル長 commit SHA 固定を必須にする設定を on にする |
 | `/pjp:gh-pr-create` | `gh` で作った PR の Assignees に既定のユーザー (環境変数 `PJP_PR_ASSIGNEE`、未設定なら自分 `@me`) を付ける |
-| `/pjp:merge-pr` | GitHub の PR・GitLab の MR を、CI・衝突・必須のレビューを確かめてから merge してもらうときに打つ。release の要る repo なら、merge の後に release まで進めるかを別に聞く。返答は会話の言語のまま (打ったときだけ動く) |
-| `/pjp:release` | merge の後の release (版・CHANGELOG・tag・GitHub の Release) を repo の形に合わせて進め、出す前に tag を打つ commit・tag の保護・workflow の権限と secret・依存の猶予を、出した後に成果物と sha256 を確かめる |
+| `/pjp:merge-pr` | GitHub の PR・GitLab の MR を、CI・衝突・必須のレビューを確かめてから merge してもらうときに打つ。release の要る repo なら、release するかも一緒に書ける (書かなければ、merge の後に 1 回だけ聞く)。返答は会話の言語のまま (打ったときだけ動く) |
+| `/pjp:release` | PR を merge してよいかと release するかを 1 つの問いで聞き、merge の後の release (版・CHANGELOG・tag・GitHub の Release) を repo の形に合わせて進め、出す前に tag を打つ commit・tag の保護・workflow の権限と secret・依存の猶予を、出した後に成果物と sha256 を確かめる |
 | `/pjp:repo-multi-agent` | repo を Claude Code・Antigravity・Codex CLI の 3 つで使える形に整える (AGENTS.md・skill・rule・hook) |
 | `/pjp:ref-review-builder` | repo に、PR の前に参照元と文字で結ばれた所を確かめる review の skill を作る (AGENTS.md の決まり・`gh pr create` の前の hook・LINT.IfChange 型の印の検査) |
 
 Claude は、作業が description に合えば自分で skill を読むので、名前を打つことはあまり無い。`merge-pr` だけは例外で、
-`/pjp:merge-pr` と打ったときだけ動く (後ろに PR の URL や番号を付けられる)。
+`/pjp:merge-pr` と打ったときだけ動く (後ろに PR の URL や番号と、release するかを付けられる)。
 
 <!-- pjp-agent-skills-ref-review.LINT.ThenChange(README.md:skills) -->
 <!-- pjp-agent-skills-ref-review.LINT.IfChange(install) -->

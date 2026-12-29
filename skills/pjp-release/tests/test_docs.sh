@@ -8,7 +8,13 @@
 # ## 確かめること
 #
 #   - 互いの節を見出しの字で指している所: 指す先に見出しとしてあり、指す側に、その字が今も書いてある (指すのをやめたら、この試験から外す)
-#   - release の問いの選択肢の名前: pjp-release の「3. merge の後に聞く」と、答えを受ける pjp-merge-pr の「6. merge の後」で同じ
+#   - merge と release を 1 つの問いで聞くときの選択肢 (label と answer の組): pjp-release の「3. merge と release を 1 つの問いで聞く」の表と、
+#     答えを受ける pjp-merge-pr で同じ。ハブの会話では answer の字がそのまま届くので、違う字にすると、承認を受けた会話が読み違える
+#   - その表の answer: どれも「merge」と「release」の両方を書いている (答えの字だけで、何を承認したかが読めるように。どちらもしない
+#     「まだ merge しない」だけを除く)
+#   - ほかの skill の文書がこの label・answer を書くとき (ハブの panel の例など) も、その表のとおりの字
+#   - merge だけを先に頼まれたときの問いの選択肢: pjp-release の「merge だけを先に頼まれたとき」の表と、そこへ送る pjp-merge-pr の
+#     「6. merge の後」で同じ
 #   - `pjp mq` が、自分で進めるよう返す文の頭: どちらの references/github.md でも同じ字 (dotfiles の `pjp mq` が出す字。`escalated` のうち、
 #     止まらずに進めてよいのはこの字で始まるものだけなので、違う字にすると、返された会話が止まるか、止まるはずの release を進める)
 #   - 進行中の release を見るコマンド: どちらの references/github.md でも同じ字で、絞り込みの jq が、open の PR と、merge から 1 時間
@@ -46,7 +52,7 @@ expect() {
       found=1
     fi
   done < <(sed -n 's/^#\{1,6\} //p' "${target}")
-  if ((! found)); then
+  if ((found == 0)); then
     fail "${target#"${skills_dir}"/} に見出し「${heading}」が無い"
   fi
   has "${referrer}" "${ref_text}"
@@ -62,8 +68,24 @@ first_block() {
   ' "$1"
 }
 
+# <ファイル> <見出しの字> の節 (次の見出しまで) の表の行。1 行に「<1 列目>|<2 列目>」(前後の空白と backquote は外す。表の頭と罫は除く)
+table_rows() {
+  awk -v heading="$2" '
+    /^#+ / { title = $0; sub(/^#+ /, "", title); in_section = (title == heading); next }
+    in_section && /^ *\|/ {
+      if (split($0, cell, "|") < 4) next
+      for (i = 2; i <= 3; i++) gsub(/^[ `]+|[ `]+$/, "", cell[i])
+      if (cell[2] ~ /^-+$/ || cell[2] == "選択肢") next
+      print cell[2] "|" cell[3]
+    }
+  ' "$1"
+}
+
 expect "${release}/SKILL.md" "1. release の要る repo か" "${merge}/SKILL.md" "「1. release の要る repo か」"
-expect "${release}/SKILL.md" "3. merge の後に聞く" "${merge}/SKILL.md" "「3. merge の後に聞く」"
+one_question="3. merge と release を 1 つの問いで聞く"
+expect "${release}/SKILL.md" "${one_question}" "${merge}/SKILL.md" "「${one_question}」"
+merge_first="merge だけを先に頼まれたとき"
+expect "${release}/SKILL.md" "${merge_first}" "${merge}/SKILL.md" "「${merge_first}」"
 expect "${release}/SKILL.md" "1 本ずつ出す" "${merge}/SKILL.md" "「1 本ずつ出す」"
 
 expect "${merge}/SKILL.md" "1. 返答の言語" "${release}/SKILL.md" "\`pjp-merge-pr\` の 1."
@@ -91,10 +113,48 @@ expect "${merge}/references/github.md" "\`pjp mq\` に積む" "${merge}/SKILL.md
 expect "${merge}/references/github.md" "\`pjp mq\` の状態表示・操作・ミラーリング" "${merge}/SKILL.md" "「\`pjp mq\` の状態表示・操作・ミラーリング」"
 expect "${merge}/references/github.md" "merge の後の事後チェックを監視する" "${merge}/SKILL.md" "「merge の後の事後チェックを監視する」"
 
-for choice in まとめて出す 単独で今すぐ出す 今回はしない; do
-  has "${release}/SKILL.md" "${choice}"
-  has "${merge}/SKILL.md" "${choice}"
-done
+# 選択肢の label と answer。dotfiles の pjp-hc-hub (panel の段と問い) も同じ字を書くので、ここを変えるなら向こうも直す
+not_yet="<PR の id> -> まだ merge しない"
+want="merge + まとめて release|<PR の id> -> merge して release はまとめて出す
+merge + 単独で release|<PR の id> -> merge して release は単独で出す
+merge だけ|<PR の id> -> merge だけして release はしない
+まだ merge しない|${not_yet}"
+got=$(table_rows "${release}/SKILL.md" "${one_question}")
+if [[ ${got} != "${want}" ]]; then
+  fail "pjp-release の「${one_question}」の選択肢が違う:"$'\n'"${got:-(表が無い)}"
+fi
+while IFS='|' read -r label answer; do
+  if [[ ${answer} == "${not_yet}" ]]; then
+    continue
+  fi
+  has "${merge}/SKILL.md" "\`${answer}\`"
+  if [[ ${answer} != *merge*release* ]]; then
+    fail "選択肢「${label}」の answer「${answer}」だけでは、merge と release の両方を承認したかが読めない"
+  fi
+done <<<"${got:-${want}}"
+
+# <拡張正規表現> に当たる字を skills の文書から全部引き、表 (want) の <列> に無い字があれば落とす。字の終わりは「"」「`」「|」
+stray() {
+  local pattern=$1 column=$2 text
+  while IFS= read -r text; do
+    if ! cut -d '|' -f "${column}" <<<"${want}" | sed 's/^<PR の id> //' | grep -xF -- "${text}" >/dev/null; then
+      fail "表に無い字「${text}」を書いている: $(grep -rlF --include='*.md' -- "${text}" "${skills_dir}" | sed "s|^${skills_dir}/||" | paste -s -d ' ' -)"
+    fi
+  done < <(grep -rhoE --include='*.md' -- "${pattern}" "${skills_dir}" | sort -u)
+}
+stray 'merge \+ [^"`|]* release' 1
+stray '-> merge (して|だけして) release は[^"`|]*' 2
+
+want="まとめて出す|<PR の id> release -> まとめて出す
+単独で今すぐ出す|<PR の id> release -> 単独で出す
+今回はしない|<PR の id> release -> しない"
+got=$(table_rows "${release}/SKILL.md" "${merge_first}")
+if [[ ${got} != "${want}" ]]; then
+  fail "pjp-release の「${merge_first}」の選択肢が違う:"$'\n'"${got:-(表が無い)}"
+fi
+while IFS='|' read -r label _; do
+  has "${merge}/SKILL.md" "${label}"
+done <<<"${want}"
 
 block=$(first_block "${release}/references/github.md" "${in_flight}")
 if [[ ${block} != *"gh pr list"*"--jq '"* ]]; then
