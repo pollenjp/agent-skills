@@ -1,5 +1,6 @@
 // 構成図 JSON を pJPD のデスクトップアプリで開き、窓の「agent に送る」を、打った agent の端末 (herdr・Orca) に結ぶ CLI (Windows だけ)。
-// 待たずに戻る。アプリで開けないときは、わけと tool open のコマンドを出して終了コード 3 で終わる。
+// 待たずに戻る。アプリで開けないときは、ブラウザも開かず、わけと、返答に書くもの
+// (JSON のパスと、ユーザーが打つ tool open のコマンド) を出して終了コード 3 で終わる。
 //
 //	go -C <skill>/scripts tool launch [--app <pjpd-app.exe>] [--skip-version-check] [--new-window] <図>.json
 //

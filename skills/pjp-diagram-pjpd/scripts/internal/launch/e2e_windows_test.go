@@ -488,7 +488,7 @@ func TestTheAppIsTooOldOrEndsAtOnce(t *testing.T) {
 	must(os.WriteFile(old, raw, 0o755))
 	stampVersion(old, 0, 2, 1)
 	out := s.launch("herdr-core", "claude", "HC_TERMINAL_ID=t7", "--app", old, s.file)
-	contains(t, out.Text, "アプリが古い (0.2.1", "tool open")
+	contains(t, out.Text, "アプリが古い (0.2.1", "JSON だけを渡して", "tool open")
 	if out.Code != exitNoApp {
 		t.Errorf("%+v", out)
 	}
