@@ -4,7 +4,7 @@ package launch
 
 import "errors"
 
-// setPlatform は、Windows でない所の口。アプリは Windows だけにあり、launcher はここまで来る前に、ブラウザを案内して終わる。
+// setPlatform は、Windows でない所の口。アプリは Windows だけにあり、launcher はここまで来る前に、JSON だけを渡すよう案内して終わる。
 func setPlatform(d *Deps) {
 	d.AppVersion = func(string) (string, error) { return "", errors.ErrUnsupported }
 	d.Lock = func(string) (func(), error) { return nil, errors.ErrUnsupported }
