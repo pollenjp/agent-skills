@@ -269,7 +269,7 @@ func TestTheOuterAgentOwnsTheTerminal(t *testing.T) {
 	}
 }
 
-func TestGuidesToTheBrowserWhenTheAppCannotBeUsed(t *testing.T) {
+func TestHandsOverOnlyTheJSONWhenTheAppCannotBeUsed(t *testing.T) {
 	for name, c := range map[string]struct {
 		change func(*world)
 		args   []string
@@ -287,9 +287,10 @@ func TestGuidesToTheBrowserWhenTheAppCannotBeUsed(t *testing.T) {
 			c.change(w)
 			_, _, errOut := w.run(append(c.args, w.file)...)
 			w.mustRun(exitNoApp, append(c.args, w.file)...)
-			contains(t, errOut, c.why, `go -C "C:\skill\scripts" tool open "`+w.file+`"`)
-			if lines := strings.Count(errOut, "\n"); lines != 2 {
-				t.Errorf("わけと案内の 2 行のはず: %q", errOut)
+			contains(t, errOut, c.why, "ブラウザも開かず、JSON だけを渡して", "launch: JSON: "+w.file+"\n",
+				`ユーザーがブラウザで開くときに自分で打つコマンド: go -C "C:\skill\scripts" tool open "`+w.file+`"`)
+			if lines := strings.Count(errOut, "\n"); lines != 4 {
+				t.Errorf("わけと案内の 4 行のはず: %q", errOut)
 			}
 			if len(w.started) != 0 {
 				t.Error("窓を起こした")
@@ -468,6 +469,9 @@ func TestRejectsBadInput(t *testing.T) {
 		t.Fatal("窓を起こした")
 	}
 	contains(t, w.mustRun(exitOK, "--", noEditor), "注意: ", `"editor": {"name": "pJPD"`)
+	// アプリで開けず、JSON だけを渡すときも知らせる (ほかに気づく所が無い)
+	delete(w.onPath, "pjpd-app.exe")
+	contains(t, w.mustRun(exitNoApp, noEditor), "注意: ", `"editor": {"name": "pJPD"`)
 }
 
 // 手順は、このプログラムの出す字と終了コードを見て動く。
@@ -481,7 +485,7 @@ func TestTheDocsNameWhatTheProgramUses(t *testing.T) {
 	}
 	skill := read("SKILL.md")
 	contains(t, skill, `/scripts" tool launch "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"`, "`"+textPrefix+"` で始まる", "「送り先:」",
-		fmt.Sprintf("終了コード %d: アプリで開けない", exitNoApp), fmt.Sprintf("終了コード %d: 同じ図の窓が開いていて、この会話には送らない", exitOtherAgent))
+		fmt.Sprintf("終了コード %d: アプリで開けない", exitNoApp), fmt.Sprintf("**JSON だけを渡す (終了コード %d)**", exitNoApp), fmt.Sprintf("終了コード %d: 同じ図の窓が開いていて、この会話には送らない", exitOtherAgent))
 	doc := read("references", "launch.md")
 	for _, option := range regexp.MustCompile(`--[a-z-]+`).FindAllString(Usage(), -1) {
 		contains(t, doc, "`"+option)

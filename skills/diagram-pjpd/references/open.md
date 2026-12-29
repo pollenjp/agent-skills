@@ -56,7 +56,7 @@ URL を組んでリンクとして渡す (README・PR・会話)。
 - エディタの中では「JSON を読む」の窓の「GitHub の URL」の欄 → 「GitHub から開く」(か `Enter`)。誤りのときは URL が欄に残る
 - 取りに行くのは `https://raw.githubusercontent.com/…` だけ (図のデータも cookie も referrer も送らない)。ほかの host・`api.github.com`・gist・`..` を含む
   URL は取りに行く前に断る。token・OAuth は扱わないので、private な repo のファイルは読めない (GitHub は無いファイルと同じ 404 を返し、
-  エディタは「読めるのは public な repo のファイルだけ」と出す)。private な repo の図は、手元のファイルにして `#load=` で開く
+  エディタは「読めるのは public な repo のファイルだけ」と出す)。private な repo の図は、手元のファイルにして SKILL.md の (b) のとおりに渡す
 - push の直後は、raw.githubusercontent.com のキャッシュ (5 分ほど) で前の版が出ることがある。すぐ今の版を見せるなら `<ref>` に commit の SHA を置く
 - 開いた図は `#load=` と同じ扱い: 新しい図として開き、同じ `id` の編集がブラウザに残っていれば帯で「受け取った図で開く」か「前の編集を
   続ける」かを聞く。`&step=N` もそのあとに効く
@@ -84,9 +84,9 @@ URL を組んでリンクとして渡す (README・PR・会話)。
 
 ## 画面の無いマシン (SSH 先など)
 
-- `#load=` に収まれば URL を出して終了コード 0。ユーザーにその URL を渡す
+- `#load=` に収まれば URL を出して終了コード 0。ユーザーにそのマシンの端末で打ってもらえば、出た URL を手元のブラウザで開ける
 - `#file=` が要る大きさなら URL を出さずに終了コード 3。パスはそのマシンのもので、ほかのマシンのブラウザでは選べない。
-  ブラウザの動くマシンへ JSON を写して打ち直す (Windows なら `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\` へ写し、`go -C ${CLAUDE_SKILL_DIR}/scripts tool open` を打つ)
+  ブラウザの動くマシンへ JSON を写して打ち直す (Windows なら `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\` へ写し、SKILL.md の (b) のとおりに渡す)
 
 ## 終了コード
 

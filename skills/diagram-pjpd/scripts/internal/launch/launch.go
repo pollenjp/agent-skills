@@ -44,7 +44,7 @@ const (
 	exitOK         = 0
 	exitFailed     = 1
 	exitUsage      = 2
-	exitNoApp      = 3 // アプリでは開けない。ブラウザ (tool open) で開く
+	exitNoApp      = 3 // アプリでは開けない。図は JSON のまま渡し、ブラウザも開かない
 	exitOtherAgent = 4 // もう開いている窓が、この会話には送らない
 )
 
@@ -250,16 +250,19 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, d Deps) int {
 		warn("JSON として読めないので開きません: %s\n%v", file, err)
 		return exitFailed
 	}
+	if !hasEditor {
+		warn("注意: %s", open.MissingEditorNote(file, open.JSONFormatDoc()))
+	}
 
 	app, version, err := d.findApp(o)
 	if err != nil {
 		warn("pJPD のアプリでは開けません: %v", err)
+		// 読むのは agent。コマンドだけを見て自分で打たないよう、誰が打つものかを同じ行に書く
 		scripts, _ := d.Getwd()
-		warn("ブラウザで開いてください: go -C \"%s\" tool open \"%s\"", scripts, file)
+		warn("ブラウザも開かず、JSON だけを渡してください。SKILL.md の (b) のとおり確かめてから、次の 2 つをユーザーへの返答に書きます")
+		warn("JSON: %s", file)
+		warn("ユーザーがブラウザで開くときに自分で打つコマンド: go -C \"%s\" tool open \"%s\"", scripts, file)
 		return exitNoApp
-	}
-	if !hasEditor {
-		warn("注意: %s", open.MissingEditorNote(file, open.JSONFormatDoc()))
 	}
 
 	home := d.getenv("LOCALAPPDATA")
