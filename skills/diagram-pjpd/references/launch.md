@@ -7,7 +7,7 @@ SKILL.md の (b) から、次のときに読む: 窓の「送る」が断られ�
 ## 引数
 
 ```powershell
-go -C "${CLAUDE_SKILL_DIR}/scripts" tool launch [--app <pjpd-app.exe>] [--skip-version-check] [--new-window] <図>.json
+go -C "${CLAUDE_SKILL_DIR}/scripts" tool launch [--app <pjpd-app.exe>] [--skip-version-check] [--new-window] <図>.pjpd.json
 ```
 
 - アプリは `--app` → 環境変数 `PJPD_APP` → PATH → `%LOCALAPPDATA%\Programs\pJPD\pjpd-app.exe` の順に探す。`--app`・`PJPD_APP` の指すものが無ければ、ほかを探さずに終わる

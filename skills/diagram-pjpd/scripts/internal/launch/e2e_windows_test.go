@@ -212,7 +212,7 @@ func newStage(t *testing.T) *stage {
 		t.Skip("本物のプロセスを起こす")
 	}
 	root := t.TempDir()
-	s := &stage{t: t, dir: filepath.Join(root, "役者 の dir"), file: filepath.Join(root, "日本 語 & (1)", "図 %PATH%.json")}
+	s := &stage{t: t, dir: filepath.Join(root, "役者 の dir"), file: filepath.Join(root, "日本 語 & (1)", "図 %PATH%.pjpd.json")}
 	must(os.MkdirAll(s.dir, 0o755))
 	must(os.MkdirAll(filepath.Dir(s.file), 0o755))
 	must(os.WriteFile(s.file, []byte(sampleDiagram), 0o600))

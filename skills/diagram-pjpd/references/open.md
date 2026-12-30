@@ -47,9 +47,9 @@ URL を組んでリンクとして渡す (README・PR・会話)。
 
   | 形 | 例 |
   | --- | --- |
-  | `<owner>/<repo>/<ref>/<path>` (`#gh=` だけの短い形) | `example/diagrams/main/docs/system.json` |
-  | `https://github.com/<owner>/<repo>/blob/<ref>/<path>` (`/raw/` も) | `https://github.com/example/diagrams/blob/main/docs/system.json` |
-  | `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>` | `https://raw.githubusercontent.com/example/diagrams/main/docs/system.json` |
+  | `<owner>/<repo>/<ref>/<path>` (`#gh=` だけの短い形) | `example/diagrams/main/docs/system.pjpd.json` |
+  | `https://github.com/<owner>/<repo>/blob/<ref>/<path>` (`/raw/` も) | `https://github.com/example/diagrams/blob/main/docs/system.pjpd.json` |
+  | `https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>` | `https://raw.githubusercontent.com/example/diagrams/main/docs/system.pjpd.json` |
 
   URL はそのままでも `encodeURIComponent` してもよい。末尾の `?plain=1`・`#L10` は無視される。短い形では空白などを `%20` のように書く
 - `<ref>` は branch・tag・commit の SHA。`HEAD` は既定の branch、`feature/x` のような `/` を含む branch もそのまま (raw.githubusercontent.com が解く)

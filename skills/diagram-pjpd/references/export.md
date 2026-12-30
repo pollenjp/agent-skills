@@ -12,15 +12,15 @@ PowerShell では `go -C "$OssDir" tool export …`・`go -C "$OssDir" tool buil
 
 ```sh
 # SVG・PNG (2 倍) を書き出す
-go -C "${OSS_DIR}" tool export --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --out <dir> <図>.pjpd.json
 # 配線を整えてから描き、整えた関節を図の JSON に書き戻す (冪等)
-go -C "${OSS_DIR}" tool export --route --write-json --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --route --write-json --out <dir> <図>.pjpd.json
 # before / after を同じ画素に重ねて見比べる (compare.html・compare.gif)
-go -C "${OSS_DIR}" tool export --align --compare --gif --out <dir> before.json after.json
+go -C "${OSS_DIR}" tool export --align --compare --gif --out <dir> before.pjpd.json after.pjpd.json
 # レイヤー flow だけを目立たせ、ほかは薄く
-go -C "${OSS_DIR}" tool export --layers flow --no-base --hidden dim --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --layers flow --no-base --hidden dim --out <dir> <図>.pjpd.json
 # レイヤーを 1 つだけ: そのレイヤーの配置 (layerPos) で描き、隠した物の分の余白を残さない
-go -C "${OSS_DIR}" tool export --layers jobs --hidden hide --route --out <dir> <図>.json
+go -C "${OSS_DIR}" tool export --layers jobs --hidden hide --route --out <dir> <図>.pjpd.json
 ```
 
 ## 2 つの画像書き出し手段
@@ -47,7 +47,7 @@ go -C "${OSS_DIR}" tool export \
   [--out <dir>] [--scale <n>] [--align] [--compare] [--gif] \
   [--layers <id,...>] [--no-base] [--hidden dim|hide] [--route [--write-json]] [--legend|--no-legend] [--lang ja|en] \
   [--browser <path>] [--timeout <sec>] \
-  <図>.json...
+  <図>.pjpd.json...
 ```
 
 | 引数 | 中身 |
@@ -85,7 +85,7 @@ go -C "${OSS_DIR}" tool export \
 ネットワークの無い環境へ 1 ファイルの HTML として渡したいときだけ使う (通常は GitHub Pages 公開サイトで手元 JSON を読み込む)。出力先を省略すると JSON の隣の `<名前>.html` に書き出し、組んだ HTML は OSS repo の `examples/*.pjpd.json` (日英の見本すべて) を内蔵するため見本を選んでもネットに出ない:
 
 ```sh
-go -C "${OSS_DIR}" tool build <図>.json [<出力>.html]
+go -C "${OSS_DIR}" tool build <図>.pjpd.json [<出力>.html]
 ```
 
 詳しくは OSS repo の [`README.ja.md`](https://github.com/pollenjp/pjpd/blob/main/README.ja.md) と [`AGENTS.md`](https://github.com/pollenjp/pjpd/blob/main/AGENTS.md) を参照。

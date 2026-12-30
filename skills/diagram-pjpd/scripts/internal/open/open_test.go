@@ -81,7 +81,7 @@ func writeDefaultDiagram(t *testing.T, tmp string) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(dir, "test-open.json")
+	p := filepath.Join(dir, "test-open.pjpd.json")
 	if err := os.WriteFile(p, sampleDiagramBytes(t, false, true), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -343,7 +343,7 @@ func TestRunPrintAndValidation(t *testing.T) {
 
 	// CRLF + UTF-8 BOM round-trip
 	crlfBytes := append([]byte{0xEF, 0xBB, 0xBF}, bytes.ReplaceAll(wantBytes, []byte("\n"), []byte("\r\n"))...)
-	crlfPath := filepath.Join(tmp, "crlf.json")
+	crlfPath := filepath.Join(tmp, "crlf.pjpd.json")
 	if err := os.WriteFile(crlfPath, crlfBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -379,13 +379,13 @@ func TestRunPrintAndValidation(t *testing.T) {
 
 	// Relative path via PWD fallback (as when run under go -C)
 	dPwd := testDeps("linux", map[string]string{"HOME": tmp, "PWD": tmp})
-	code, out, _ = runWith(dPwd, "--print", "--max-url", "10", filepath.Join("日本 語", "test-open.json"))
+	code, out, _ = runWith(dPwd, "--print", "--max-url", "10", filepath.Join("日本 語", "test-open.pjpd.json"))
 	if code != 0 || strings.TrimSpace(out) != wantFile {
 		t.Fatalf("PWD relative path failed: code=%d out=%q want=%q", code, strings.TrimSpace(out), wantFile)
 	}
 
 	// Invalid JSON, missing file, bad args
-	badJSON := filepath.Join(tmp, "bad.json")
+	badJSON := filepath.Join(tmp, "bad.pjpd.json")
 	for _, body := range []string{"{bad", "", `{"a": 1,}`} {
 		if err := os.WriteFile(badJSON, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -396,7 +396,7 @@ func TestRunPrintAndValidation(t *testing.T) {
 		}
 	}
 
-	code, _, errOut = runWith(d, "--print", filepath.Join(tmp, "none.json"))
+	code, _, errOut = runWith(d, "--print", filepath.Join(tmp, "none.pjpd.json"))
 	if code != 1 || !strings.Contains(errOut, "ありません") {
 		t.Fatalf("missing file: code=%d err=%q", code, errOut)
 	}
@@ -428,7 +428,7 @@ func TestRunSteps(t *testing.T) {
 	tmp := t.TempDir()
 	noStepsPath := writeDefaultDiagram(t, tmp)
 	stepsBytes := sampleDiagramBytes(t, true, true)
-	stepsPath := filepath.Join(tmp, "steps.json")
+	stepsPath := filepath.Join(tmp, "steps.pjpd.json")
 	if err := os.WriteFile(stepsPath, stepsBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +504,7 @@ func TestSaveRootAndEditorWarnings(t *testing.T) {
 	tmp := t.TempDir()
 	outsidePath := writeDefaultDiagram(t, tmp)
 	home := filepath.Join(tmp, "home")
-	savedPath := filepath.Join(home, ".cache", "pjp-diagram-pjpd", "test-open", "test-open.json")
+	savedPath := filepath.Join(home, ".cache", "pjp-diagram-pjpd", "test-open", "test-open.pjpd.json")
 	if err := os.MkdirAll(filepath.Dir(savedPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -518,7 +518,7 @@ func TestSaveRootAndEditorWarnings(t *testing.T) {
 
 	d := testDeps("linux", map[string]string{"HOME": home})
 	code, _, errOut := runWith(d, "--print", outsidePath)
-	if code != 0 || !strings.Contains(errOut, "の外にあります") {
+	if code != 0 || !strings.Contains(errOut, "の外にあります") || !strings.Contains(errOut, "/<id>/<id>.pjpd.json)") {
 		t.Fatalf("expected save-root warning: code=%d err=%s", code, errOut)
 	}
 	code, _, errOut = runWith(d, "--print", savedPath)
@@ -526,8 +526,40 @@ func TestSaveRootAndEditorWarnings(t *testing.T) {
 		t.Fatalf("unexpected save-root warning inside cache: code=%d err=%s", code, errOut)
 	}
 
+	// Legacy .json and .pjpdjson diagrams remain accepted (both inside and outside save root)
+	for _, ext := range []string{".json", ".pjpdjson"} {
+		legacySaved := filepath.Join(home, ".cache", "pjp-diagram-pjpd", "test-open", "legacy"+ext)
+		if err := os.WriteFile(legacySaved, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		code, _, errOut = runWith(d, "--print", legacySaved)
+		if code != 0 || strings.Contains(errOut, "の外にあります") {
+			t.Fatalf("legacy %s inside cache failed: code=%d err=%s", ext, code, errOut)
+		}
+		legacyOutside := filepath.Join(tmp, "legacy-outside"+ext)
+		if err := os.WriteFile(legacyOutside, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		code, _, errOut = runWith(d, "--print", legacyOutside)
+		if code != 0 || !strings.Contains(errOut, "/<id>/<id>.pjpd.json)") {
+			t.Fatalf("legacy %s outside cache failed: code=%d err=%s", ext, code, errOut)
+		}
+	}
+
+	// Windows save-root warning uses <id>.pjpd.json
+	dWinWithLocal := testDeps("windows", map[string]string{"LOCALAPPDATA": filepath.Join(tmp, "win-local")})
+	code, _, errOut = runWith(dWinWithLocal, "--print", outsidePath)
+	if code != 0 || !strings.Contains(errOut, `\<id>\<id>.pjpd.json)`) {
+		t.Fatalf("expected Windows save-root warning: code=%d err=%s", code, errOut)
+	}
+	dWinNoLocal := testDeps("windows", map[string]string{})
+	code, _, errOut = runWith(dWinNoLocal, "--print", outsidePath)
+	if code != 0 || !strings.Contains(errOut, `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.pjpd.json)`) {
+		t.Fatalf("expected Windows fallback save-root warning: code=%d err=%s", code, errOut)
+	}
+
 	// Missing editor warning (object without editor and top-level array)
-	noEditorPath := filepath.Join(tmp, "no-editor.json")
+	noEditorPath := filepath.Join(tmp, "no-editor.pjpd.json")
 	if err := os.WriteFile(noEditorPath, sampleDiagramBytes(t, false, false), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -536,7 +568,7 @@ func TestSaveRootAndEditorWarnings(t *testing.T) {
 		t.Fatalf("expected editor warning: code=%d err=%s", code, errOut)
 	}
 
-	arrPath := filepath.Join(tmp, "arr.json")
+	arrPath := filepath.Join(tmp, "arr.pjpd.json")
 	if err := os.WriteFile(arrPath, []byte("[]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -636,7 +668,7 @@ func TestOpenersUnixAndWindowsAndWSL(t *testing.T) {
 		_, _ = fmt.Fprintln(stdout, "delegated")
 		return 0
 	}
-	stepsPath := filepath.Join(tmp, "steps-wsl.json")
+	stepsPath := filepath.Join(tmp, "steps-wsl.pjpd.json")
 	if err := os.WriteFile(stepsPath, sampleDiagramBytes(t, true, true), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -655,10 +687,10 @@ func TestOpenersUnixAndWindowsAndWSL(t *testing.T) {
 		return "", errors.New("not found")
 	}
 	dWSLPrint.WSLPathWin = func(string) (string, error) {
-		return `\\wsl.localhost\Ubuntu\tmp\test.json`, nil
+		return `\\wsl.localhost\Ubuntu\tmp\test.pjpd.json`, nil
 	}
 	code, out, _ = runWith(dWSLPrint, "--print", "--max-url", "10", jsonPath)
-	wantWSLFile := open.DefaultBaseURL + "?lang=ja#file=" + open.EncodeURIComponent(`\\wsl.localhost\Ubuntu\tmp\test.json`)
+	wantWSLFile := open.DefaultBaseURL + "?lang=ja#file=" + open.EncodeURIComponent(`\\wsl.localhost\Ubuntu\tmp\test.pjpd.json`)
 	if code != 0 || strings.TrimSpace(out) != wantWSLFile {
 		t.Fatalf("wsl print file mismatch: code=%d got=%q want=%q", code, strings.TrimSpace(out), wantWSLFile)
 	}

@@ -128,7 +128,7 @@ func JSONFormatDoc() string {
 
 // Usage は使い方の 1 行を返す。
 func Usage() string {
-	return "go -C <skill>/scripts tool open [--lang ja|en] [--step <N>] [--print] [--base-url <URL>] [--max-url <字数>] <図>.json"
+	return "go -C <skill>/scripts tool open [--lang ja|en] [--step <N>] [--print] [--base-url <URL>] [--max-url <字数>] <図>.pjpd.json"
 }
 
 // ParseArgs は CLI 引数をパース・検証する。
@@ -487,9 +487,9 @@ func checkSaveRoot(absPath string, d Deps, stderr io.Writer) {
 			}
 		}
 		if !inSaveRoot {
-			shown := `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.json`
+			shown := `%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.pjpd.json`
 			if saveRoot != "" {
-				shown = saveRoot + `\<id>\<id>.json`
+				shown = saveRoot + `\<id>\<id>.pjpd.json`
 			}
 			_, _ = fmt.Fprintf(stderr, "open: 注意: %s は保存先 (%s) の外にあります。開いた後も、元の JSON を保存先に置いてください (URL はブラウザの履歴にしか残らない)\n", absPath, shown)
 		}
@@ -505,7 +505,7 @@ func checkSaveRoot(absPath string, d Deps, stderr io.Writer) {
 	sep := string(os.PathSeparator)
 	inSave := strings.HasPrefix(absPath, saveRoot+sep) || strings.HasPrefix(absPath, saveRootReal+sep)
 	if !inSave {
-		_, _ = fmt.Fprintf(stderr, "open: 注意: %s は保存先 (%s/<id>/<id>.json) の外にあります。開いた後も、元の JSON を保存先に置いてください (URL はブラウザの履歴にしか残らない)\n", absPath, saveRoot)
+		_, _ = fmt.Fprintf(stderr, "open: 注意: %s は保存先 (%s/<id>/<id>.pjpd.json) の外にあります。開いた後も、元の JSON を保存先に置いてください (URL はブラウザの履歴にしか残らない)\n", absPath, saveRoot)
 	}
 }
 
