@@ -56,7 +56,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{
 		t:       t,
 		data:    filepath.Join(dir, "local"),
-		file:    filepath.Join(dir, "日本 語", `図.json`),
+		file:    filepath.Join(dir, "日本 語", `図.pjpd.json`),
 		env:     map[string]string{"HC_TERMINAL_ID": "t7", "HC_SESSION": "mine", "HC_SCOPE": "0-1", "PATH": "p"},
 		onPath:  map[string]string{"pjpd-app.exe": filepath.Join(dir, "app", "pjpd-app.exe"), "hc.exe": `C:\tools\hc.exe`, "orca.exe": `C:\tools\orca.exe`},
 		version: minAppVersion,
@@ -450,11 +450,11 @@ func TestKeepsTheBridgesOfOpenWindows(t *testing.T) {
 
 func TestRejectsBadInput(t *testing.T) {
 	w := newWorld(t)
-	broken := filepath.Join(filepath.Dir(w.file), "broken.json")
+	broken := filepath.Join(filepath.Dir(w.file), "broken.pjpd.json")
 	if err := os.WriteFile(broken, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	noEditor := filepath.Join(filepath.Dir(w.file), "no-editor.json")
+	noEditor := filepath.Join(filepath.Dir(w.file), "no-editor.pjpd.json")
 	if err := os.WriteFile(noEditor, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -484,7 +484,7 @@ func TestTheDocsNameWhatTheProgramUses(t *testing.T) {
 		return string(raw)
 	}
 	skill := read("SKILL.md")
-	contains(t, skill, `/scripts" tool launch "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"`, "`"+textPrefix+"` で始まる", "「送り先:」",
+	contains(t, skill, `/scripts" tool launch "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.pjpd.json"`, "`"+textPrefix+"` で始まる", "「送り先:」",
 		fmt.Sprintf("終了コード %d: アプリで開けない", exitNoApp), fmt.Sprintf("**JSON だけを渡す (終了コード %d)**", exitNoApp), fmt.Sprintf("終了コード %d: 同じ図の窓が開いていて、この会話には送らない", exitOtherAgent))
 	doc := read("references", "launch.md")
 	for _, option := range regexp.MustCompile(`--[a-z-]+`).FindAllString(Usage(), -1) {
@@ -520,5 +520,20 @@ func TestTheRecordKeepsTheTargetOnlyToCompare(t *testing.T) {
 	}
 	if fmt.Sprint(agentProcs[0]) != "10@100" {
 		t.Error(agentProcs[0])
+	}
+}
+
+func TestAcceptsAllDiagramExtensions(t *testing.T) {
+	w := newWorld(t)
+	for _, ext := range []string{".pjpd.json", ".json", ".pjpdjson"} {
+		p := filepath.Join(filepath.Dir(w.file), "ext-check"+ext)
+		if err := os.WriteFile(p, []byte(sampleDiagram), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		resolved, err := filepath.EvalSymlinks(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		contains(t, w.mustRun(exitOK, resolved), "開いた: "+resolved)
 	}
 }

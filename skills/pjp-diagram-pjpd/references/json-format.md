@@ -411,7 +411,7 @@ AWS のアカウント › リージョン › VPC › AZ › サブネットの
 ```
 
 - 「画像を出す」と OSS repo の `go tool export` が切り出す範囲。PNG は `round(w × 倍率)` × `round(h × 倍率)` の画素になり、同じ `frame`・同じ倍率なら同じ座標の箱が同じ画素に重なる
-- before / after をそろえるときは `go tool export --align a.json b.json` で両方に共通の `frame` を書き込める
+- before / after をそろえるときは `go tool export --align a.pjpd.json b.pjpd.json` で両方に共通の `frame` を書き込める
 
 ## バリデーションと「JSON を出す」
 

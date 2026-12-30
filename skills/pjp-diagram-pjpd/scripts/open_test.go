@@ -169,7 +169,7 @@ func TestOpenCLIEndToEnd(t *testing.T) {
 	bin := buildOpenBin(t)
 
 	tmp := t.TempDir()
-	jsonPath := filepath.Join(tmp, "日本 語", "diagram.json")
+	jsonPath := filepath.Join(tmp, "日本 語", "diagram.pjpd.json")
 	if err := os.MkdirAll(filepath.Dir(jsonPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func TestOpenCLIUnixFakeOpeners(t *testing.T) {
 	bin := buildOpenBin(t)
 
 	tmp := t.TempDir()
-	jsonPath := filepath.Join(tmp, "日本 語", "diagram.json")
+	jsonPath := filepath.Join(tmp, "日本 語", "diagram.pjpd.json")
 	if err := os.MkdirAll(filepath.Dir(jsonPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
