@@ -171,7 +171,7 @@ type options struct {
 
 // Usage は使い方。
 func Usage() string {
-	return "go -C <skill>/scripts tool launch [--app <pjpd-app.exe>] [--skip-version-check] [--new-window] <図>.json"
+	return "go -C <skill>/scripts tool launch [--app <pjpd-app.exe>] [--skip-version-check] [--new-window] <図>.pjpd.json"
 }
 
 func parseArgs(args []string) (options, error) {

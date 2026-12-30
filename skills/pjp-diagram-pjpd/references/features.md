@@ -8,7 +8,7 @@
 ## JSON の読み込み・保存
 
 - **「JSON を読む」** (ファイル選択・テキスト貼付け) またはキャンバスへの **ドラッグ＆ドロップ** で `.json`・`.pjpd.json`・`.pjpdjson` を読み込む (ブラウザ内完結・サーバー送信なし。案件の図も読み込んでよい)
-  - **「GitHub の URL」** の欄 → **「GitHub から開く」** (か `Enter`): public な GitHub の repo の `.json` を、github.com の blob の URL か raw.githubusercontent.com の URL で開く (新しい図として開く。private な repo は読めない。URL の `#gh=<owner>/<repo>/<ref>/<path>` でも同じ。`open.md` の「#gh=」)
+  - **「GitHub の URL」** の欄 → **「GitHub から開く」** (か `Enter`): public な GitHub の repo の図 JSON (`.pjpd.json`・`.json`) を、github.com の blob の URL か raw.githubusercontent.com の URL で開く (新しい図として開く。private な repo は読めない。URL の `#gh=<owner>/<repo>/<ref>/<path>` でも同じ。`open.md` の「#gh=」)
   - **新しい図として開く**: メタ情報 (`id`・`title`・`source`・`frame`)・カスタム `kinds`・差分基準 (`INITIAL`) も丸ごと切り替える
   - **現在の図を上書き**: 元の図 (`INITIAL`) を維持したまま現在の配置だけを置き換える (`Ctrl+Z` で戻せる)
 - **「JSON を出す」**: 現在の図 (`layout: "keep"`) をコピーまたは `<id>.pjpd.json` としてダウンロード。読み込んだアイコンパックの絵は、「適用中のパックアイコンを JSON に埋め込む」を ON にしたときだけ入る

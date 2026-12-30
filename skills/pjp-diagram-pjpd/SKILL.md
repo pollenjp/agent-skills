@@ -26,7 +26,7 @@ metadata:
 3. **JSON を書く・直す前に `references/json-format.md` を読む** (「並べ方 (`layout`) を選ぶ」・「見本 (雛形)」・欄の形)。次の図では、書く・直す前にこれも読む:
    - クラウドの構成 (AWS・Google Cloud・Azure などのアカウント・VPC・サブネット)・IAM の権限や policy → `references/cloud.md`
    - 公式のアイコン (AWS・Google Cloud・Azure・Kubernetes) を箱や枠に出す → `references/icons.md`
-4. 保存先 **`~/.cache/pjp-diagram-pjpd/<id>/<id>.json`** (Windows は **`%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.json`**) に書く
+4. 保存先 **`~/.cache/pjp-diagram-pjpd/<id>/<id>.pjpd.json`** (Windows は **`%LOCALAPPDATA%\pjp-diagram-pjpd\<id>\<id>.pjpd.json`**) に書く
 
 書くときの要点:
 
@@ -45,12 +45,12 @@ metadata:
 
 ```sh
 # Linux・macOS・WSL (アプリが無いので終了コード 3 になる)
-go -C @SKILL_DIR@/scripts tool launch ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
+go -C @SKILL_DIR@/scripts tool launch ~/.cache/pjp-diagram-pjpd/<id>/<id>.pjpd.json
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / 7)
-go -C "@SKILL_DIR@/scripts" tool launch "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
+go -C "@SKILL_DIR@/scripts" tool launch "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.pjpd.json"
 ```
 
 - 終了コード 0: デスクトップアプリで開いた (待たずに戻る)。窓の右の「agent に送る」で、直しの依頼や質問がこの会話に届き ((e))、図のファイルを直せば窓が自分で読み直す。出力の「送り先:」がこの会話なら「agent に送る」を、「なし」なら「コピー」を会話に貼ることを、ユーザーに伝える
@@ -78,12 +78,12 @@ go -C "@SKILL_DIR@/scripts" tool launch "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>
 
 ```sh
 # Linux・macOS・WSL
-go -C "${OSS_DIR}" tool export --route --write-json --out ~/.cache/pjp-diagram-pjpd/<id>/img ~/.cache/pjp-diagram-pjpd/<id>/<id>.json
+go -C "${OSS_DIR}" tool export --route --write-json --out ~/.cache/pjp-diagram-pjpd/<id>/img ~/.cache/pjp-diagram-pjpd/<id>/<id>.pjpd.json
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / 7)
-go -C "$OssDir" tool export --route --write-json --out "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\img" "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.json"
+go -C "$OssDir" tool export --route --write-json --out "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\img" "$env:LOCALAPPDATA\pjp-diagram-pjpd\<id>\<id>.pjpd.json"
 ```
 
 - 書き戻した JSON は、座標の入った `layout: "keep"` (`tb`・`tree` なら `"direction": "tb"` も) になる。箱を足して並べ直すなら、`layout` を元 (`tree` など) に戻してから足し、もう一度書き戻す
@@ -107,15 +107,15 @@ OSS repo は `ghq get -u https://github.com/pollenjp/pjpd` で取る (打ち直�
 ```sh
 # Linux・macOS・WSL
 OSS_DIR="$(ghq root)/github.com/pollenjp/pjpd"
-go -C "${OSS_DIR}" tool export --out <dir> <図>.json     # SVG・PNG (2 倍)。--route --write-json を足すと、配線を整えてから描き、関節を JSON に書き戻す (無いと、自動配置の図は箱を斜めに結ぶ)
-go -C "${OSS_DIR}" tool build <図>.json [<出力>.html]     # 1 ファイル HTML (出力を省くと JSON の隣の .html)
+go -C "${OSS_DIR}" tool export --out <dir> <図>.pjpd.json     # SVG・PNG (2 倍)。--route --write-json を足すと、配線を整えてから描き、関節を JSON に書き戻す (無いと、自動配置の図は箱を斜めに結ぶ)
+go -C "${OSS_DIR}" tool build <図>.pjpd.json [<出力>.html]     # 1 ファイル HTML (出力を省くと JSON の隣の .html)
 ```
 
 ```powershell
 # Windows (PowerShell 5.1 / 7)
 $OssDir = Join-Path (ghq root) 'github.com\pollenjp\pjpd'
-go -C "$OssDir" tool export --out <dir> <図>.json
-go -C "$OssDir" tool build <図>.json [<出力>.html]
+go -C "$OssDir" tool export --out <dir> <図>.pjpd.json
+go -C "$OssDir" tool build <図>.pjpd.json [<出力>.html]
 ```
 
 ### (c) ユーザーに組み替えてもらう
@@ -134,7 +134,7 @@ go -C "$OssDir" tool build <図>.json [<出力>.html]
 
 「変更点を出す」の文は `## 構成図の変更案` で始まり、元の図 (`source`) からの変更・メモ・変更後のグループ構成が並ぶ。手順と説明は、足した・消した・変えたことだけが出る (本文が要るなら「JSON を出す」の JSON をもらう)。メモはユーザーの意図・理由なので、そこから案の良し悪し・移行順・抜けを相談する。
 
-- 図を更新するときは手元の `<id>.json` を直す。アプリの窓は自分で読み直すので、(e) と同じに直すだけでよい。JSON だけを渡した図は、(b) の「JSON だけを渡す」のとおり確かめて渡し直し、ブラウザで開き直してもらう (ブラウザに同じ `id` の編集が残っていると帯が出るので、直した図を見るなら「受け取った図で開く」を押してもらう)。ユーザーの今の配置を次の元の図にするなら、貼ってもらった「JSON を出す」の JSON をそのまま保存して使う (`layout: "keep"` と、`tb`・`tree` の図の `"direction": "tb"` を消さない)
+- 図を更新するときは手元の `<id>.pjpd.json` を直す。アプリの窓は自分で読み直すので、(e) と同じに直すだけでよい。JSON だけを渡した図は、(b) の「JSON だけを渡す」のとおり確かめて渡し直し、ブラウザで開き直してもらう (ブラウザに同じ `id` の編集が残っていると帯が出るので、直した図を見るなら「受け取った図で開く」を押してもらう)。ユーザーの今の配置を次の元の図にするなら、貼ってもらった「JSON を出す」の JSON をそのまま保存して使う (`layout: "keep"` と、`tb`・`tree` の図の `"direction": "tb"` を消さない)
 - 貼ってもらえない (「今の図を見て」とだけ言われた・席を外している) ときは、控えの手 `references/recover-from-browser.md` (`go -C @SKILL_DIR@/scripts tool recover_from_chrome`) でブラウザの保存から取り出す
 
 ### (e) 窓から届いた文 (`[pJPD]` で始まる) に応じる
